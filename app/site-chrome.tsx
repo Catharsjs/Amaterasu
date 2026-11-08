@@ -14,6 +14,7 @@ const chromeCopy = {
     nav: ["Події", "Новини", "Пантеон", "Партнери", "Про нас"],
     login: "Увійти",
     profile: "Профіль",
+    console: "Адмінпанель",
     partners: "Наші партнери",
     rights: "Всі права захищені",
     mobile: "Меню",
@@ -22,6 +23,7 @@ const chromeCopy = {
     nav: ["Events", "News", "Pantheon", "Partners", "About"],
     login: "Sign in",
     profile: "Profile",
+    console: "Admin panel",
     partners: "Our partners",
     rights: "All rights reserved",
     mobile: "Menu",
@@ -211,7 +213,7 @@ export function SiteHeader({
           ))}
           {consoleAvailable && (
             <Link href="/admin" onClick={() => setMenu(false)}>
-              Console
+              {t.console}
             </Link>
           )}
           <button className="mobile-lang-link" type="button" onClick={toggleLanguage}>

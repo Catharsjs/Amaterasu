@@ -1,5 +1,4 @@
 import { requireUser } from "../lib/auth";
-import { isOwner } from "../lib/access";
 import ProfileClient from "./profile-client";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +17,6 @@ export default async function ProfilePage({
     return (
       <ProfileClient
         preview
-        owner={false}
         identity={{
           id: 0,
           email: "player@example.com",
@@ -33,5 +31,5 @@ export default async function ProfilePage({
     );
   }
   const user = await requireUser("/profile");
-  return <ProfileClient identity={user} owner={isOwner(user.email)} />;
+  return <ProfileClient identity={user} />;
 }

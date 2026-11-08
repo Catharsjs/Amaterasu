@@ -2,7 +2,6 @@
 import { profileLimits, namePattern, nicknamePattern, normalizeName } from "../lib/auth-validation";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import type { AuthUser } from "../lib/auth";
 import { useLanguage } from "../use-language";
 import { SiteFooter, SiteHeader } from "../site-chrome";
@@ -55,11 +54,9 @@ function IntegrationIcon({ path }: { path: string }) {
 
 export default function ProfileClient({
   identity,
-  owner,
   preview = false,
 }: {
   identity: AuthUser;
-  owner: boolean;
   preview?: boolean;
 }) {
   const { lang } = useLanguage();
@@ -225,17 +222,6 @@ export default function ProfileClient({
         }
       />
       <main className="account-shell profile-shell profile-shell-centered">
-        {(owner || ["admin", "editor"].includes(profile.role)) && (
-          <div className="profile-session-actions">
-            {(owner || ["admin", "editor"].includes(profile.role)) && (
-              <Link href="/admin">{en ? "Content management" : "Керування контентом"}</Link>
-            )}
-            {owner && (
-              <Link href="/admin/members">{en ? "Manage users" : "Керувати користувачами"}</Link>
-            )}
-          </div>
-        )}
-
         <div className="profile-content-centered">
           <form className="profile-details-form" onSubmit={saveProfile} noValidate aria-busy={busy}>
             <div className="profile-panel profile-details-panel">

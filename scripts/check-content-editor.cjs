@@ -2465,7 +2465,7 @@ assert.equal(config.collections.news.fields.length, 5);
   interfaceLanguage = "uk";
   const renderProfile = () => {
     cursor = 0;
-    return Profile({ identity, owner: false });
+    return Profile({ identity });
   };
   renderProfile();
   await new Promise((resolve) => setImmediate(resolve));
