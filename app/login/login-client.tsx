@@ -36,7 +36,7 @@ const initialForm: Registration = {
 
 // The route selects the form; verification and recovery stay in the same flow.
 export default function LoginClient({
-  returnTo = "/profile",
+  returnTo = "/",
   authMode = "login",
 }: {
   returnTo?: string;
@@ -59,9 +59,7 @@ export default function LoginClient({
   const [serverFields, setServerFields] = useState<Record<string, string>>({});
   const alternatePath = authMode === "login" ? "/register" : "/login";
   const alternateHref =
-    returnTo === "/profile"
-      ? alternatePath
-      : `${alternatePath}?returnTo=${encodeURIComponent(returnTo)}`;
+    returnTo === "/" ? alternatePath : `${alternatePath}?returnTo=${encodeURIComponent(returnTo)}`;
 
   function backToForm() {
     if (requesting.current) return;
@@ -188,7 +186,7 @@ export default function LoginClient({
         <SiteHeader />
         <main className="account-shell auth-shell auth-shell-wide">
           <section className="auth-card auth-card-wide auth-card-single auth-verification-card">
-            <header className="auth-heading">
+            <header className="auth-heading auth-heading-centered">
               <div>
                 <h1>{t.resetTitle}</h1>
                 <p>
@@ -196,7 +194,8 @@ export default function LoginClient({
                     t.resetIntro
                   ) : (
                     <>
-                      {t.verifyText} <b>{verificationEmail}</b>
+                      <span>{t.verifyText}</span>
+                      <b className="verification-email">{verificationEmail}</b>
                     </>
                   )}
                 </p>
@@ -308,11 +307,12 @@ export default function LoginClient({
         <SiteHeader />
         <main className="account-shell auth-shell auth-shell-wide">
           <section className="auth-card auth-card-wide auth-card-single auth-verification-card">
-            <header className="auth-heading">
+            <header className="auth-heading auth-heading-centered">
               <div>
                 <h1>{t.verifyTitle}</h1>
                 <p>
-                  {t.verifyText} <b>{verificationEmail}</b>
+                  <span>{t.verifyText}</span>
+                  <b className="verification-email">{verificationEmail}</b>
                 </p>
               </div>
             </header>

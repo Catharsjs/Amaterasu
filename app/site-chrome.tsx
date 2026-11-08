@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useSiteData } from "./site-data";
 import { useContent } from "./lib/cms/use-content";
 import { useLanguage } from "./use-language";
 import { SocialLogo } from "./lib/cms/social-logo";
@@ -134,8 +135,9 @@ export function SiteHeader({
   const { lang, toggleLanguage } = useLanguage();
   const [menu, setMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [authenticated, setAuthenticated] = useState(false);
-  const [consoleAvailable, setConsoleAvailable] = useState(false);
+  const { session } = useSiteData();
+  const authenticated = session.authenticated;
+  const consoleAvailable = session.canAccessAdmin;
   const compact = useSyncExternalStore(subscribeCompactHeader, isCompactHeader, () => false);
   const headerRef = useRef<HTMLElement>(null),
     menuButton = useRef<HTMLButtonElement>(null);
@@ -171,18 +173,6 @@ export function SiteHeader({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/auth/session", { signal: controller.signal, cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((session) => {
-        setAuthenticated(Boolean(session?.authenticated));
-        setConsoleAvailable(Boolean(session?.authenticated && session?.canAccessAdmin));
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, []);
-
   const accountHref = authenticated ? "/profile" : "/login";
   const accountLabel = authenticated ? t.profile : t.login;
 
@@ -201,7 +191,7 @@ export function SiteHeader({
             {lang === "uk" ? "Головна" : "Home"}
           </Link>
           {t.nav.map((item, index) => (
-            <a
+            <Link
               key={item}
               href={
                 index === 0
@@ -217,7 +207,7 @@ export function SiteHeader({
               onClick={() => setMenu(false)}
             >
               {item}
-            </a>
+            </Link>
           ))}
           {consoleAvailable && (
             <Link href="/admin" onClick={() => setMenu(false)}>
@@ -228,10 +218,10 @@ export function SiteHeader({
             {lang === "uk" ? "UA / EN" : "EN / UA"}
           </button>
           {!authenticated && !previewUser && (
-            <a className="mobile-account-link" href={accountHref} onClick={() => setMenu(false)}>
+            <Link className="mobile-account-link" href={accountHref} onClick={() => setMenu(false)}>
               <SignInIcon />
               <span>{accountLabel}</span>
-            </a>
+            </Link>
           )}
         </nav>
         <div className="header-actions">
@@ -242,10 +232,10 @@ export function SiteHeader({
           {authenticated || previewUser ? (
             <AccountMenu preview={Boolean(previewUser)} lang={lang} />
           ) : (
-            <a className="login" href={accountHref}>
+            <Link className="login" href={accountHref}>
               <SignInIcon />
               <span>{accountLabel}</span>
-            </a>
+            </Link>
           )}
           <button
             ref={menuButton}

@@ -236,6 +236,14 @@ function load(file) {
   }).outputText;
   const localRequire = (name) => {
     if (name === "react") return reactMock;
+    if (name.endsWith("/site-data"))
+      return {
+        useSiteData: () => ({
+          records: [],
+          news: [],
+          session: { authenticated: false, canAccessAdmin: false },
+        }),
+      };
     if (name.endsWith("use-language")) return { useLanguage: () => ({ lang: interfaceLanguage }) };
     if (name === "next/navigation") return { useRouter: () => ({ push: pushAdmin }) };
     if (name === "./draft-session")
@@ -299,7 +307,12 @@ function load(file) {
             close: () => {},
           };
         },
-        location: { assign: (url) => navigations.push(url) },
+        location: {
+          assign: (url) => navigations.push(url),
+          set href(url) {
+            navigations.push(url);
+          },
+        },
       },
       Request,
       Response,
@@ -2632,7 +2645,7 @@ assert.equal(config.collections.news.fields.length, 5);
   let authMode = "login";
   const renderAuth = () => {
     cursor = 0;
-    return Login({ returnTo: "/profile", authMode });
+    return Login({ authMode });
   };
   const authFields = (tree) => all(tree, (node) => node.type?.name === "AuthField");
   const authLink = (tree) =>
@@ -2661,6 +2674,16 @@ assert.equal(config.collections.news.fields.length, 5);
   authTree = renderAuth();
   assert.equal(authFields(authTree).length, 2);
   assert.equal(authFields(authTree)[0].props.value, "login@example.com");
+  authFields(authTree)[1].props.onChange("StrongPass123!");
+  authTree = renderAuth();
+  testFetch = async (url) => {
+    assert.equal(url, "/api/auth/login");
+    return { ok: true, json: async () => ({ ok: true }) };
+  };
+  await all(authTree, (node) => node.type === "form")[0].props.onSubmit({
+    preventDefault: () => {},
+  });
+  assert.equal(navigations.at(-1), "/", "Successful login returns to the home page");
   authTree = navigateAuth("register");
   assert.equal(all(authTree, (node) => node.type === "form").length, 1);
   assert.equal(authFields(authTree).length, 6);
@@ -2714,6 +2737,20 @@ assert.equal(config.collections.news.fields.length, 5);
       .length,
     1,
   );
+  const codeField = all(
+    authTree,
+    (node) => node.type === "input" && node.props.autoComplete === "one-time-code",
+  )[0];
+  codeField.props.onChange({ target: { value: "123456" } });
+  authTree = renderAuth();
+  testFetch = async (url) => {
+    assert.equal(url, "/api/auth/verify-email");
+    return { ok: true, json: async () => ({ ok: true }) };
+  };
+  await all(authTree, (node) => node.type === "form")[0].props.onSubmit({
+    preventDefault: () => {},
+  });
+  assert.equal(navigations.at(-1), "/", "Successful verification returns to the home page");
   all(authTree, (node) => node.props.className === "verification-back")[0].props.onClick();
   authTree = renderAuth();
   assert.equal(authFields(authTree).length, 6);

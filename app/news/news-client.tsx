@@ -1,26 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { useSiteData } from "../site-data";
 import { useLanguage } from "../use-language";
 import { SiteFooter, SiteHeader } from "../site-chrome";
-import { categoryName, newsLabels, sampleNews, type NewsPost } from "./news-data";
+import { categoryName, newsLabels } from "./news-data";
 import { newsText, newsId } from "../lib/cms/news-localization";
 
 export default function NewsClient() {
   const { lang } = useLanguage();
   const t = newsLabels[lang];
-  const [posts, setPosts] = useState<NewsPost[]>(sampleNews);
+  const { news: posts } = useSiteData();
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    fetch("/api/news", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data.posts)) setPosts(data.posts);
-      })
-      .catch(() => undefined);
-  }, []);
 
   const filtered = useMemo(
     () =>
@@ -76,10 +69,11 @@ export default function NewsClient() {
                       day: "2-digit",
                       month: "long",
                       year: "numeric",
+                      timeZone: "Europe/Kyiv",
                     }).format(new Date(post.publishedAt))
                   : "";
                 return (
-                  <a
+                  <Link
                     className="forum-news-card"
                     href={`/news/${post.slug}`}
                     key={post.id}
@@ -117,7 +111,7 @@ export default function NewsClient() {
                         </strong>
                       </footer>
                     </div>
-                  </a>
+                  </Link>
                 );
               })
             ) : (

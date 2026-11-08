@@ -90,11 +90,11 @@ export async function requireUser(returnTo: string): Promise<AuthUser> {
 }
 
 export function safeReturnPath(value: string | null | undefined) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/profile";
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
   try {
     const url = new URL(value, "https://local.invalid");
-    return url.origin === "https://local.invalid" ? `${url.pathname}${url.search}` : "/profile";
+    return url.origin === "https://local.invalid" ? `${url.pathname}${url.search}` : "/";
   } catch {
-    return "/profile";
+    return "/";
   }
 }

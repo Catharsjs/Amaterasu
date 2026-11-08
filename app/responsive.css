@@ -237,6 +237,38 @@ main:not(.cms) :where(.primary-btn, .text-btn, .account-primary, .article-back, 
   margin-top: 16px;
   gap: 12px;
 }
+.account-shell .auth-card.auth-verification-card {
+  padding: 32px clamp(20px, 4vw, 36px) 24px;
+}
+.auth-verification-card .auth-heading {
+  padding-bottom: 24px;
+}
+.auth-verification-card .auth-heading h1 {
+  font-size: clamp(26px, 4vw, 34px);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.auth-card-single.auth-verification-card .auth-heading p {
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.verification-email {
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+  color: var(--white);
+}
+.auth-verification-card .verification-back {
+  min-height: 44px;
+  margin: 12px 0 4px;
+  padding: 12px 16px;
+  line-height: 1.5;
+}
+.verification-back:focus-visible {
+  outline: 1px solid var(--red);
+  outline-offset: 3px;
+}
 .auth-card-single .registration-submit {
   position: relative;
   justify-content: center;

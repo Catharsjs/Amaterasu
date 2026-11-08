@@ -42,6 +42,8 @@ Self-hosted website for the Ukrainian esports organization Amaterasu Esports. Th
 
 ### How the application fits together
 
+`app/layout.tsx` reads published content, news and the current session on the server. `app/site-data.tsx` provides that initial snapshot to the page, header and footer, so hydration does not replace placeholder copy or a signed-out header after loading. Internal navigation uses Next.js links; one shared provider revalidates content on route changes without clearing existing data. `app/lib/cms/public-data.ts` supplies the same publication-filtered records to SSR and the public API. Session details are not included in this public snapshot; only authentication and console-access flags are passed to the client.
+
 1. A route in `app/` renders a page. Interactive client components handle forms and browser state.
 2. Client requests reach `app/api/` routes. Protected routes verify the session and role on the server.
 3. Server routes use shared helpers in `app/lib/` and Drizzle tables in `db/schema.ts` to read or update PostgreSQL.
@@ -177,7 +179,7 @@ Partners have separate logos and visibility settings for the header slider and p
 
 ## Accounts, migrations and audit retention
 
-`/login` and `/register` are separate routes. New passwords and password changes use versioned scrypt hashes; login also accepts legacy bcrypt hashes. Current passwords require 8-64 Unicode code points and at least two character types. Spaces and Unicode are supported without trimming or truncating the password.
+`/login` and `/register` are separate routes. Successful login and email verification default to the home page; an explicit safe `returnTo` still takes precedence. New passwords and password changes use versioned scrypt hashes; login also accepts legacy bcrypt hashes. Current passwords require 8-64 Unicode code points and at least two character types. Spaces and Unicode are supported without trimming or truncating the password.
 
 First and last names have a 30-character maximum; nicknames have a 24-character maximum. Nicknames are unique ignoring case and surrounding spaces; legacy empty nicknames remain supported. Migration `0005` stops if duplicate nicknames exist. Resolve those accounts explicitly before retrying the migration.
 

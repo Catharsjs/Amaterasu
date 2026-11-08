@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useSiteData } from "../../site-data";
 import { SiteFooter, SiteHeader } from "../../site-chrome";
 import { useLanguage } from "../../use-language";
-import { categoryName, newsLabels, sampleNews, type NewsPost } from "../news-data";
+import { categoryName, newsLabels, type NewsPost } from "../news-data";
 import { FormattedText } from "../../lib/cms/content-views";
 import { newsText } from "../../lib/cms/news-localization";
 import Link from "next/link";
@@ -43,25 +43,10 @@ export default function NewsArticleClient({
   const lang = previewLanguage || interfaceLanguage;
   const t = articleCopy[lang];
   const feedLabels = newsLabels[lang];
-  const localPost = useMemo(() => sampleNews.find((post) => post.slug === slug) || null, [slug]);
-  const [post, setPost] = useState<NewsPost | null>(previewPost || localPost);
-  const [loaded, setLoaded] = useState(Boolean(previewPost || localPost));
+  const { news } = useSiteData();
+  const post = previewPost || news.find((item) => item.slug === slug) || null;
 
-  useEffect(() => {
-    if (previewPost) return;
-    fetch("/api/news", { cache: "no-store" })
-      .then((response) => response.json())
-      .then((data) => {
-        const remote = Array.isArray(data.posts)
-          ? data.posts.find((item: NewsPost) => item.slug === slug)
-          : null;
-        setPost(remote || null);
-      })
-      .catch(() => undefined)
-      .finally(() => setLoaded(true));
-  }, [slug, previewPost]);
-
-  if (!post && loaded) {
+  if (!post) {
     return (
       <>
         <SiteHeader />
@@ -79,14 +64,6 @@ export default function NewsArticleClient({
     );
   }
 
-  if (!post)
-    return (
-      <>
-        <SiteHeader />
-        <main className="article-page article-loading" aria-busy="true" />
-      </>
-    );
-
   const localized = newsText(post, lang);
   const { title, excerpt } = localized;
   const body = localized.body || excerpt;
@@ -95,6 +72,7 @@ export default function NewsArticleClient({
         day: "2-digit",
         month: "long",
         year: "numeric",
+        timeZone: "Europe/Kyiv",
       }).format(new Date(post.publishedAt))
     : "";
 

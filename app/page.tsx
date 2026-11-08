@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { useEffect, useState } from "react";
+import { useSiteData } from "./site-data";
 import { useLanguage } from "./use-language";
 import { ContentList } from "./lib/cms/content-list";
 import { usePageCopy, useContent } from "./lib/cms/use-content";
@@ -147,46 +148,23 @@ export default function Home() {
   const content = useContent();
   const events = content.filter((r) => r.kind === "events");
   const team = content.filter((r) => r.kind === "team");
-  const [posts, setPosts] = useState<(PostItem & { slug: string })[]>([]);
-  useEffect(() => {
-    fetch("/api/news", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) =>
-        setPosts(
-          (d.posts || [])
-            .slice(0, 3)
-            .map(
-              (p: {
-                category: string;
-                titleUk: string;
-                titleEn: string;
-                bodyUk: string;
-                bodyEn: string;
-                excerptUk: string;
-                excerptEn: string;
-                imageUrl: string;
-                publishedAt: string | null;
-                comments: number;
-                slug: string;
-              }) => ({
-                tag: p.category,
-                titleUk: p.titleUk,
-                titleEn: newsText(p, "en").title,
-                excerptUk: p.excerptUk,
-                excerptEn: newsText(p, "en").excerpt,
-                imageUrl: p.imageUrl,
-                date: p.publishedAt
-                  ? new Date(p.publishedAt).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB")
-                  : "",
-                replies: p.comments,
-                accent: "",
-                slug: p.slug,
-              }),
-            ),
-        ),
-      )
-      .catch(() => undefined);
-  }, [lang]);
+  const { news } = useSiteData();
+  const posts: (PostItem & { slug: string })[] = news.slice(0, 3).map((post) => ({
+    tag: post.category,
+    titleUk: post.titleUk,
+    titleEn: newsText(post, "en").title,
+    excerptUk: post.excerptUk,
+    excerptEn: newsText(post, "en").excerpt,
+    imageUrl: post.imageUrl,
+    slug: post.slug,
+    replies: post.comments,
+    accent: "",
+    date: post.publishedAt
+      ? new Date(post.publishedAt).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", {
+          timeZone: "Europe/Kyiv",
+        })
+      : "",
+  }));
   const t = usePageCopy("home", copy[lang], lang);
 
   useEffect(() => {
@@ -355,7 +333,7 @@ export default function Home() {
                       <span>{p.date}</span>
                     </div>
                     <h3>
-                      <a href={`/news/${p.slug}`}>{lang === "uk" ? p.titleUk : p.titleEn}</a>
+                      <Link href={`/news/${p.slug}`}>{lang === "uk" ? p.titleUk : p.titleEn}</Link>
                     </h3>
                     <p className="news-card-excerpt">{lang === "uk" ? p.excerptUk : p.excerptEn}</p>
                     <footer>

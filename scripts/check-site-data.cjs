@@ -1,0 +1,203 @@
+// Run with: node scripts/check-site-data.cjs
+/* eslint-disable @typescript-eslint/no-require-imports -- Render real React contexts from isolated TS modules. */
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const ts = require("typescript");
+const React = require("react");
+const { renderToString } = require("react-dom/server");
+
+function loader(react = React, globals = {}, dependencies = {}) {
+  const cache = new Map();
+  function load(file) {
+    file = path.resolve(file);
+    if (cache.has(file)) return cache.get(file).exports;
+    const testModule = { exports: {} };
+    cache.set(file, testModule);
+    const source = ts.transpileModule(fs.readFileSync(file, "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        jsx: ts.JsxEmit.ReactJSX,
+        esModuleInterop: true,
+      },
+    }).outputText;
+    const localRequire = (name) => {
+      if (name in dependencies) return dependencies[name];
+      if (name === "react") return react;
+      if (name === "next/link") return "a";
+      if (name === "next/image") return "img";
+      if (name.endsWith("use-language"))
+        return { useLanguage: () => ({ lang: "en", toggleLanguage: () => {} }) };
+      if (name.endsWith(".css")) return {};
+      if (name === "next/navigation") return { usePathname: () => "/about" };
+      if (name.startsWith(".")) {
+        let resolved = path.resolve(path.dirname(file), name);
+        if (!path.extname(resolved)) resolved += fs.existsSync(resolved + ".ts") ? ".ts" : ".tsx";
+        return load(resolved);
+      }
+      return require(name);
+    };
+    vm.runInNewContext(source, {
+      module: testModule,
+      exports: testModule.exports,
+      require: localRequire,
+      structuredClone,
+      AbortController,
+      ...globals,
+    });
+    return testModule.exports;
+  }
+  return load;
+}
+
+async function main() {
+  let pools = 0;
+  const database = loader(
+    React,
+    {
+      process: { env: { NODE_ENV: "production", DATABASE_URL: "postgresql://test.invalid/test" } },
+    },
+    {
+      postgres: (_url, options) => {
+        pools++;
+        assert.equal(options.max, 10);
+        return {};
+      },
+      "drizzle-orm/postgres-js": { drizzle: (client) => client },
+      "./schema": {},
+    },
+  )("db/index.ts");
+  assert.equal(database.getDb(), database.getDb());
+  assert.equal(pools, 1, "SSR and API calls must reuse the production connection pool");
+  const records = [
+    {
+      id: 1,
+      kind: "page-home-en",
+      visible: true,
+      sortOrder: 0,
+      updatedAt: "",
+      data: { title: "Published heading" },
+    },
+  ];
+  const initialData = {
+    records,
+    news: [
+      {
+        id: 1,
+        slug: "published-story",
+        category: "amaterasu",
+        titleEn: "Published story",
+        titleUk: "Published story",
+        bodyEn: "Story body",
+        bodyUk: "Story body",
+        excerptEn: "Excerpt",
+        excerptUk: "Excerpt",
+        imageUrl: "",
+        comments: 0,
+        reactions: 0,
+        publishedAt: null,
+      },
+    ],
+    session: { authenticated: true, canAccessAdmin: true },
+  };
+  const load = loader();
+  const { SiteDataProvider, useSiteData } = load("app/site-data.tsx");
+  const { usePageCopy, useContent } = load("app/lib/cms/use-content.ts");
+  const { SiteHeader } = load("app/site-chrome.tsx");
+  const NewsClient = load("app/news/news-client.tsx").default;
+  function Probe() {
+    const copy = usePageCopy("home", { title: "Fallback heading" }, "en");
+    const data = useSiteData();
+    assert.equal(useContent(), data.records, "Consumers share one content snapshot");
+    return React.createElement(
+      "div",
+      null,
+      copy.title,
+      " / ",
+      data.news[0].titleEn,
+      " / ",
+      data.session.authenticated ? "ACCOUNT" : "Sign in",
+    );
+  }
+  const html = renderToString(
+    React.createElement(
+      SiteDataProvider,
+      { initialData },
+      React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(Probe),
+        React.createElement(SiteHeader),
+        React.createElement(NewsClient),
+      ),
+    ),
+  );
+  assert.ok(html.includes("Published heading"));
+  assert.ok(html.includes("Published story"));
+  assert.ok(html.includes("ACCOUNT"));
+  assert.ok(!html.includes("Fallback heading"));
+  assert.ok(!html.includes("Sign in"));
+  assert.ok(!html.includes('href="/login"'));
+  assert.ok(html.includes('href="/admin"'));
+  assert.ok(html.includes('href="/news/published-story"'));
+
+  // Navigation and failed revalidation must not clear the already visible snapshot.
+  let state,
+    effect,
+    fetches = 0;
+  const listeners = new Map();
+  const pending = [];
+  const mockReact = {
+    createContext: () => ({ Provider: "provider" }),
+    useContext: () => state,
+    useState: (initial) => {
+      state ??= initial;
+      return [
+        state,
+        (update) => {
+          state = update(state);
+        },
+      ];
+    },
+    useEffect: (callback) => {
+      effect = callback;
+    },
+  };
+  const isolated = loader(mockReact, {
+    fetch: (_url, options) => {
+      fetches++;
+      return new Promise((resolve) => pending.push({ resolve, signal: options.signal }));
+    },
+    window: {
+      addEventListener: (name, listener) => listeners.set(name, listener),
+      removeEventListener: (name) => listeners.delete(name),
+    },
+  });
+  const provider = isolated("app/site-data.tsx").SiteDataProvider;
+  provider({ initialData, children: null });
+  const cleanup = effect();
+  assert.equal(fetches, 2, "One shared pair of requests, regardless of consumer count");
+  assert.equal(state, initialData);
+  pending[0].resolve({ ok: false });
+  pending[1].resolve({ ok: false });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state, initialData, "Failed refresh preserves published content");
+  cleanup();
+  assert.equal(listeners.size, 0);
+  assert.ok(pending.every((request) => request.signal.aborted));
+  provider({ initialData, children: null });
+  const secondCleanup = effect();
+  secondCleanup();
+  pending[2].resolve({ ok: true, json: async () => ({ records: [] }) });
+  pending[3].resolve({ ok: true, json: async () => ({ posts: [] }) });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state, initialData, "Late responses cannot erase content after navigation");
+  console.log(
+    "PASS: published copy, news and account state in initial server HTML; shared snapshot, failed refresh retention and navigation cleanup.",
+  );
+}
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

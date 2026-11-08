@@ -13,13 +13,13 @@ function databaseUrl() {
 }
 
 export function getDb() {
-  // Reuse the development client across Next.js hot reloads.
+  // Share one pool per process across SSR and API reads, including hot reloads.
   const client =
     globalForDb.postgresClient ??
     postgres(databaseUrl(), {
       max: process.env.NODE_ENV === "production" ? 10 : 3,
       prepare: false,
     });
-  if (process.env.NODE_ENV !== "production") globalForDb.postgresClient = client;
+  globalForDb.postgresClient = client;
   return drizzle(client, { schema });
 }

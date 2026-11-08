@@ -304,7 +304,9 @@ async function main() {
 
   const { safeReturnPath } = load("app/lib/auth.ts", { "next/headers": {}, "next/navigation": {} });
   for (const unsafe of ["//evil.test", "/\\evil.test", "/\n/evil.test", "https://evil.test"])
-    assert.equal(safeReturnPath(unsafe), "/profile");
+    assert.equal(safeReturnPath(unsafe), "/");
+  assert.equal(safeReturnPath(undefined), "/");
+  assert.equal(safeReturnPath("/profile"), "/profile");
   assert.equal(safeReturnPath("/admin/news?draft=1"), "/admin/news?draft=1");
   // The initial read may be stale if another request verifies the email meanwhile.
   reset(true);
