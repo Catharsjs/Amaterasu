@@ -1,3 +1,4 @@
+import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -6,8 +7,8 @@ import { isOwner, effectiveRole, canManageSection } from "../../../lib/access";
 import { canManageContent } from "../../../lib/cms/config";
 import { validateSocialSvg } from "../../../lib/cms/social-svg";
 export async function POST(request: Request) {
-  if (request.headers.get("origin") !== new URL(request.url).origin)
-    return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+  if (!hasValidRequestOrigin(request))
+    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
   const user = await getCurrentUser();
   if (!user || !canManageContent(user, isOwner(user.email)))
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });

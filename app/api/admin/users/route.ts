@@ -1,3 +1,4 @@
+import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { asc, desc, eq, ilike, or, sql, count } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { users } from "../../../../db/schema";
@@ -71,7 +72,7 @@ export async function PATCH(request: Request) {
   const identity = await getCurrentUser();
   if (!identity || !isOwner(identity.email))
     return Response.json({ error: "Лише власник може змінювати права." }, { status: 403 });
-  if (request.headers.get("origin") !== new URL(request.url).origin)
+  if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
   try {
     const body = (await request.json()) as { email?: string; role?: StoredRole };

@@ -1,3 +1,4 @@
+import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { siteContent } from "../../../../db/schema";
@@ -13,7 +14,7 @@ export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user || !canManageSection(effectiveRole(user.email, user.role), "advertising"))
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });
-  if (request.headers.get("origin") !== new URL(request.url).origin)
+  if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
   try {
     const body = await request.json();

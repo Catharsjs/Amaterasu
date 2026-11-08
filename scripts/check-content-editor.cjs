@@ -22,6 +22,7 @@ let previousUserRole = "user";
 let sliderDbRecords = null;
 let nicknameConflict = false;
 const navigations = [];
+const mediaWrites = [];
 let adminUrl = "/admin/news";
 const adminHistory = [adminUrl];
 const pushAdmin = (url) => {
@@ -235,6 +236,13 @@ function load(file) {
     },
   }).outputText;
   const localRequire = (name) => {
+    if (name === "node:fs/promises")
+      return {
+        mkdir: async () => {},
+        writeFile: async (filename, data) => {
+          mediaWrites.push({ filename, size: data.length });
+        },
+      };
     if (name === "react") return reactMock;
     if (name.endsWith("/site-data"))
       return {
@@ -320,12 +328,14 @@ function load(file) {
       Event,
       CustomEvent,
       AbortController,
+      File,
+      Buffer,
       fetch: (...args) => testFetch(...args),
       sessionStorage: {
         getItem: (key) => browserStorage.get(key) || null,
         setItem: (key, value) => browserStorage.set(key, value),
       },
-      process: { env: testEnvironment },
+      process: { env: testEnvironment, cwd: () => "/test" },
       console: { ...console, error: () => {} },
     },
     { filename: file },
@@ -2755,6 +2765,116 @@ assert.equal(config.collections.news.fields.length, 5);
   authTree = renderAuth();
   assert.equal(authFields(authTree).length, 6);
   assert.equal(authFields(authTree)[0].props.value, "Anna");
+  // Admin writes must accept the public HTTPS origin behind an internal HTTP proxy.
+  const publicOrigin = "https://amaterasu-esports.pp.ua";
+  const previousIdentity = authIdentity;
+  const previousOwnerEmail = testEnvironment.OWNER_EMAIL;
+  testEnvironment.PUBLIC_SITE_URL = publicOrigin;
+  testEnvironment.OWNER_EMAIL = "owner@example.com";
+  authIdentity = { id: 1, email: "owner@example.com", role: "user" };
+  const adminRequest = (route, method, body, origin = publicOrigin) =>
+    new Request(`http://app:3000/api/admin/${route}`, {
+      method,
+      headers: {
+        ...(origin === undefined ? {} : { Origin: origin }),
+        "Content-Type": "application/json",
+        "X-Forwarded-Host": "foreign.test",
+        "X-Forwarded-Proto": "https",
+      },
+      body: JSON.stringify(body),
+    });
+  const mediaApi = load("app/api/admin/media/route.ts");
+  const mediaRequest = () => {
+    const form = new FormData();
+    form.set(
+      "file",
+      new File(
+        [
+          Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1sAAAAASUVORK5CYII=",
+            "base64",
+          ),
+        ],
+        "crop.png",
+        { type: "image/png" },
+      ),
+    );
+    return new Request("http://app:3000/api/admin/media", {
+      method: "POST",
+      headers: { Origin: publicOrigin },
+      body: form,
+    });
+  };
+  const croppedUpload = await mediaApi.POST(mediaRequest());
+  assert.equal(croppedUpload.status, 200, "Owner upload must work behind the proxy");
+  assert.match((await croppedUpload.json()).url, /^\/api\/media\/.+\.png$/);
+  assert.equal(mediaWrites.length, 1);
+  for (const kind of ["news", "team", "sponsors", "events", "pantheon", "settings"]) {
+    const validation = await api.POST(
+      adminRequest("content", "POST", { kind, data: {}, visible: false, sortOrder: 0 }),
+    );
+    assert.equal(validation.status, 400, `${kind}: owner must reach field validation, not a 403`);
+  }
+  const savedBehindProxy = await api.POST(
+    adminRequest("content", "POST", {
+      kind: "news",
+      data: {
+        titleUk: "Proxy news",
+        bodyUk: "News body",
+        imageUrl: "/assets/test.jpg",
+        titleEn: "",
+        bodyEn: "",
+      },
+      visible: true,
+      sortOrder: 0,
+    }),
+  );
+  assert.equal(savedBehindProxy.status, 200, JSON.stringify(await savedBehindProxy.json()));
+  sliderDbRecords = sliderFixtures.map((row) => ({ ...row, updatedAt: new Date() }));
+  const proxySlider = await sliderApi.POST(
+    adminRequest("partner-slider", "POST", { slots: autoSlots, publish: false }),
+  );
+  assert.equal(proxySlider.status, 200, JSON.stringify(await proxySlider.json()));
+  assert.equal(
+    (await usersApi.PATCH(adminRequest("users", "PATCH", { email: "", role: "admin" }))).status,
+    400,
+  );
+  const protectedWrites = [
+    [api.POST, "content", "POST"],
+    [api.DELETE, "content", "DELETE"],
+    [mediaApi.POST, "media", "POST"],
+    [sliderApi.POST, "partner-slider", "POST"],
+    [usersApi.PATCH, "users", "PATCH"],
+  ];
+  const beforeRejectedWrites = writes.length,
+    beforeRejectedMedia = mediaWrites.length;
+  for (const [handler, route, method] of protectedWrites) {
+    for (const origin of ["https://foreign.test", "null", ""]) {
+      assert.equal(
+        (await handler(adminRequest(route, method, {}, origin))).status,
+        403,
+        `${route}: reject untrusted origin`,
+      );
+    }
+  }
+  assert.equal(writes.length, beforeRejectedWrites);
+  assert.equal(mediaWrites.length, beforeRejectedMedia);
+  for (const identity of [null, { email: "member@example.com", role: "user" }]) {
+    authIdentity = identity;
+    for (const [handler, route, method] of protectedWrites)
+      assert.equal(
+        (await handler(adminRequest(route, method, {}))).status,
+        403,
+        `${route}: preserve role restrictions`,
+      );
+  }
+  authIdentity = previousIdentity;
+  sliderDbRecords = null;
+  testEnvironment.OWNER_EMAIL = previousOwnerEmail;
+  delete testEnvironment.PUBLIC_SITE_URL;
+  console.log(
+    "PASS: owner media upload, content publication and slider writes behind HTTPS-to-HTTP proxy; foreign origins and unauthorized users rejected.",
+  );
   const expired = {
     ...localAudit[0],
     id: 999,

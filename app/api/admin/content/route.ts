@@ -1,3 +1,4 @@
+import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { asc, desc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { normalizeName } from "../../../lib/auth-validation";
@@ -60,7 +61,7 @@ export async function DELETE(request: Request) {
   return mutate(request, true);
 }
 async function mutate(request: Request, remove: boolean) {
-  if (request.headers.get("origin") !== new URL(request.url).origin)
+  if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
   const user = await authorize();
   if (!user) return Response.json({ error: "Доступ заборонено." }, { status: 403 });

@@ -94,7 +94,7 @@ Current deployment directory: `/srv/amaterasu` on Ubuntu. Public URL: https://am
 
 The server `.env` holds private settings. Use `.env.example` as a starting point for a new environment; do not overwrite an existing `.env`. Configure PostgreSQL, `AUTH_SECRET`, `OWNER_EMAIL`, SMTP and `SITE_ADDRESS`. Use `COOKIE_SECURE=true` for the public HTTPS site.
 
-Authentication POST routes check the browser's `Origin` against `PUBLIC_SITE_URL`. Docker Compose defaults this setting to `https://amaterasu-esports.pp.ua`, so authentication also works when Cloudflare Tunnel or Caddy forwards requests over internal HTTP. For a different public domain, override `PUBLIC_SITE_URL` with its HTTP(S) origin, without a path, query or fragment. Requests from other origins, including missing or `null` origins, are rejected. Forwarding headers cannot add trusted origins. When running locally without this setting, the request URL origin is used instead.
+Authentication POST routes and administrative write routes (content, uploads, slider and role changes) check the browser's `Origin` against `PUBLIC_SITE_URL`. Docker Compose defaults this setting to `https://amaterasu-esports.pp.ua`, so authentication also works when Cloudflare Tunnel or Caddy forwards requests over internal HTTP. For a different public domain, override `PUBLIC_SITE_URL` with its HTTP(S) origin, without a path, query or fragment. Requests from other origins, including missing or `null` origins, are rejected. Forwarding headers cannot add trusted origins. When running locally without this setting, the request URL origin is used instead.
 
 ### GitHub workflow
 
