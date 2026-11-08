@@ -1,0 +1,104 @@
+import { asc, desc, eq, ilike, or, sql, count } from "drizzle-orm";
+import { getDb } from "../../../../db";
+import { users } from "../../../../db/schema";
+import { getCurrentUser } from "../../../lib/auth";
+import { writeAudit } from "../../../lib/cms/audit-server";
+import { isOwner, effectiveRole, canViewMembers, type StoredRole } from "../../../lib/access";
+export async function GET(request: Request) {
+  const identity = await getCurrentUser();
+  if (!identity || !canViewMembers(effectiveRole(identity.email, identity.role)))
+    return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+  try {
+    const params = new URL(request.url).searchParams;
+    const pageSize = Math.max(1, Math.min(50, Math.floor(Number(params.get("pageSize")) || 10)));
+    const requestedPage = Math.max(1, Math.floor(Number(params.get("page")) || 1));
+    const query = (params.get("q") || "").trim().slice(0, 200),
+      sort = params.get("sort");
+    const where = query
+      ? or(
+          ilike(users.email, `%${query}%`),
+          ilike(
+            sql`concat_ws(' ', ${users.firstName}, ${users.nickname}, ${users.lastName}, ${users.displayName})`,
+            `%${query}%`,
+          ),
+          ilike(sql`cast(${users.id} as text)`, `%${query.replace(/^#/, "")}%`),
+        )
+      : undefined;
+    const db = getDb();
+    const [[totalRow], [filteredRow]] = await Promise.all([
+      db.select({ value: count() }).from(users),
+      db.select({ value: count() }).from(users).where(where),
+    ]);
+    const total = Number(totalRow.value),
+      filteredTotal = Number(filteredRow.value),
+      page = Math.min(requestedPage, Math.max(1, Math.ceil(filteredTotal / pageSize)));
+    const rows = await db
+      .select({
+        id: users.id,
+        email: users.email,
+        displayName: users.displayName,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        nickname: users.nickname,
+        role: users.role,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .where(where)
+      .orderBy(
+        sort === "name"
+          ? asc(users.firstName)
+          : sort === "oldest"
+            ? asc(users.createdAt)
+            : desc(users.createdAt),
+        asc(users.id),
+      )
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+    return Response.json({
+      users: rows.map((row) => ({ ...row, role: effectiveRole(row.email, row.role) })),
+      total,
+      filteredTotal,
+      page,
+      pageSize,
+    });
+  } catch (error) {
+    console.error(error);
+    return Response.json({ error: "Не вдалося завантажити учасників." }, { status: 503 });
+  }
+}
+export async function PATCH(request: Request) {
+  const identity = await getCurrentUser();
+  if (!identity || !isOwner(identity.email))
+    return Response.json({ error: "Лише власник може змінювати права." }, { status: 403 });
+  if (request.headers.get("origin") !== new URL(request.url).origin)
+    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
+  try {
+    const body = (await request.json()) as { email?: string; role?: StoredRole };
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!email || isOwner(email))
+      return Response.json({ error: "Роль власника не можна змінити." }, { status: 400 });
+    if (!body.role || !["user", "editor", "admin"].includes(body.role))
+      return Response.json({ error: "Некоректна роль." }, { status: 400 });
+    return await getDb().transaction(async (db) => {
+      const [previous] = await db.select().from(users).where(eq(users.email, email)).for("update");
+      if (!previous) return Response.json({ error: "Учасника не знайдено." }, { status: 404 });
+      if (previous.role === body.role) return Response.json({ ok: true });
+      await db
+        .update(users)
+        .set({ role: body.role, updatedAt: new Date() })
+        .where(eq(users.id, previous.id));
+      await writeAudit(db, identity, {
+        action: "role_change",
+        targetKind: "users",
+        targetId: previous.id,
+        targetName: email,
+        details: { beforeRole: previous.role, afterRole: body.role! },
+      });
+      return Response.json({ ok: true });
+    });
+  } catch (error) {
+    console.error(error);
+    return Response.json({ error: "Не вдалося змінити права." }, { status: 400 });
+  }
+}

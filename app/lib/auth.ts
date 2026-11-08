@@ -1,0 +1,100 @@
+import { createHash, randomBytes } from "node:crypto";
+import { and, eq, gt } from "drizzle-orm";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { getDb } from "../../db";
+import { sessions, users, type StoredRole } from "../../db/schema";
+
+const SESSION_COOKIE = "amaterasu_session";
+const SESSION_DAYS = 30;
+
+export type AuthUser = {
+  id: number;
+  email: string;
+  displayName: string;
+  firstName: string;
+  lastName: string;
+  nickname: string;
+  avatarKey: string;
+  role: StoredRole;
+};
+
+function hashToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function cookieOptions(expires: Date) {
+  const secure = process.env.COOKIE_SECURE
+    ? process.env.COOKIE_SECURE === "true"
+    : process.env.NODE_ENV === "production";
+  return {
+    httpOnly: true,
+    secure,
+    sameSite: "lax" as const,
+    path: "/",
+    expires,
+  };
+}
+
+export async function createSession(userId: number) {
+  const token = randomBytes(32).toString("base64url");
+  const expires = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+  await getDb()
+    .insert(sessions)
+    .values({
+      id: hashToken(token),
+      userId,
+      expiresAt: expires,
+    });
+  const cookieStore = await cookies();
+  cookieStore.set(SESSION_COOKIE, token, cookieOptions(expires));
+}
+
+export async function deleteCurrentSession() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  if (token)
+    await getDb()
+      .delete(sessions)
+      .where(eq(sessions.id, hashToken(token)));
+  cookieStore.set(SESSION_COOKIE, "", { ...cookieOptions(new Date(0)), maxAge: 0 });
+}
+
+export async function getCurrentUser(): Promise<AuthUser | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+
+  const [row] = await getDb()
+    .select({
+      id: users.id,
+      email: users.email,
+      displayName: users.displayName,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      nickname: users.nickname,
+      avatarKey: users.avatarKey,
+      role: users.role,
+    })
+    .from(sessions)
+    .innerJoin(users, eq(sessions.userId, users.id))
+    .where(and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, new Date())))
+    .limit(1);
+
+  return row ?? null;
+}
+
+export async function requireUser(returnTo: string): Promise<AuthUser> {
+  const user = await getCurrentUser();
+  if (user) return user;
+  redirect(`/login?returnTo=${encodeURIComponent(safeReturnPath(returnTo))}`);
+}
+
+export function safeReturnPath(value: string | null | undefined) {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/profile";
+  try {
+    const url = new URL(value, "https://local.invalid");
+    return url.origin === "https://local.invalid" ? `${url.pathname}${url.search}` : "/profile";
+  } catch {
+    return "/profile";
+  }
+}

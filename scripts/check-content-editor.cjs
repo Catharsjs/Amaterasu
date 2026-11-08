@@ -1,0 +1,2739 @@
+// Run with: node scripts/check-content-editor.cjs
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS harness loads transpiled TS modules in isolation. */
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const assert = require("node:assert/strict");
+const ts = require("typescript");
+const { randomUUID } = require("node:crypto");
+let state = [],
+  cursor = 0;
+const cache = {},
+  writes = [];
+const eventListeners = new Map(),
+  dispatchedEvents = [];
+let captureEffects = false,
+  pendingEffects = [];
+const auditWrites = [],
+  browserStorage = new Map();
+let failAudit = false,
+  storedContent = null;
+let previousUserRole = "user";
+let sliderDbRecords = null;
+let nicknameConflict = false;
+const navigations = [];
+let adminUrl = "/admin/news";
+const adminHistory = [adminUrl];
+const pushAdmin = (url) => {
+  adminUrl = url;
+  adminHistory.push(url);
+};
+const openedTabs = [];
+let previewWorkspace = null;
+let interfaceLanguage = "uk";
+let authIdentity = { email: "test@example.com", role: "admin" };
+const testEnvironment = {};
+const fakeUsers = {
+  id: "id",
+  email: "email",
+  createdAt: "createdAt",
+  firstName: "firstName",
+  lastName: "lastName",
+  nickname: "nickname",
+  displayName: "displayName",
+  role: "role",
+};
+const reactMock = {
+  useMemo: (factory) => factory(),
+  useImperativeHandle: (ref, create) => {
+    if (ref) ref.current = create();
+  },
+  useId: () => "date-field",
+  createContext: () => ({ Provider: "provider" }),
+  useContext: () => null,
+  createElement: () => null,
+  useEffect: (effect) => {
+    if (captureEffects) pendingEffects.push(effect);
+  },
+  useLayoutEffect: () => {},
+  useRef: (value) => ({ current: value }),
+  useState: (initial) => {
+    const i = cursor++;
+    if (!(i in state)) state[i] = initial;
+    return [state[i], (next) => (state[i] = typeof next === "function" ? next(state[i]) : next)];
+  },
+};
+let previousNews = null;
+const fakeDb = {
+  insert: (table) => ({
+    values: (values) => {
+      if (table === fakeUsers && nicknameConflict)
+        throw { code: "23505", constraint_name: "users_nickname_unique" };
+      if (table === "audit" && failAudit) throw new Error("Audit unavailable");
+      (table === "audit" ? auditWrites : writes).push({ table, values });
+      const result = Promise.resolve();
+      result.onConflictDoUpdate = () => result;
+      result.returning = async () => [{ id: 101 }];
+      return result;
+    },
+  }),
+  select: (fields) => ({
+    from: (table) => {
+      if (table === "content" && sliderDbRecords) {
+        let rows = sliderDbRecords;
+        const findValues = (node) =>
+          !node
+            ? []
+            : [
+                ...(typeof node.value === "string" ? [node.value] : []),
+                ...(node.queryChunks || []).flatMap(findValues),
+              ];
+        const query = {
+          where: (condition) => {
+            const values = findValues(condition);
+            rows = sliderDbRecords.filter((row) => !values.length || values.includes(row.kind));
+            return query;
+          },
+          for: () => {
+            rows = sliderDbRecords.filter((row) => row.kind === "partner-slider");
+            return query;
+          },
+          then: (resolve) => Promise.resolve(rows).then(resolve),
+        };
+        return query;
+      }
+      if (table === "audit") {
+        let limit = 50,
+          offset = 0;
+        const logs = auditWrites
+          .map((row, index) => ({
+            ...row.values,
+            id: index + 1,
+            createdAt: new Date().toISOString(),
+          }))
+          .reverse();
+        const query = {
+          where: () => query,
+          orderBy: () => query,
+          limit: (value) => {
+            limit = value;
+            return query;
+          },
+          offset: (value) => {
+            offset = value;
+            return query;
+          },
+          then: (resolve) =>
+            Promise.resolve(
+              fields ? [{ total: logs.length }] : logs.slice(offset, offset + limit),
+            ).then(resolve),
+        };
+        return query;
+      }
+      if (table !== fakeUsers) {
+        const rows =
+          table === "news"
+            ? previousNews
+              ? [previousNews]
+              : []
+            : storedContent
+              ? [storedContent]
+              : [];
+        const query = {
+          where: () => query,
+          for: () => query,
+          then: (resolve) => Promise.resolve(rows).then(resolve),
+        };
+        return query;
+      }
+      let limit = 50,
+        offset = 0;
+      const query = {
+        where: () => query,
+        for: () => query,
+        orderBy: () => query,
+        limit: (value) => {
+          limit = value;
+          return query;
+        },
+        offset: (value) => {
+          offset = value;
+          return query;
+        },
+        then: (resolve) => {
+          const rows = memberList.previewMembers.map((row, index) => ({
+            ...row,
+            email: index === 0 ? "owner@example.com" : row.email,
+            role: index === 0 ? "user" : row.role,
+          }));
+          return Promise.resolve(
+            !fields
+              ? [{ id: 2, email: "member@example.com", role: previousUserRole }]
+              : fields.value
+                ? [{ value: rows.length }]
+                : rows
+                    .slice(offset, offset + limit)
+                    .map((row) =>
+                      Object.fromEntries(Object.keys(fields).map((key) => [key, row[key]])),
+                    ),
+          ).then(resolve);
+        },
+      };
+      return query;
+    },
+  }),
+  update: (table) => ({
+    set: (values) => ({
+      where: () => {
+        if (table === fakeUsers && nicknameConflict)
+          throw { cause: { code: "23505", constraint_name: "users_nickname_unique" } };
+        writes.push({ table, values });
+        if (table === fakeUsers && values.role) previousUserRole = values.role;
+        const result = Promise.resolve();
+        result.returning = async () => [{ id: 1 }];
+        return result;
+      },
+    }),
+  }),
+  delete: (table) => ({
+    where: () => {
+      writes.push({ table, deleted: true });
+      const result = Promise.resolve();
+      result.returning = async () => (previousNews ? [previousNews] : []);
+      return result;
+    },
+  }),
+  transaction: async (callback) => {
+    const contentCount = writes.length,
+      auditCount = auditWrites.length,
+      oldRole = previousUserRole;
+    try {
+      return await callback(fakeDb);
+    } catch (error) {
+      writes.length = contentCount;
+      auditWrites.length = auditCount;
+      previousUserRole = oldRole;
+      throw error;
+    }
+  },
+  execute: async () => {},
+};
+let testFetch = () => {
+  throw new Error("Unexpected fetch");
+};
+function load(file) {
+  file = path.resolve(file);
+  if (cache[file]) return cache[file].exports;
+  if (file.endsWith(".json")) return JSON.parse(fs.readFileSync(file, "utf8"));
+  const testModule = { exports: {} };
+  cache[file] = testModule;
+  const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  const localRequire = (name) => {
+    if (name === "react") return reactMock;
+    if (name.endsWith("use-language")) return { useLanguage: () => ({ lang: interfaceLanguage }) };
+    if (name === "next/navigation") return { useRouter: () => ({ push: pushAdmin }) };
+    if (name === "./draft-session")
+      return {
+        createNewsPreview: async () => "00000000-0000-4000-8000-000000000001",
+        persistDraftWorkspace: async (workspace) => {
+          previewWorkspace = workspace;
+        },
+        useDraftSession: () => {
+          const [workspace, setWorkspace] = reactMock.useState({
+            section: "news",
+            language: "uk",
+            drafts: {},
+            active: {},
+          });
+          return { workspace, setWorkspace, ready: true, storageError: "" };
+        },
+      };
+    if (name === "next/link" || name === "next/image") return name === "next/link" ? "a" : "img";
+    if (name.endsWith("site-chrome")) return { SiteHeader: "header", SiteFooter: "footer" };
+    if (name.endsWith("/lib/auth")) return { getCurrentUser: async () => authIdentity };
+    if (name.endsWith("/db")) return { getDb: () => fakeDb };
+    if (name.endsWith("/db/schema"))
+      return {
+        newsPosts: "news",
+        siteContent: "content",
+        users: fakeUsers,
+        adminAuditLogs: "audit",
+      };
+    if (name.endsWith(".css")) return {};
+    if (name.startsWith(".")) {
+      let resolved = path.resolve(path.dirname(file), name);
+      if (!path.extname(resolved)) resolved += fs.existsSync(resolved + ".ts") ? ".ts" : ".tsx";
+      return load(resolved);
+    }
+    return require(name);
+  };
+  vm.runInNewContext(
+    code,
+    {
+      module: testModule,
+      exports: testModule.exports,
+      require: localRequire,
+      structuredClone,
+      crypto: { randomUUID },
+      window: {
+        addEventListener: (name, listener) => eventListeners.set(name, listener),
+        removeEventListener: (name, listener) => {
+          if (eventListeners.get(name) === listener) eventListeners.delete(name);
+        },
+        dispatchEvent: (event) => {
+          dispatchedEvents.push(event);
+          eventListeners.get(event.type)?.(event);
+        },
+        confirm: () => true,
+        open: (url, target) => {
+          openedTabs.push({ url, target });
+          return {
+            opener: {},
+            location: { replace: (url) => navigations.push(url) },
+            close: () => {},
+          };
+        },
+        location: { assign: (url) => navigations.push(url) },
+      },
+      Request,
+      Response,
+      URL,
+      Event,
+      CustomEvent,
+      AbortController,
+      fetch: (...args) => testFetch(...args),
+      sessionStorage: {
+        getItem: (key) => browserStorage.get(key) || null,
+        setItem: (key, value) => browserStorage.set(key, value),
+      },
+      process: { env: testEnvironment },
+      console: { ...console, error: () => {} },
+    },
+    { filename: file },
+  );
+  return testModule.exports;
+}
+function all(node, predicate, result = []) {
+  if (Array.isArray(node)) node.forEach((n) => all(n, predicate, result));
+  else if (node && typeof node === "object") {
+    if (predicate(node)) result.push(node);
+    if (node.type?.name === "AdminSidebar") all(node.type(node.props), predicate, result);
+    else all(node.props?.children, predicate, result);
+  }
+  return result;
+}
+function text(node) {
+  if (Array.isArray(node)) return node.map(text).join("");
+  if (node && typeof node === "object") return text(node.props?.children);
+  return typeof node === "string" || typeof node === "number" ? String(node) : "";
+}
+const model = load("app/lib/cms/content-model.ts");
+const authValidation = load("app/lib/auth-validation.ts");
+assert.equal(authValidation.cleanText("a".repeat(31), 30), "");
+assert.equal(authValidation.cleanText("n".repeat(25), 24), "");
+assert.equal(authValidation.cleanText("  Player  ", 24), "Player");
+assert.equal(authValidation.cleanText("e\u0301", 50), "é");
+assert.equal(authValidation.namePattern.test("A".repeat(30)), true);
+assert.equal(authValidation.namePattern.test("A".repeat(31)), false);
+assert.equal(authValidation.namePattern.test("Анна-Марія"), true);
+assert.equal(authValidation.namePattern.test("Олександра-Єлизавета"), true);
+for (const value of [
+  "Мар'яна",
+  "Мар’яна",
+  "Марʼяна",
+  "Лук’ян",
+  "Дем’ян",
+  "Мар’яна-Дар’я",
+  "Анна Марія",
+])
+  assert.equal(authValidation.namePattern.test(value), true, value);
+for (const value of [
+  "'Марія",
+  "Марія’",
+  "ʼМарія",
+  "Маріяʼ",
+  "Мар’’яна",
+  "Марʼʼяна",
+  "Анна--Марія",
+  "Анна- Марія",
+  "Анна  Марія",
+  "Анна-",
+  "-Анна",
+])
+  assert.equal(authValidation.namePattern.test(value), false, value);
+for (const value of ["Мар'яна", "Мар’яна", "Марʼяна"])
+  assert.equal(authValidation.normalizeName(value), "Мар’яна");
+assert.equal(authValidation.nicknamePattern.test("P".repeat(24)), true);
+assert.equal(
+  authValidation.isNicknameConflict({
+    cause: { code: "23505", constraint_name: "users_nickname_unique" },
+  }),
+  true,
+);
+assert.equal(
+  authValidation.isNicknameConflict({ code: "23505", constraint_name: "users_email_unique" }),
+  false,
+);
+const retention = load("scripts/audit-retention-policy.mjs");
+assert.equal(retention.auditRetentionDays(), 180);
+assert.equal(retention.auditRetentionDays("30"), 30);
+for (const value of ["0", "-1", "1.5", "3651", "abc"])
+  assert.throws(() => retention.auditRetentionDays(value));
+assert.equal(
+  retention.auditCutoff(1, new Date("2026-10-14T12:00:00Z")).toISOString(),
+  "2026-10-13T12:00:00.000Z",
+);
+const config = load("app/lib/cms/config.ts");
+const views = load("app/lib/cms/content-views.tsx");
+const editors = load("app/admin/content-editors.tsx");
+const socialLogos = load("app/lib/cms/social-logo.tsx");
+const socialSvg = load("app/lib/cms/social-svg.ts");
+const validSvg =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0 L24 24" fill="none" stroke="white"/></svg>';
+assert.equal(socialSvg.validateSocialSvg(validSvg), validSvg);
+for (const bad of [
+  "<svg><script>alert(1)</script></svg>",
+  '<svg onload="alert(1)"/>',
+  '<svg><image href="https://example.com/x"/></svg>',
+  "<!DOCTYPE svg><svg/>",
+  '<svg><path fill="url(https://example.com/x)"/></svg>',
+  "<svg><foreignObject/></svg>",
+  "<svg><style>path{fill:red}</style></svg>",
+  "<svg><g></svg>",
+  "not an svg",
+])
+  assert.throws(() => socialSvg.validateSocialSvg(bad));
+assert.equal(socialSvg.socialSvgSource("/assets/discord.svg"), true);
+assert.equal(socialSvg.socialSvgSource("https://example.com/logo.svg?v=1"), true);
+assert.equal(socialSvg.socialSvgSource("/logo.png"), false);
+assert.equal(socialSvg.socialSvgSource("data:image/svg+xml;base64,PHN2Zy8+", true), true);
+assert.equal(socialSvg.socialSvgSource("data:image/svg+xml;base64,PHN2Zy8+"), false);
+assert.ok(
+  model.recordIssues({
+    id: 0,
+    kind: "settings",
+    data: { name: "Network", url: "https://example.com", imageUrl: "/logo.png" },
+    visible: true,
+    sortOrder: 0,
+  }).length > 0,
+);
+const Admin = load("app/admin/admin-client.tsx").default;
+const session = load("app/admin/draft-session.ts");
+const crop = load("app/admin/image-crop.tsx");
+const textEditor = load("app/admin/text-editor.tsx");
+const richText = load("app/admin/rich-text-codec.ts");
+const newsLocale = load("app/lib/cms/news-localization.ts");
+const adminLocale = load("app/admin/admin-i18n.ts");
+const previewModel = load("app/lib/cms/news-preview.ts");
+const geometry = load("app/admin/crop-geometry.ts");
+const dates = load("app/admin/date-field.tsx");
+const routes = load("app/admin/routes.ts");
+const sliderModel = load("app/lib/cms/partner-slider-layout.ts");
+const sliderEditor = load("app/admin/partner-slider-editor.tsx");
+const Advertising = load("app/admin/advertising-client.tsx").default;
+const sliderBar = load("app/lib/cms/partner-slider-bar.tsx");
+const sliderFixtures = Array.from({ length: 3 }, (_, index) => ({
+  id: index + 1,
+  kind: "sponsors",
+  visible: true,
+  sortOrder: index,
+  data: {
+    name: `Partner ${index + 1}`,
+    header: true,
+    sliderImageUrl: `/slider-${index}.png`,
+    url: "https://example.com",
+  },
+  updatedAt: "",
+}));
+const autoSlots = sliderModel.defaultSliderSlots();
+assert.equal(autoSlots.length, 6);
+assert.equal(
+  sliderModel
+    .resolveSliderItems(autoSlots, [sliderFixtures[0]])
+    .every((row) => row.key === "partner:1"),
+  true,
+);
+assert.equal(
+  JSON.stringify(sliderModel.resolveSliderItems(autoSlots, sliderFixtures).map((row) => row.key)),
+  JSON.stringify(["partner:1", "partner:2", "partner:3", "partner:1", "partner:2", "partner:3"]),
+);
+assert.equal(
+  sliderModel.sliderSequence(
+    autoSlots,
+    Array.from({ length: 7 }, (_, index) => ({ ...sliderFixtures[0], id: index + 1 })),
+  ).length,
+  6,
+);
+assert.throws(() => sliderModel.validateSliderSlots([{ type: "auto" }], sliderFixtures));
+assert.throws(() =>
+  sliderModel.validateSliderSlots(
+    [{ type: "partner", partnerId: 999 }, ...autoSlots.slice(1)],
+    sliderFixtures,
+  ),
+);
+assert.throws(() =>
+  sliderModel.validateSliderSlots(
+    [
+      { type: "custom", imageUrl: "javascript:evil", name: "Custom", url: "" },
+      ...autoSlots.slice(1),
+    ],
+    sliderFixtures,
+  ),
+);
+assert.throws(() =>
+  sliderModel.validateSliderSlots(
+    [{ type: "custom", imageUrl: "/image.png", name: "", url: "" }, ...autoSlots.slice(1)],
+    sliderFixtures,
+  ),
+);
+const customSlot = { type: "custom", imageUrl: "/custom.png", name: "Community banner", url: "" };
+assert.equal(
+  sliderModel.validateSliderSlots([customSlot, ...autoSlots.slice(1)], sliderFixtures)[0].type,
+  "custom",
+);
+assert.equal(
+  sliderModel.resolveSliderItems([customSlot, ...autoSlots.slice(1)], sliderFixtures)[0].imageUrl,
+  "/custom.png",
+);
+let sliderSaved = null;
+function renderSliderEditor() {
+  cursor = 0;
+  return sliderEditor.PartnerSliderEditor({
+    records: sliderSaved ? [...sliderFixtures, sliderSaved] : sliderFixtures,
+    preview: true,
+    onSaved: (record) => {
+      sliderSaved = record;
+    },
+  });
+}
+state = [];
+let sliderTree = renderSliderEditor();
+all(
+  sliderTree,
+  (node) => node.type === "button" && text(node) === "Редагувати слайдер",
+)[0].props.onClick();
+sliderTree = renderSliderEditor();
+assert.equal(
+  all(
+    all(sliderTree, (node) => node.type === "select")[0],
+    (node) => node.type === "option" && node.props.value >= 0,
+  ).length,
+  6,
+);
+all(sliderTree, (node) => node.type === "select")[0].props.onChange({ target: { value: "1" } });
+sliderTree = renderSliderEditor();
+assert.equal(all(sliderTree, (node) => node.type === "select").length, 1);
+all(
+  sliderTree,
+  (node) => node.type === "input" && node.props.placeholder === "https://",
+)[0].props.onChange({ target: { value: "https://example.com/manual" } });
+sliderTree = renderSliderEditor();
+assert.equal(
+  JSON.parse(state[0].drafts["partner-slider:new"].data.slotsJson)[1].url,
+  "https://example.com/manual",
+);
+all(sliderTree, (node) => node.type === editors.PhotoPicker)[0].props.onChange(
+  "/manual-banner.png",
+);
+sliderTree = renderSliderEditor();
+assert.equal(
+  JSON.parse(state[0].drafts["partner-slider:new"].data.slotsJson)[1].imageUrl,
+  "/manual-banner.png",
+);
+assert.equal(
+  all(sliderTree, (node) => node.type === editors.PhotoPicker)[0].props.preset,
+  "slider",
+);
+state = [];
+cursor = 0;
+const permissions = load("app/lib/access.ts");
+const memberList = load("app/admin/members/member-list.ts");
+const sidebar = load("app/admin/admin-sidebar.tsx");
+for (const role of ["user", "editor", "admin", "owner"])
+  for (const section of ["news", "events", "pantheon", "sponsors", "team", "settings"])
+    assert.equal(
+      permissions.canManageSection(role, section),
+      ["owner", "admin"].includes(role) ||
+        (role === "editor" && ["news", "events", "pantheon"].includes(section)),
+    );
+assert.equal(permissions.canAccessAdmin("user"), false);
+assert.equal(permissions.canViewMembers("editor"), false);
+assert.equal(permissions.canViewMembers("admin"), true);
+assert.equal(
+  all(sidebar.AdminSidebar({ section: "news", role: "editor" }), (node) => node.type === "button")
+    .length,
+  3,
+);
+assert.equal(
+  all(sidebar.AdminSidebar({ section: "news", role: "admin" }), (node) => node.type === "button")
+    .length,
+  8,
+);
+assert.equal(
+  all(
+    sidebar.AdminSidebar({ section: "news", role: "admin" }),
+    (node) => node.type === "button" && node.key === "advertising",
+  ).length,
+  1,
+);
+assert.equal(
+  all(
+    sidebar.AdminSidebar({ section: "news", role: "admin" }),
+    (node) => node.type === "button" && node.key === "settings",
+  ).length,
+  0,
+);
+assert.equal(routes.adminPath("advertising", "new"), "/admin/advertising/new");
+assert.equal(routes.parseAdminRoute(["advertising"]).section, "advertising");
+assert.equal(routes.parseAdminRoute(["socials"]).section, "settings");
+state = [];
+cursor = 0;
+let advertisingTree = Advertising({
+  role: "owner",
+  preview: true,
+  route: { section: "advertising", mode: "list" },
+});
+assert.equal(all(advertisingTree, (node) => node.type === "h1")[0].props.children, "Реклама");
+assert.equal(
+  all(advertisingTree, (node) => node.type === "button" && text(node).includes("Додати рекламу"))
+    .length,
+  1,
+);
+assert.equal(
+  all(advertisingTree, (node) => node.type === "a" && node.props.href === "/admin/socials").length,
+  0,
+);
+assert.equal(
+  all(advertisingTree, (node) => node.type === Admin && node.props.embeddedSocials).length,
+  0,
+);
+cursor = 0;
+advertisingTree = Advertising({
+  role: "owner",
+  preview: true,
+  route: { section: "advertising", mode: "new" },
+});
+assert.equal(
+  all(advertisingTree, (node) => node.type === sliderEditor.PartnerSliderEditor)[0].props
+    .startEditing,
+  true,
+);
+assert.equal(
+  all(advertisingTree, (node) => node.type === Admin && node.props.embeddedSocials).length,
+  1,
+);
+assert.equal(
+  all(advertisingTree, (node) => node.props.className === "cms-advertising-editor-card").length,
+  1,
+);
+assert.equal(
+  all(advertisingTree, (node) => node.type === "button" && text(node) === "Зберегти").length,
+  1,
+);
+assert.equal(
+  all(advertisingTree, (node) => node.type === "button" && text(node) === "Скасувати").length,
+  1,
+);
+assert.equal(
+  all(advertisingTree, (node) => node.type === sliderEditor.PartnerSliderEditor)[0].props
+    .hideActions,
+  true,
+);
+assert.equal(all(advertisingTree, (node) => node.type === Admin)[0].props.hideActions, true);
+state = [];
+cursor = 0;
+const embeddedSocialTree = Admin({
+  owner: true,
+  role: "owner",
+  preview: true,
+  embeddedSocials: true,
+  route: { section: "settings", mode: "list" },
+});
+assert.equal(
+  all(
+    embeddedSocialTree,
+    (node) => node.type === "form" && node.props.className === "cms-social-form",
+  ).length,
+  1,
+);
+assert.equal(all(embeddedSocialTree, (node) => node.type === "input").length, 5);
+assert.equal(
+  all(
+    embeddedSocialTree,
+    (node) => node.type === "header" || node.type === "footer" || node.type === "main",
+  ).length,
+  0,
+);
+state = [];
+cursor = 0;
+assert.equal(memberList.memberPageSize(900, 300), 6);
+assert.equal(memberList.memberPageSize(1080, 300), 9);
+assert.equal(memberList.memberPageSize(300, 500), 1);
+assert.equal(
+  JSON.stringify(memberList.memberPages(5, 12)),
+  JSON.stringify([1, "…", 4, 5, 6, "…", 12]),
+);
+function render() {
+  cursor = 0;
+  return Admin({
+    owner: false,
+    preview: true,
+    route: routes.parseAdminRoute(adminUrl.slice(7).split("/")),
+  });
+}
+function addMaterial(tree) {
+  all(tree, (n) => n.type === "button" && n.props.className === "cms-primary")[0].props.onClick();
+  return render();
+}
+function button(tree, key) {
+  return all(tree, (n) => n.type === "button" && n.key === key)[0];
+}
+
+assert.equal(
+  model.memberName({ firstName: "Ім’я", nickname: "Nickname", lastName: "Прізвище" }),
+  'Ім’я "Nickname" Прізвище',
+);
+assert.equal(model.validDate("2026-02-30"), false);
+assert.equal(model.validDate("2028-02-29"), true);
+const event = {
+  startDate: "2026-10-13",
+  startTime: "12:00",
+  endDate: "2026-10-13",
+  endTime: "14:00",
+};
+assert.doesNotThrow(() => model.validateEventDates(event));
+const rangeNow = new Date("2026-10-14T12:00:00Z");
+assert.equal(model.eventDateRange(rangeNow).min, "2020-01-01");
+assert.equal(model.eventDateRange(rangeNow).max, "2027-12-31");
+assert.doesNotThrow(() =>
+  model.validateEventDates({ ...event, startDate: "2020-01-01", endDate: "2027-12-31" }, rangeNow),
+);
+for (const key of ["startDate", "endDate"])
+  for (const date of ["1006-01-01", "2019-12-31", "2028-01-01", "3605-01-01"]) {
+    assert.throws(
+      () => model.validateEventDates({ ...event, [key]: date }, rangeNow),
+      /01\.01\.2020.*31\.12\.2027/,
+    );
+  }
+assert.equal(model.eventDateRange(new Date("2026-12-31T22:30:00Z")).max, "2028-12-31");
+
+assert.throws(() => model.validateEventDates({ ...event, endTime: "11:00" }));
+assert.throws(() => model.validateEventDates({ ...event, endTime: "25:00" }));
+assert.equal(model.eventStatus({ status: "registration" }, "uk"), "Реєстрація триває");
+assert.equal(model.imageSource("htt"), "");
+assert.equal(model.imageSource("javascript:alert(1)"), "");
+const person = {
+  id: "member-1",
+  firstName: "First",
+  nickname: "Player",
+  lastName: "Last",
+  roleUk: "Гравець",
+  roleEn: "Player",
+  imageUrl: "",
+  bioUk: "",
+  bioEn: "",
+};
+const achievementRoster = load("app/lib/cms/achievement-roster.ts");
+const achievementEditor = load("app/admin/achievement-roster-editor.tsx");
+const fivePlayers = Array.from({ length: 5 }, (_, index) => ({
+  ...person,
+  id: `player-${index + 1}`,
+  imageUrl: "/player.jpg",
+}));
+const achievementData = {
+  name: "Team",
+  tournamentUk: "Cup",
+  titleUk: "Winner",
+  imageUrl: "/logo.png",
+  rosterJson: JSON.stringify(fivePlayers),
+};
+assert.equal(achievementRoster.achievementRosterIssues("[]").length, 5);
+assert.equal(achievementRoster.achievementRosterIssues(JSON.stringify(fivePlayers)).length, 0);
+assert.equal(
+  achievementRoster.achievementRosterIssues(JSON.stringify(fivePlayers.slice(0, 4))).length,
+  1,
+);
+assert.equal(
+  achievementRoster.achievementRosterIssues(
+    JSON.stringify([...fivePlayers, { ...person, id: "coach", roleEn: "Coach", imageUrl: "" }]),
+  ).length,
+  0,
+);
+assert.equal(
+  model.recordIssues({
+    id: 0,
+    kind: "pantheon",
+    visible: false,
+    sortOrder: 0,
+    data: achievementData,
+  }).length,
+  0,
+);
+assert.ok(
+  model.recordIssues({
+    id: 0,
+    kind: "pantheon",
+    visible: false,
+    sortOrder: 0,
+    data: { ...achievementData, imageUrl: "" },
+  }).length > 0,
+);
+let achievementValue = "[]";
+function renderAchievement() {
+  cursor = 0;
+  return achievementEditor.AchievementRosterEditor({
+    value: achievementValue,
+    onChange: (value) => {
+      achievementValue = value;
+    },
+    preview: true,
+    disabled: false,
+    onBusy: () => {},
+    onNotice: () => {},
+  });
+}
+let achievementTree = renderAchievement();
+assert.equal(all(achievementTree, (node) => node.props?.role === "tab").length, 5);
+for (let index = 0; index < 5; index++) {
+  all(achievementTree, (node) => node.props?.role === "tab")[index].props.onClick();
+  achievementTree = renderAchievement();
+  for (let field = 0; field < 3; field++) {
+    all(achievementTree, (node) => node.type === "input")[field].props.onChange({
+      target: {
+        value: ["First", "Nickname", "Last"][field] + " " + String.fromCharCode(65 + index),
+      },
+    });
+    achievementTree = renderAchievement();
+  }
+  all(achievementTree, (node) => node.type === editors.PhotoPicker)[0].props.onChange(
+    `/player-${index}.jpg`,
+  );
+  achievementTree = renderAchievement();
+  assert.equal(
+    all(
+      achievementTree,
+      (node) => node.props?.role === "tab" && node.props.className.includes("is-complete"),
+    ).length,
+    index + 1,
+  );
+}
+assert.equal(achievementRoster.achievementRosterIssues(achievementValue, true).length, 0);
+all(achievementTree, (node) => node.props?.role === "tab")[0].props.onClick();
+achievementTree = renderAchievement();
+assert.equal(all(achievementTree, (node) => node.type === "input")[0].props.value, "First A");
+assert.equal(
+  achievementRoster.achievementSlots(
+    JSON.stringify([...fivePlayers, { ...person, id: "coach", roleEn: "Coach" }]),
+  ).length,
+  5,
+);
+assert.equal(
+  all(
+    views.PantheonCard({
+      data: {
+        ...achievementData,
+        rosterJson: JSON.stringify([...fivePlayers, { ...person, id: "coach", roleEn: "Coach" }]),
+      },
+      id: 1,
+      lang: "uk",
+    }),
+    (node) => node.type === views.TeamCard,
+  ).length,
+  5,
+);
+all(achievementTree, (node) => node.props?.role === "tab")[0].props.onKeyDown({
+  key: "ArrowLeft",
+  preventDefault: () => {},
+});
+achievementTree = renderAchievement();
+assert.equal(all(achievementTree, (node) => node.type === "input")[0].props.value, "First E");
+state = [];
+cursor = 0;
+assert.equal(model.readRoster(model.validateRoster(JSON.stringify([person]))).length, 1);
+assert.throws(() => model.validateRoster(JSON.stringify([person, person])));
+assert.throws(() =>
+  model.validateRoster(JSON.stringify([{ ...person, imageUrl: "javascript:alert(1)" }])),
+);
+assert.throws(() => model.validateRoster(JSON.stringify([{ ...person, firstName: "" }])));
+assert.match(
+  text(views.MemberProfile({ member: person, lang: "uk" })),
+  /Про цього гравця поки нічого невідомо/,
+);
+assert.match(
+  views.TeamCard({ member: person, lang: "uk", href: "/team/1" }).props.href,
+  /^\/team\/1$/,
+);
+const formatted = views.FormattedText({ text: "## Title\n\n**Bold** text\n\n- One\n- Two" });
+assert.equal(all(formatted, (n) => n.type === "h2").length, 1);
+assert.equal(all(formatted, (n) => n.type === "strong").length, 1);
+assert.equal(all(formatted, (n) => n.type === "li").length, 2);
+const styled = views.FormattedText({
+  text: "*Italic* and [link](https://example.com)\n\n1. One\n2. Two\n\n> Quote\n\n[unsafe](javascript:evil)",
+});
+assert.equal(all(styled, (n) => n.type === "em").length, 1);
+assert.equal(all(styled, (n) => n.type === "a").length, 1);
+assert.equal(all(styled, (n) => n.type === "ol").length, 1);
+assert.equal(all(styled, (n) => n.type === "blockquote").length, 1);
+let selection = textEditor.formatSelection("Hello world", 6, 11, "bold");
+assert.equal(selection.text, "Hello **world**");
+selection = textEditor.formatSelection(selection.text, selection.start, selection.end, "bold");
+assert.equal(selection.text, "Hello world");
+assert.equal(textEditor.formatSelection("Hello", 0, 5, "italic").text, "*Hello*");
+assert.equal(textEditor.formatSelection("**Hello**", 2, 7, "italic").text, "***Hello***");
+assert.equal(textEditor.formatSelection("**Hello**", 0, 9, "bold").text, "Hello");
+assert.equal(textEditor.formatSelection("One\nTwo", 0, 7, "list").text, "- One\n- Two");
+assert.equal(
+  textEditor.formatSelection("Link", 0, 4, "link", "https://example.com").text,
+  "[Link](https://example.com)",
+);
+const linkAncestor = {
+  nodeType: 1,
+  closest: (selector) => (selector === "a" ? linkAncestor : null),
+};
+const headingAncestor = {
+  nodeType: 1,
+  closest: (selector) => (selector === "h2" ? headingAncestor : null),
+};
+const quoteAncestor = {
+  nodeType: 1,
+  closest: (selector) => (selector === "blockquote" ? quoteAncestor : null),
+};
+const plainAncestor = { nodeType: 1, closest: () => null };
+const linkedText = { nodeType: 3, textContent: "linked", parentElement: linkAncestor };
+const plainText = { nodeType: 3, textContent: "plain", parentElement: plainAncestor };
+const headingText = { nodeType: 3, textContent: "heading", parentElement: headingAncestor };
+const quoteText = { nodeType: 3, textContent: "quote", parentElement: quoteAncestor };
+const selectable = [linkedText, plainText, headingText, quoteText];
+const field = {
+  nodeType: 1,
+  contains: () => true,
+  ownerDocument: {
+    queryCommandState: () => false,
+    createTreeWalker: () => {
+      let index = 0;
+      return { nextNode: () => selectable[index++] || null };
+    },
+  },
+};
+function rangeFor(nodes) {
+  return {
+    collapsed: false,
+    startContainer: field,
+    endContainer: field,
+    startOffset: 0,
+    endOffset: 4,
+    intersectsNode: (node) => nodes.includes(node),
+  };
+}
+assert.equal(textEditor.selectedTools(field, rangeFor([plainText])).link, false);
+assert.equal(textEditor.selectedTools(field, rangeFor([linkedText])).link, true);
+assert.equal(textEditor.selectedTools(field, rangeFor([linkedText, plainText])).link, false);
+const headingState = textEditor.selectedTools(field, rangeFor([headingText]));
+assert.equal(headingState.heading, true);
+assert.equal(textEditor.blockToggleCommand("heading", headingState).argument, "p");
+assert.equal(
+  textEditor.blockToggleCommand("heading", { ...headingState, heading: false }).argument,
+  "h2",
+);
+const quoteState = textEditor.selectedTools(field, rangeFor([quoteText]));
+assert.equal(quoteState.quote, true);
+assert.equal(textEditor.blockToggleCommand("quote", quoteState).name, "outdent");
+assert.equal(
+  textEditor.blockToggleCommand("quote", { ...quoteState, quote: false }).argument,
+  "blockquote",
+);
+assert.match(
+  richText.markdownToEditorHtml("**Bold** and *italic*"),
+  /<strong>Bold<\/strong> and <em>italic<\/em>/,
+);
+assert.ok(
+  !richText
+    .markdownToEditorHtml("<script>alert(1)</script> [bad](javascript:evil)")
+    .includes("<script>"),
+);
+assert.ok(!richText.markdownToEditorHtml("[bad](javascript:evil)").includes("<a "));
+const textNode = (text) => ({ nodeType: 3, textContent: text });
+function element(tag, kids = [], attributes = {}) {
+  return {
+    nodeType: 1,
+    tagName: tag,
+    childNodes: kids,
+    children: kids.filter((kid) => kid.nodeType === 1),
+    getAttribute: (key) => attributes[key] || null,
+  };
+}
+const visual = element("DIV", [
+  element("P", [
+    element("B", [textNode("Bold")]),
+    textNode(" and "),
+    element("I", [textNode("italic")]),
+    textNode(" "),
+    element("A", [textNode("link")], { href: "https://example.com" }),
+  ]),
+]);
+assert.equal(
+  richText.editorToMarkdown(visual),
+  "**Bold** and *italic* [link](https://example.com)",
+);
+assert.equal(
+  richText.editorToMarkdown(
+    element("DIV", [textNode("First"), element("DIV", [textNode("Second")])]),
+  ),
+  "First\n\nSecond",
+);
+assert.equal(
+  richText.editorToMarkdown(
+    element("DIV", [element("A", [textNode("unsafe")], { href: "javascript:evil" })]),
+  ),
+  "unsafe",
+);
+const untranslated = {
+  id: 123,
+  titleUk: "Український заголовок",
+  bodyUk: "Український опис",
+  excerptUk: "Анонс",
+  titleEn: "",
+  bodyEn: "",
+  excerptEn: "",
+};
+assert.equal(newsLocale.newsText(untranslated, "en").title, untranslated.titleUk);
+assert.equal(
+  newsLocale.newsText({ ...untranslated, titleEn: "English title" }, "en").language,
+  "uk",
+);
+assert.equal(
+  newsLocale.newsText({ ...untranslated, titleEn: "English title", bodyEn: "English body" }, "en")
+    .title,
+  "English title",
+);
+assert.equal(
+  newsLocale.newsText({ ...untranslated, titleEn: "English title", bodyEn: "English body" }, "uk")
+    .title,
+  untranslated.titleUk,
+);
+assert.equal(newsLocale.newsMatchesQuery(untranslated, "#000123"), true);
+
+for (const [slug, kind] of Object.entries(routes.adminSections)) {
+  assert.equal(routes.adminPath(kind), `/admin/${slug}`);
+  assert.equal(routes.parseAdminRoute([slug]).mode, "list");
+  assert.equal(routes.parseAdminRoute([slug, "new"]).mode, "new");
+  assert.equal(routes.parseAdminRoute([slug, "123", "edit"]).id, 123);
+  assert.equal(routes.parseAdminRoute([slug, "-106", "edit"]).id, -106);
+}
+for (const segments of [
+  ["unknown"],
+  ["news", "0", "edit"],
+  ["news", "abc", "edit"],
+  ["news", "new", "edit"],
+  ["news", "123"],
+  ["news", "1", "edit", "extra"],
+  ["__proto__"],
+])
+  assert.equal(routes.parseAdminRoute(segments), null);
+assert.equal(dates.parseDateInput("29.02.2024"), "2024-02-29");
+assert.equal(dates.parseDateInput("29.02.2025"), "29.02.2025");
+assert.equal(dates.parseDateInput("14/10/2026"), "2026-10-14");
+assert.equal(dates.parseDateInput("14102026"), "2026-10-14");
+assert.equal(dates.formatDateTyping("1").text, "1");
+assert.equal(dates.formatDateTyping("14").text, "14.");
+assert.equal(dates.formatDateTyping("14.1").text, "14.1");
+assert.equal(dates.formatDateTyping("14.10").text, "14.10.");
+assert.equal(dates.formatDateTyping("14102026").text, "14.10.2026");
+assert.equal(dates.formatDateTyping("14", "14.", 2, "deleteContentBackward").text, "1");
+assert.equal(dates.formatDateTyping("14.10", "14.10.", 5, "deleteContentBackward").text, "14.1");
+assert.equal(
+  dates.formatDateTyping("14.10.202", "14.10.2026", 9, "deleteContentBackward").text,
+  "14.10.202",
+);
+assert.equal(dates.formatDateTyping("2026-10-14").text, "14.10.2026");
+assert.equal(dates.formatDateTyping("14.10.1006").text, "14.10.1006");
+assert.equal(dates.formatDateTyping("14.10.3605").text, "14.10.3605");
+
+assert.equal(dates.formatDateTyping("32", "3", 2, "insertText").text, "2");
+assert.equal(dates.formatDateTyping("4", "", 1, "insertText").text, "");
+assert.equal(dates.formatDateTyping("4", "", 1, "insertText").warning, true);
+assert.equal(dates.formatDateTyping("34", "3", 2, "insertText").text, "3");
+assert.equal(dates.formatDateTyping("14.2", "14.", 4, "insertText").text, "14.");
+assert.equal(dates.formatDateTyping("14.2", "14.", 4, "insertText").warning, true);
+assert.equal(dates.formatDateTyping("14.3", "14.1", 4, "insertText").text, "14.1");
+assert.equal(dates.formatDateTyping("14.01", "14.0", 5, "insertText").text, "14.01.");
+assert.equal(dates.formatDateTyping("99", "9", 2, "insertText").text, "9");
+assert.equal(dates.formatDateTyping("14.13", "14.1", 5, "insertText").text, "14.1");
+assert.equal(dates.formatDateTyping("00", "0", 2, "insertText").text, "0");
+assert.equal(dates.formatDateTyping("14.00", "14.0", 5, "insertText").text, "14.0");
+assert.equal(dates.formatDateTyping("31.04", "31.0", 5, "insertText").text, "31.0");
+assert.equal(dates.formatDateTyping("30.04.2026").text, "30.04.2026");
+assert.equal(dates.formatDateTyping("29.02.2024").text, "29.02.2024");
+assert.equal(dates.formatDateTyping("29.02.2025", "29.02.202", 10, "insertText").text, "29.02.202");
+assert.equal(dates.formatDateTyping("32.13.2026", "", 10, "insertFromPaste").text, "");
+
+assert.equal(dates.displayDate("2026-10-14"), "14.10.2026");
+assert.equal(dates.calendarDays("2024-01")[0], "2024-01-01");
+assert.equal(dates.calendarDays("2024-02").filter(Boolean).length, 29);
+assert.equal(dates.calendarDays("2025-02").filter(Boolean).length, 28);
+assert.equal(dates.shiftMonth("2024-01-31", 1), "2024-02-29");
+assert.equal(dates.shiftMonth("2025-01-31", 1), "2025-02-28");
+assert.equal(dates.shiftDate("2026-12-31", 1), "2027-01-01");
+let tree = render();
+assert.equal(
+  all(tree, (n) => n.props.className === "cms-list-heading cms-section-controls").length,
+  1,
+);
+assert.equal(all(tree, (n) => n.props.className === "cms-content-start").length, 1);
+assert.equal(
+  all(
+    all(tree, (n) => n.props.className === "cms-content-start")[0],
+    (n) => n.props.className === "cms-news-search-card",
+  ).length,
+  1,
+);
+assert.equal(
+  all(
+    tree,
+    (n) =>
+      n.props["aria-label"] ===
+      "\u041c\u043e\u0432\u0430 \u043a\u043e\u043d\u0442\u0435\u043d\u0442\u0443",
+  ).length,
+  0,
+);
+assert.equal(all(tree, (n) => n.type === "button" && String(n.key).startsWith("page-")).length, 0);
+all(tree, (n) => n.type === "button" && n.props.className === "cms-primary")[0].props.onClick();
+tree = render();
+assert.equal(
+  all(tree, (n) => n.props.className === "cms-list-heading cms-section-controls").length,
+  1,
+);
+assert.equal(
+  all(
+    all(tree, (n) => n.props.className === "cms-content-start")[0],
+    (n) => n.type === editors.PhotoPicker,
+  ).length,
+  1,
+);
+function previewButton(tree) {
+  return all(tree, (n) => n.type === "button" && text(n).includes("Попередній перегляд"))[0];
+}
+assert.equal(previewButton(tree).props["aria-disabled"], true);
+assert.equal(all(tree, (n) => n.props.className === "cms-required-hint").length, 0);
+assert.equal(
+  all(tree, (n) => n.type === "button" && n.props.type === "submit")[0].props["aria-disabled"],
+  true,
+);
+previewButton(tree).props.onClick();
+tree = render();
+assert.equal(all(tree, (n) => n.props.className === "cms-required-hint").length, 1);
+assert.equal(openedTabs.length, 0);
+assert.equal(state[0].savedRecords?.length || 0, 0);
+assert.equal(
+  all(tree, (n) => n.type === "button" && n.props.type === "submit")[0].props.disabled,
+  false,
+);
+all(tree, (n) => n.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
+tree = render();
+assert.equal(all(tree, (n) => n.props.className === "cms-required-hint").length, 1);
+assert.ok(
+  !text(all(tree, (n) => n.props.className === "cms-required-hint")[0]).includes("українською"),
+);
+all(tree, (n) => n.type === editors.PhotoPicker)[0].props.onChange("/assets/test.jpg");
+tree = render();
+const writingCard = all(tree, (n) => n.props.className === "cms-news-text-card cms-field-wide")[0];
+assert.equal(all(writingCard, (n) => n.type === "button" && n.key === "en").length, 0);
+assert.equal(all(writingCard, (n) => n.type === textEditor.NewsTitleField).length, 1);
+assert.equal(all(writingCard, (n) => n.type === textEditor.NewsDescriptionEditor).length, 1);
+assert.equal(all(tree, (n) => n.props.className === "cms-translation").length, 0);
+all(tree, (n) => n.type === textEditor.NewsTitleField)[0].props.onChange("News draft");
+tree = render();
+all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.onChange("News body");
+tree = render();
+assert.equal(previewButton(tree).props["aria-disabled"], false);
+const beforeLanguageChange = JSON.stringify(state[0]);
+interfaceLanguage = "en";
+tree = render();
+assert.equal(text(all(tree, (n) => n.type === "h1")[0]), "News");
+assert.equal(text(all(tree, (n) => n.type === "button" && n.props.type === "submit")[0]), "Save");
+assert.equal(all(tree, (n) => n.type === textEditor.NewsTitleField)[0].props.label, "News title");
+assert.equal(
+  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.label,
+  "News description",
+);
+assert.equal(
+  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.value,
+  "News body",
+);
+assert.equal(all(tree, (n) => n.type === editors.PhotoPicker)[0].props.value, "/assets/test.jpg");
+assert.equal(state[0].language, "uk");
+assert.equal(JSON.stringify(state[0]), beforeLanguageChange);
+for (const collection of Object.values(config.collections)) {
+  assert.ok(!/[\u0400-\u04ff]/.test(adminLocale.translateAdmin(collection.label, "en")));
+  for (const field of collection.fields)
+    assert.ok(!/[\u0400-\u04ff]/.test(adminLocale.translateAdmin(field.label, "en")));
+}
+const originalBody = state[0].drafts["news:new"].data.bodyUk;
+state[0].drafts["news:new"].data.bodyUk = "\u041d\u043e\u0432\u0438\u043d\u0438";
+tree = render();
+assert.equal(
+  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.value,
+  "\u041d\u043e\u0432\u0438\u043d\u0438",
+);
+state[0].drafts["news:new"].data.bodyUk = originalBody;
+interfaceLanguage = "uk";
+tree = render();
+assert.equal(previewButton(tree).props["aria-disabled"], false);
+assert.equal(all(tree, (n) => n.props.id === "cms-preview").length, 0);
+button(tree, "events").props.onClick();
+tree = render();
+button(tree, "news").props.onClick();
+tree = addMaterial(render());
+assert.equal(all(tree, (n) => n.type === textEditor.NewsTitleField)[0].props.value, "News draft");
+adminUrl = adminHistory[adminHistory.length - 3];
+assert.equal(routes.parseAdminRoute(adminUrl.slice(7).split("/")).section, "events");
+tree = render();
+adminUrl = "/admin/news/new";
+tree = render();
+button(tree, "events").props.onClick();
+tree = render();
+all(tree, (n) => n.type === "button" && n.props.className === "cms-primary")[0].props.onClick();
+tree = render();
+assert.equal(all(tree, (n) => n.type === dates.DateField).length, 2);
+assert.equal(all(tree, (n) => n.type === "input" && n.props.type === "time").length, 2);
+assert.equal(all(tree, (n) => n.type === "option").length, 7);
+const currencyField = all(tree, (n) => n.type === "label" && n.key === "currency")[0];
+assert.ok(currencyField);
+assert.equal(all(currencyField, (n) => n.type === "select")[0].props.value, "USD");
+all(currencyField, (n) => n.type === "select")[0].props.onChange({ target: { value: "EUR" } });
+tree = render();
+assert.equal(state[0].drafts["events:new"].data.currency, "EUR");
+button(tree, "news").props.onClick();
+tree = addMaterial(render());
+all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.onChange("UA draft");
+tree = render();
+assert.equal(all(tree, (n) => n.type === textEditor.NewsTitleField).length, 1);
+assert.equal(all(tree, (n) => n.type === textEditor.NewsDescriptionEditor).length, 1);
+assert.equal(previewButton(tree).props["aria-disabled"], false);
+assert.equal(state[0].drafts["news:new"].data.titleEn, "");
+assert.equal(state[0].drafts["news:new"].data.bodyEn, "");
+assert.equal(
+  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.value,
+  "UA draft",
+);
+assert.equal(
+  all(tree, (n) => n.type === "button" && n.props.type === "submit")[0].props.disabled,
+  false,
+);
+const cancel = all(
+  tree,
+  (n) =>
+    n.type === "button" && text(n) === "\u0421\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438",
+)[0];
+assert.ok(cancel);
+assert.equal(
+  text(all(tree, (n) => n.type === "button" && n.props.type === "submit")[0]),
+  "\u0417\u0431\u0435\u0440\u0435\u0433\u0442\u0438",
+);
+assert.equal(
+  all(
+    tree,
+    (n) => n.type === "button" && text(n) === "\u0414\u043e \u0441\u043f\u0438\u0441\u043a\u0443",
+  ).length,
+  0,
+);
+const uncancelledWorkspace = structuredClone(state[0]);
+cancel.props.onClick();
+tree = render();
+assert.equal(adminUrl, "/admin/news");
+assert.equal(state[0].drafts["news:new"], undefined);
+assert.equal(state[0].drafts["events:new"].data.currency, "EUR");
+assert.equal(state[0].savedRecords?.length || 0, 0);
+tree = addMaterial(tree);
+assert.equal(all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.value, "");
+assert.equal(all(tree, (n) => n.type === textEditor.NewsTitleField)[0].props.value, "");
+assert.equal(all(tree, (n) => n.type === editors.PhotoPicker)[0].props.value, "");
+assert.equal(
+  all(tree, (n) => n.type === "input" && n.props.type === "checkbox")[0].props.checked,
+  false,
+);
+assert.equal(
+  all(tree, (n) => n.type === "button" && n.props.type === "submit")[0].props["aria-disabled"],
+  true,
+);
+state[0] = uncancelledWorkspace;
+tree = render();
+const restored = session.restoreWorkspace(JSON.parse(JSON.stringify(state[0])));
+assert.equal(session.restoreWorkspace({ ...state[0], section: "page-about" }).section, "news");
+assert.equal(restored.drafts["news:new"].data.titleUk, "News draft");
+state = [restored];
+tree = render();
+assert.equal(
+  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.value,
+  "UA draft",
+);
+button(tree, "news").props.onClick();
+tree = addMaterial(render());
+assert.equal(previewButton(tree).props["aria-disabled"], false);
+const area = crop.cropArea(1600, 1200, 1200, 630, 1, 50, 50);
+assert.equal(area.sw, 1600);
+assert.equal(area.sh, 840);
+assert.equal(area.sx, 0);
+assert.equal(area.sy, 180);
+const zoomed = crop.cropArea(1600, 1200, 1200, 630, 2, 100, 100);
+assert.equal(zoomed.sw, 800);
+assert.equal(zoomed.sh, 420);
+assert.equal(zoomed.sx + zoomed.sw, 1600);
+assert.equal(zoomed.sy + zoomed.sh, 1200);
+assert.equal(crop.imagePresets.portrait.width / crop.imagePresets.portrait.height, 0.8);
+const cropRatio = 1200 / 630;
+const frame = geometry.initialCrop(1600, 1200, cropRatio);
+for (const [sourceWidth, sourceHeight] of [
+  [1850, 850],
+  [600, 750],
+  [360, 60],
+  [100, 100],
+])
+  for (const [availableWidth, availableHeight] of [
+    [810, 200],
+    [810, 500],
+    [280, 160],
+  ]) {
+    const plane = geometry.fitImagePlane(
+      sourceWidth,
+      sourceHeight,
+      availableWidth,
+      availableHeight,
+    );
+    assert.ok(plane.width <= availableWidth + 1e-8 && plane.height <= availableHeight + 1e-8);
+    assert.ok(Math.abs(plane.width / plane.height - sourceWidth / sourceHeight) < 1e-8);
+  }
+assert.equal(frame.width, 1600);
+assert.equal(frame.height, 840);
+assert.equal(frame.y, 180);
+for (const corner of ["nw", "ne", "sw", "se"])
+  for (const dx of [-10000, -100, 100, 10000])
+    for (const dy of [-10000, 10000]) {
+      const resized = geometry.resizeCrop(frame, corner, dx, dy, 1600, 1200);
+      assert.ok(Math.abs(resized.width / resized.height - cropRatio) < 1e-8);
+      assert.ok(
+        resized.x >= -1e-8 &&
+          resized.y >= -1e-8 &&
+          resized.x + resized.width <= 1600 + 1e-8 &&
+          resized.y + resized.height <= 1200 + 1e-8,
+      );
+    }
+const reduced = geometry.scaleCrop(frame, 0.5, 1600, 1200);
+assert.equal(geometry.cropNeedsUpscale(frame, 1200, 630), false);
+assert.equal(geometry.cropNeedsUpscale(reduced, 1200, 630), true);
+const moved = geometry.moveCrop(reduced, 10000, -10000, 1600, 1200);
+assert.equal(moved.x + moved.width, 1600);
+assert.equal(moved.y, 0);
+
+let roster = JSON.stringify([person]);
+const props = {
+  value: roster,
+  onChange: (value) => {
+    roster = value;
+  },
+  language: "uk",
+  preview: true,
+  onBusy: () => {},
+  onNotice: () => {},
+};
+let rosterTree = editors.RosterEditor(props);
+all(
+  rosterTree,
+  (n) => n.type === "button" && text(n).includes("Додати учасника"),
+)[0].props.onClick();
+let members = model.readRoster(roster);
+assert.equal(members.length, 2);
+assert.notEqual(members[0].id, members[1].id);
+rosterTree = editors.RosterEditor({ ...props, value: roster });
+all(rosterTree, (n) => n.type === "input")[4].props.onChange({ target: { value: "Second" } });
+members = model.readRoster(roster);
+assert.equal(members[0].firstName, "First");
+assert.equal(members[1].firstName, "Second");
+assert.equal(
+  config.collections.sponsors.fields.find((f) => f.key === "partnerPage").defaultValue,
+  false,
+);
+assert.equal(
+  config.collections.sponsors.fields.find((f) => f.key === "sliderImageUrl").imagePreset,
+  "slider",
+);
+assert.equal(crop.imagePresets.slider.width, 510);
+assert.equal(crop.imagePresets.slider.height, 93);
+const partnerRecord = {
+  id: 0,
+  kind: "sponsors",
+  data: {
+    name: "Partner",
+    imageUrl: "/assets/main.png",
+    url: "https://example.com",
+    header: true,
+    descriptionUk: "Partner description",
+  },
+  visible: true,
+  sortOrder: 0,
+  updatedAt: "",
+};
+assert.equal(model.recordIssues(partnerRecord).length, 1);
+partnerRecord.data.sliderImageUrl = "/assets/slider.png";
+assert.equal(model.recordIssues(partnerRecord).length, 0);
+assert.equal(
+  all(views.SliderPartnerLogo({ data: partnerRecord.data }), (n) => n.props.src)[0].props.src,
+  "/assets/slider.png",
+);
+assert.equal(
+  all(views.PartnerCard({ data: partnerRecord.data, lang: "uk" }), (n) => n.props.src)[0].props.src,
+  "/assets/main.png",
+);
+delete partnerRecord.data.sliderImageUrl;
+partnerRecord.data.header = false;
+assert.equal(model.recordIssues(partnerRecord).length, 1);
+for (const key of ["name", "url", "imageUrl", "sliderImageUrl", "descriptionUk"]) {
+  const complete = {
+    ...partnerRecord,
+    data: { ...partnerRecord.data, sliderImageUrl: "/assets/slider.png" },
+  };
+  complete.data[key] = "";
+  assert.ok(model.recordIssues(complete).length > 0);
+}
+assert.equal(config.collections.news.fields.length, 5);
+
+(async () => {
+  const api = load("app/api/admin/content/route.ts");
+  function request(kind, data, visible = true, id) {
+    return new Request("http://localhost:3000/api/admin/content", {
+      method: "POST",
+      headers: { origin: "http://localhost:3000", "Content-Type": "application/json" },
+      body: JSON.stringify({ kind, data, visible, sortOrder: 0, id }),
+    });
+  }
+  let response = await api.POST(
+    request("news", {
+      titleUk: "Новина",
+      bodyUk: "Опис новини",
+      titleEn: "",
+      bodyEn: "",
+      imageUrl: "/assets/test.jpg",
+    }),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(writes.length, 1);
+  assert.match(writes[0].values.slug, /^news-[a-f0-9-]+$/);
+  assert.equal(writes[0].values.excerptUk, "Опис новини");
+  assert.equal(writes[0].values.status, "published");
+  response = await api.POST(
+    request("events", {
+      name: "Event",
+      status: "registration",
+      ...event,
+      startDate: "1006-01-01",
+      descriptionUk: "Description",
+    }),
+  );
+  assert.equal(response.status, 400);
+  assert.equal(writes.length, 1);
+  const dateRangeResponse = await response.json();
+  assert.match(dateRangeResponse.error, /01\.01\.2020/);
+  response = await api.POST(
+    request("events", {
+      name: "Event",
+      status: "registration",
+      ...event,
+      endTime: "11:00",
+      descriptionUk: "Description",
+    }),
+  );
+  assert.equal(response.status, 400);
+  assert.equal(writes.length, 1);
+  response = await api.POST(
+    request("events", {
+      name: "Event",
+      status: "registration",
+      ...event,
+      descriptionUk: "Description",
+    }),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(writes.length, 2);
+  response = await api.POST(request("pantheon", achievementData));
+  assert.equal(response.status, 200);
+  response = await api.POST(
+    request("pantheon", {
+      ...achievementData,
+      rosterJson: JSON.stringify(fivePlayers.slice(0, 4)),
+    }),
+  );
+  assert.equal(response.status, 400);
+  assert.equal(writes.length, 3);
+  response = await api.POST(request("news", { titleUk: "Title", bodyUk: "Body" }));
+  assert.equal(response.status, 400);
+  assert.equal(writes.length, 3);
+  response = await api.POST(
+    request("pantheon", { name: "Team", tournamentUk: "Cup", titleUk: "Winner", rosterJson: "[]" }),
+  );
+  assert.equal(response.status, 400);
+  assert.equal(writes.length, 3);
+  previousNews = {
+    id: 1,
+    slug: "old-news",
+    publishedAt: new Date("2026-10-01T10:00:00Z"),
+    category: "amaterasu",
+  };
+  response = await api.POST(
+    request("news", { titleUk: "Title", bodyUk: "Body", imageUrl: "/assets/test.jpg" }, false, 1),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(writes[3].values.publishedAt.toISOString(), "2026-10-01T10:00:00.000Z");
+  response = await api.POST(
+    request("sponsors", {
+      name: "Partner",
+      imageUrl: "/assets/main.png",
+      url: "https://example.com",
+      header: true,
+    }),
+  );
+  assert.equal(response.status, 400);
+  assert.equal(writes.length, 4);
+  response = await api.POST(
+    request("sponsors", {
+      name: "Partner",
+      imageUrl: "/assets/main.png",
+      sliderImageUrl: "/assets/slider.png",
+      url: "https://example.com",
+      header: true,
+      descriptionUk: "Partner description",
+    }),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(writes.length, 5);
+  previewButton(tree).props.onClick();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(openedTabs[0].target, "_blank");
+  assert.equal(navigations[0], "/news/preview?token=00000000-0000-4000-8000-000000000001");
+  assert.equal(previewWorkspace.drafts["news:new"].data.titleUk, "News draft");
+  const previewPost = previewModel.draftToNewsPost(previewWorkspace.drafts["news:new"]);
+  assert.equal(previewPost.titleUk, "News draft");
+  assert.equal(previewPost.excerptUk, "UA draft");
+  assert.equal(previewPost.imageUrl, "/assets/test.jpg");
+  tree = render();
+  assert.equal(
+    all(tree, (n) => n.type === "button" && n.props.type === "submit")[0].props.disabled,
+    false,
+  );
+  all(tree, (n) => n.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  tree = render();
+  assert.ok(text(tree).includes("Матеріал збережено для поточної сесії."));
+  assert.equal(writes.length, 5);
+  assert.equal(all(tree, (n) => n.type === "form").length, 0);
+  assert.equal(adminUrl, "/admin/news");
+  const savedSession = session.restoreWorkspace(JSON.parse(JSON.stringify(state[0])));
+  assert.equal(savedSession.savedRecords.length, 1);
+  assert.equal(savedSession.savedRecords[0].data.titleUk, "News draft");
+  state = [savedSession];
+  tree = render();
+  const savedList = all(tree, (n) => n.props.className === "cms-list")[0];
+  assert.equal(all(savedList, (n) => n.type === "button").length, 1);
+  all(savedList, (n) => n.type === "button")[0].props.onClick();
+  tree = render();
+  assert.equal(all(tree, (n) => n.type === textEditor.NewsTitleField)[0].props.value, "News draft");
+  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.onChange(
+    "Updated description",
+  );
+  tree = render();
+  all(tree, (n) => n.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  tree = render();
+  assert.equal(state[0].savedRecords.length, 1);
+  assert.equal(state[0].savedRecords[0].data.bodyUk, "Updated description");
+  assert.equal(all(tree, (n) => n.type === "form").length, 0);
+  assert.equal(adminUrl, "/admin/news");
+  adminUrl = "/admin/socials";
+  tree = render();
+  const socialForm = all(
+    tree,
+    (n) => n.type === "form" && n.props.className === "cms-social-form",
+  )[0];
+  assert.ok(socialForm);
+  assert.equal(all(tree, (n) => n.props.className === "cms-list-heading").length, 0);
+  assert.equal(all(tree, (n) => n.props.className === "cms-social-row").length, 5);
+  assert.equal(all(tree, (n) => n.type === socialLogos.SocialLogo).length, 5);
+  assert.equal(socialLogos.socialLogoSource("Discord"), "/assets/discord.svg");
+  assert.equal(socialLogos.socialLogoSource("Custom", "/logo.png"), "/logo.png");
+  assert.equal(
+    socialLogos.SocialLogo({ name: "Custom", imageUrl: "/logo.png" }).props.className,
+    "social-icon",
+  );
+  let socialInputs = all(tree, (n) => n.type === "input");
+  socialInputs[0].props.onChange({ target: { value: "invalid-url" } });
+  tree = render();
+  all(tree, (n) => n.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  tree = render();
+  assert.equal(state[0].savedRecords.filter((row) => row.kind === "settings").length, 0);
+  assert.match(text(all(tree, (n) => n.props.role === "status")), /Discord/);
+  socialInputs = all(tree, (n) => n.type === "input");
+  socialInputs[0].props.onChange({ target: { value: "https://discord.gg/new-link" } });
+  tree = render();
+  all(tree, (n) => n.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  tree = render();
+  assert.equal(
+    state[0].savedRecords.find((row) => row.kind === "settings").data.url,
+    "https://discord.gg/new-link",
+  );
+  assert.equal(state[0].drafts["settings:-100"], undefined);
+  assert.equal(all(tree, (n) => n.type === "input")[0].props.value, "https://discord.gg/new-link");
+  assert.equal(writes.length, 5);
+  const addLink = all(
+    tree,
+    (n) => n.type === "button" && n.props.type === "button" && n.props.className === "cms-primary",
+  )[0];
+  assert.ok(addLink);
+  addLink.props.onClick();
+  tree = render();
+  assert.equal(adminUrl, "/admin/socials/new");
+  assert.equal(
+    all(tree, (n) => n.props.className === "cms-social-editor-card cms-field-wide").length,
+    1,
+  );
+  assert.equal(all(tree, (n) => n.type === "select").length, 0);
+  let socialFields = all(tree, (n) => n.type === "input");
+  socialFields[0].props.onChange({ target: { value: "Custom network" } });
+  tree = render();
+  const socialPicker = all(tree, (n) => n.type === editors.PhotoPicker)[0];
+  assert.equal(socialPicker.props.preset, "social");
+  socialPicker.props.onChange("data:image/svg+xml;base64,PHN2Zy8+");
+  tree = render();
+  socialFields = all(tree, (n) => n.type === "input");
+  socialFields[1].props.onChange({ target: { value: "https://example.com/community" } });
+  tree = render();
+  assert.equal(
+    all(tree, (n) => n.type === "button" && n.props.type === "submit")[0].props["aria-disabled"],
+    false,
+  );
+  all(tree, (n) => n.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  tree = render();
+  assert.equal(adminUrl, "/admin/socials");
+  assert.equal(
+    state[0].savedRecords.find((row) => row.data.name === "Custom network").data.imageUrl,
+    "data:image/svg+xml;base64,PHN2Zy8+",
+  );
+  adminUrl = "/admin/partners/new";
+  tree = render();
+  assert.equal(
+    all(tree, (n) => n.props.className === "cms-partner-editor-card cms-field-wide").length,
+    1,
+  );
+  assert.equal(all(tree, (n) => n.props.className === "cms-section-help").length, 0);
+  assert.equal(all(tree, (n) => n.type === editors.PhotoPicker).length, 2);
+  assert.equal(all(tree, (n) => n.type === textEditor.NewsDescriptionEditor).length, 1);
+  assert.equal(all(tree, (n) => n.props.className === "cms-publishing").length, 0);
+  const partnerControl = (key) =>
+    all(
+      all(tree, (n) => n.type === "label" && n.key === key)[0],
+      (n) => n.type === "input" || n.type === "select",
+    )[0];
+  partnerControl("name").props.onChange({ target: { value: "Partner test" } });
+  tree = render();
+  partnerControl("status").props.onChange({ target: { value: "technical" } });
+  tree = render();
+  partnerControl("url").props.onChange({ target: { value: "https://example.com" } });
+  tree = render();
+  all(tree, (n) => n.type === editors.PhotoPicker)[0].props.onChange("/assets/partner.png");
+  tree = render();
+  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.onChange(
+    "**Partner** description",
+  );
+  tree = render();
+  partnerControl("partnerPage").props.onChange({ target: { checked: false } });
+  tree = render();
+  assert.equal(state[0].drafts["sponsors:new"].visible, false);
+  partnerControl("header").props.onChange({ target: { checked: true } });
+  tree = render();
+  assert.equal(state[0].drafts["sponsors:new"].visible, true);
+  assert.equal(previewButton(tree).props["aria-disabled"], true);
+  all(tree, (n) => n.type === editors.PhotoPicker)[1].props.onChange("/assets/slider.png");
+  tree = render();
+  assert.equal(previewButton(tree).props["aria-disabled"], false);
+  assert.equal(crop.imagePresets.partner.width, 600);
+  assert.equal(crop.imagePresets.partner.height, 300);
+  assert.equal(crop.imagePresets.slider.width, 510);
+  assert.equal(crop.imagePresets.slider.height, 93);
+  assert.match(
+    text(views.PartnerCard({ data: state[0].drafts["sponsors:new"].data, lang: "en" })),
+    /Technical partner/,
+  );
+  assert.equal(
+    all(
+      views.PartnerCard({ data: state[0].drafts["sponsors:new"].data, lang: "uk" }),
+      (n) => n.type === views.FormattedText,
+    )[0].props.text,
+    "**Partner** description",
+  );
+  all(tree, (n) => n.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  tree = render();
+  assert.equal(adminUrl, "/admin/partners");
+  const savedPartner = state[0].savedRecords.find((row) => row.kind === "sponsors");
+  assert.equal(savedPartner.data.status, "technical");
+  assert.equal(savedPartner.data.header, true);
+  assert.equal(savedPartner.data.partnerPage, false);
+  assert.equal(savedPartner.visible, true);
+  assert.equal(savedPartner.data.descriptionUk, "**Partner** description");
+  response = await api.POST(
+    request("sponsors", {
+      name: "Partner",
+      status: "technical",
+      imageUrl: "/assets/main.png",
+      sliderImageUrl: "/assets/slider.png",
+      url: "https://example.com",
+      header: true,
+      partnerPage: false,
+      descriptionUk: "**Partner** description",
+    }),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(writes[5].values.data.status, "technical");
+  adminUrl = "/admin/pantheon/new";
+  state = [];
+  tree = render();
+  assert.equal(
+    all(tree, (node) => node.props.className === "cms-achievement-editor-card cms-field-wide")
+      .length,
+    1,
+  );
+  assert.equal(
+    all(tree, (node) => node.type === "button" && node.props.type === "submit")[0].props[
+      "aria-disabled"
+    ],
+    true,
+  );
+  all(tree, (node) => node.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  tree = render();
+  assert.equal(adminUrl, "/admin/pantheon/new");
+  const achievementRecord = {
+    id: 0,
+    kind: "pantheon",
+    visible: true,
+    sortOrder: 0,
+    data: achievementData,
+  };
+  state[0] = { ...state[0], drafts: { "pantheon:new": achievementRecord } };
+  tree = render();
+  assert.equal(
+    all(tree, (node) => node.type === "button" && node.props.type === "submit")[0].props[
+      "aria-disabled"
+    ],
+    false,
+  );
+  assert.equal(all(tree, (node) => node.type === "button" && text(node) === "Скасувати").length, 1);
+  all(tree, (node) => node.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  tree = render();
+  assert.equal(adminUrl, "/admin/pantheon");
+  const savedAchievement = state[0].savedRecords.find((row) => row.kind === "pantheon");
+  assert.equal(JSON.parse(savedAchievement.data.rosterJson).length, 5);
+  assert.equal(
+    achievementRoster.achievementRosterIssues(savedAchievement.data.rosterJson, true).length,
+    0,
+  );
+  for (const preset of ["news", "partner", "slider", "portrait", "logo", "banner", "social"]) {
+    const photoProps = {
+      label: "Image",
+      preview: true,
+      preset,
+      onChange: () => {},
+      onBusy: () => {},
+      onNotice: () => {},
+    };
+    state = [];
+    cursor = 0;
+    const empty = editors.PhotoPicker({ ...photoProps, value: "" });
+    state = [];
+    cursor = 0;
+    const selected = editors.PhotoPicker({ ...photoProps, value: "data:image/png;base64,AAAA" });
+    const frame = (node) =>
+      all(
+        node,
+        (n) => n.props.className?.split(" ").includes("cms-image-frame") && n.type === "div",
+      )[0];
+    assert.ok(frame(empty));
+    assert.ok(frame(selected));
+    assert.deepEqual(frame(empty).props.style, frame(selected).props.style);
+    assert.equal(all(empty, (n) => n.type === "input" && !n.props.hidden).length, 1);
+    assert.equal(all(selected, (n) => n.type === "input" && !n.props.hidden).length, 0);
+    assert.equal(all(selected, (n) => n.type === "img").length, 1);
+  }
+  state = [];
+  cursor = 0;
+  let pickedDate = "";
+  const dateProps = {
+    label: "End date",
+    value: "2026-10-16",
+    min: "2026-10-14",
+    required: true,
+    onChange: (value) => {
+      pickedDate = value;
+    },
+  };
+  let dateTree = dates.DateField(dateProps);
+  all(
+    dateTree,
+    (n) => n.type === "button" && n.props.className === "cms-date-trigger",
+  )[0].props.onClick();
+  cursor = 0;
+  dateTree = dates.DateField(dateProps);
+  assert.equal(all(dateTree, (n) => n.props["data-date"] === "2026-10-13")[0].props.disabled, true);
+  assert.equal(
+    all(dateTree, (n) => n.props["data-date"] === "2026-10-14")[0].props.disabled,
+    false,
+  );
+  all(dateTree, (n) => n.props["data-date"] === "2026-10-15")[0].props.onClick();
+  assert.equal(pickedDate, "2026-10-15");
+  cursor = 0;
+  dateTree = dates.DateField({ ...dateProps, value: pickedDate });
+  assert.equal(all(dateTree, (n) => n.props.role === "dialog").length, 0);
+  assert.equal(all(dateTree, (n) => n.type === "input")[0].props.value, "15.10.2026");
+  let flashes = 0;
+  const invalidInput = {
+    value: "45.10.2026",
+    selectionStart: 1,
+    setSelectionRange: () => {},
+    animate: () => {
+      flashes++;
+    },
+  };
+  all(dateTree, (n) => n.type === "input")[0].props.onChange({
+    target: invalidInput,
+    nativeEvent: { inputType: "insertText" },
+  });
+  assert.equal(flashes, 1);
+  assert.equal(invalidInput.value, "15.10.2026");
+  assert.equal(pickedDate, "2026-10-15");
+  cursor = 0;
+  dateTree = dates.DateField({ ...dateProps, value: "3" });
+  const replacementInput = {
+    value: "32",
+    selectionStart: 2,
+    setSelectionRange: () => {},
+    animate: () => {
+      flashes++;
+    },
+  };
+  all(dateTree, (n) => n.type === "input")[0].props.onChange({
+    target: replacementInput,
+    nativeEvent: { inputType: "insertText" },
+  });
+  assert.equal(replacementInput.value, "2");
+  assert.equal(pickedDate, "2");
+  const usersApi = load("app/api/admin/users/route.ts");
+  const roleRequest = (email, role, origin = "http://localhost:3000") =>
+    new Request("http://localhost:3000/api/admin/users", {
+      method: "PATCH",
+      headers: { origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ email, role }),
+    });
+  testEnvironment.OWNER_EMAIL = "owner@example.com";
+  const writesBefore = writes.length;
+  for (const identity of [
+    null,
+    { email: "member@example.com", role: "user" },
+    { email: "editor@example.com", role: "editor" },
+  ]) {
+    authIdentity = identity;
+    assert.equal(
+      (await usersApi.GET(new Request("http://localhost:3000/api/admin/users"))).status,
+      403,
+    );
+    assert.equal((await usersApi.PATCH(roleRequest("member@example.com", "admin"))).status, 403);
+  }
+  authIdentity = { email: "admin@example.com", role: "admin" };
+  let membersResponse = await usersApi.GET(
+    new Request("http://localhost:3000/api/admin/users?page=2&pageSize=5"),
+  );
+  assert.equal(membersResponse.status, 200);
+  let membersPayload = await membersResponse.json();
+  assert.equal(membersPayload.users.length, 5);
+  assert.equal(membersPayload.users[0].id, 6);
+  assert.equal(membersPayload.total, 27);
+  assert.equal(membersPayload.page, 2);
+  membersResponse = await usersApi.GET(
+    new Request("http://localhost:3000/api/admin/users?page=999&pageSize=5"),
+  );
+  membersPayload = await membersResponse.json();
+  assert.equal(membersPayload.page, 6);
+  assert.equal(membersPayload.users.length, 2);
+  membersResponse = await usersApi.GET(
+    new Request("http://localhost:3000/api/admin/users?pageSize=999"),
+  );
+  membersPayload = await membersResponse.json();
+  assert.equal(membersPayload.pageSize, 50);
+  assert.equal(membersPayload.users[0].role, "owner");
+  assert.equal(membersPayload.users[0].passwordHash, undefined);
+  assert.equal((await usersApi.PATCH(roleRequest("member@example.com", "admin"))).status, 403);
+  authIdentity = { email: "editor@example.com", role: "editor" };
+  for (const kind of ["sponsors", "team", "settings"]) {
+    assert.equal((await api.POST(request(kind, {}))).status, 403);
+    assert.equal(
+      (
+        await api.DELETE(
+          new Request("http://localhost:3000/api/admin/content", {
+            method: "DELETE",
+            headers: { origin: "http://localhost:3000", "Content-Type": "application/json" },
+            body: JSON.stringify({ kind, id: 1 }),
+          }),
+        )
+      ).status,
+      403,
+    );
+  }
+  authIdentity = { email: "member@example.com", role: "user" };
+  assert.equal((await api.POST(request("news", {}))).status, 403);
+  assert.equal(writes.length, writesBefore);
+  authIdentity = { email: "owner@example.com", role: "user" };
+  assert.equal((await usersApi.PATCH(roleRequest("owner@example.com", "user"))).status, 400);
+  assert.equal((await usersApi.PATCH(roleRequest("member@example.com", "owner"))).status, 400);
+  assert.equal(
+    (await usersApi.PATCH(roleRequest("member@example.com", "admin", "https://other.example")))
+      .status,
+    403,
+  );
+  assert.equal((await usersApi.PATCH(roleRequest("member@example.com", "editor"))).status, 200);
+  assert.equal(writes.at(-1).values.role, "editor");
+  assert.equal(auditWrites.at(-1).values.action, "role_change");
+  assert.equal(auditWrites.at(-1).values.details.beforeRole, "user");
+  assert.equal(auditWrites.at(-1).values.details.afterRole, "editor");
+  const noOpCount = auditWrites.length;
+  assert.equal((await usersApi.PATCH(roleRequest("member@example.com", "editor"))).status, 200);
+  assert.equal(auditWrites.length, noOpCount);
+  const contentFixtures = {
+    news: { titleUk: "Audit news", bodyUk: "Secret body not in logs", imageUrl: "/news.png" },
+    sponsors: {
+      name: "Audit partner",
+      status: "official",
+      imageUrl: "/logo.png",
+      sliderImageUrl: "/slider.png",
+      url: "https://example.com",
+      descriptionUk: "Partner description",
+    },
+    team: { firstName: "First", lastName: "Last", roleUk: "Player" },
+    events: {
+      name: "Audit event",
+      status: "upcoming",
+      ...event,
+      descriptionUk: "Event description",
+    },
+    pantheon: achievementData,
+    settings: { name: "Discord", url: "https://discord.gg/test", imageUrl: "/assets/discord.svg" },
+  };
+  for (const [kind, data] of Object.entries(contentFixtures)) {
+    previousNews = null;
+    storedContent = null;
+    assert.equal((await api.POST(request(kind, data))).status, 200);
+    assert.equal(auditWrites.at(-1).values.action, "create");
+    assert.equal(auditWrites.at(-1).values.targetKind, kind);
+    assert.equal(auditWrites.at(-1).values.targetId, 101);
+    previousNews = { id: 101, slug: "audit-news", publishedAt: null, titleUk: "Audit news" };
+    storedContent = { id: 101, kind, data };
+    assert.equal((await api.POST(request(kind, data, true, 101))).status, 200);
+    assert.equal(auditWrites.at(-1).values.action, "update");
+    assert.equal(
+      (
+        await api.DELETE(
+          new Request("http://localhost:3000/api/admin/content", {
+            method: "DELETE",
+            headers: { origin: "http://localhost:3000", "Content-Type": "application/json" },
+            body: JSON.stringify({ kind, id: 101 }),
+          }),
+        )
+      ).status,
+      200,
+    );
+    assert.equal(auditWrites.at(-1).values.action, "delete");
+  }
+  const beforeFailedWrite = writes.length,
+    beforeFailedAudit = auditWrites.length;
+  failAudit = true;
+  assert.equal((await api.POST(request("news", contentFixtures.news))).status, 400);
+  assert.equal(writes.length, beforeFailedWrite);
+  assert.equal(auditWrites.length, beforeFailedAudit);
+  assert.equal((await usersApi.PATCH(roleRequest("member@example.com", "admin"))).status, 400);
+  assert.equal(previousUserRole, "editor");
+  failAudit = false;
+  assert.equal(JSON.stringify(auditWrites).includes("Secret body not in logs"), false);
+  const logsApi = load("app/api/admin/logs/route.ts");
+  for (const identity of [
+    null,
+    { email: "member@example.com", role: "user" },
+    { email: "editor@example.com", role: "editor" },
+  ]) {
+    authIdentity = identity;
+    assert.equal(
+      (await logsApi.GET(new Request("http://localhost:3000/api/admin/logs"))).status,
+      403,
+    );
+  }
+  authIdentity = { email: "admin@example.com", role: "admin" };
+  const logResponse = await logsApi.GET(
+    new Request("http://localhost:3000/api/admin/logs?page=2&pageSize=5"),
+  );
+  assert.equal(logResponse.status, 200);
+  const logPayload = await logResponse.json();
+  assert.equal(logPayload.logs.length, 5);
+  assert.equal(logPayload.total, auditWrites.length);
+  assert.equal(logPayload.page, 2);
+  assert.equal(logsApi.PATCH, undefined);
+  assert.equal(logsApi.DELETE, undefined);
+  const localAudit = load("app/lib/cms/audit.ts").readPreviewAudit();
+  assert.ok(localAudit.some((row) => row.targetKind === "settings" && row.action === "update"));
+  assert.ok(localAudit.some((row) => row.targetKind === "news" && row.action === "create"));
+  assert.ok(localAudit.some((row) => row.targetKind === "news" && row.action === "update"));
+  assert.equal(
+    localAudit.every((row) => row.actorName === "GOD MODE (preview)"),
+    true,
+  );
+  const registerApi = load("app/api/auth/register/route.ts"),
+    profileApi = load("app/api/profile/route.ts");
+  const profileData = { firstName: "First", lastName: "Last", nickname: "Player" };
+  const profileRequest = (data) =>
+    new Request("http://localhost:3000/api/profile", {
+      method: "PATCH",
+      headers: { origin: "http://localhost:3000", "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+  const registrationRequest = (data) =>
+    new Request("http://localhost:3000/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "http://localhost:3000" },
+      body: JSON.stringify({ ...data, email: "new@example.com", password: "Secure123!test" }),
+    });
+  authIdentity = { id: 4, email: "member@example.com", role: "user" };
+  const beforeInvalidProfile = writes.length;
+  for (const [key, length] of [
+    ["firstName", 31],
+    ["lastName", 31],
+    ["nickname", 25],
+  ]) {
+    assert.equal(
+      (await profileApi.PATCH(profileRequest({ ...profileData, [key]: "X".repeat(length) })))
+        .status,
+      400,
+    );
+    assert.equal(
+      (await registerApi.POST(registrationRequest({ ...profileData, [key]: "X".repeat(length) })))
+        .status,
+      400,
+    );
+  }
+  assert.equal(writes.length, beforeInvalidProfile);
+  for (const name of ["'Марія", "Марія’", "Мар’’яна", "Анна--Марія"]) {
+    assert.equal(
+      (await profileApi.PATCH(profileRequest({ ...profileData, firstName: name }))).status,
+      400,
+    );
+    assert.equal(
+      (await registerApi.POST(registrationRequest({ ...profileData, firstName: name }))).status,
+      400,
+    );
+  }
+  assert.equal(
+    (
+      await profileApi.PATCH(
+        profileRequest({ ...profileData, firstName: "Марʼяна", lastName: "Лук'ян" }),
+      )
+    ).status,
+    200,
+  );
+  assert.equal(writes.at(-1).values.firstName, "Мар’яна");
+  assert.equal(writes.at(-1).values.lastName, "Лук’ян");
+  nicknameConflict = true;
+  assert.equal((await profileApi.PATCH(profileRequest(profileData))).status, 409);
+  assert.equal((await registerApi.POST(registrationRequest(profileData))).status, 409);
+  nicknameConflict = false;
+  const sliderApi = load("app/api/admin/partner-slider/route.ts");
+  const sliderRequest = (slots, publish = false) =>
+    new Request("http://localhost:3000/api/admin/partner-slider", {
+      method: "POST",
+      headers: { origin: "http://localhost:3000", "Content-Type": "application/json" },
+      body: JSON.stringify({ slots, publish }),
+    });
+  for (const identity of [
+    null,
+    { email: "member@example.com", role: "user" },
+    { email: "editor@example.com", role: "editor" },
+  ]) {
+    authIdentity = identity;
+    assert.equal((await sliderApi.POST(sliderRequest(autoSlots))).status, 403);
+  }
+  authIdentity = { id: 3, email: "admin@example.com", role: "admin" };
+  sliderDbRecords = sliderFixtures.map((row) => ({ ...row, updatedAt: new Date() }));
+  assert.equal(
+    (
+      await sliderApi.POST(
+        sliderRequest([{ type: "partner", partnerId: 999 }, ...autoSlots.slice(1)]),
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await sliderApi.POST(sliderRequest([customSlot, ...autoSlots.slice(1)]))).status,
+    200,
+  );
+  assert.equal(auditWrites.at(-1).values.targetKind, "advertising");
+  assert.equal(auditWrites.at(-1).values.action, "create");
+  assert.equal(auditWrites.at(-1).values.details.publication, "draft");
+  const privateLayout = writes.at(-1).values;
+  assert.equal(
+    JSON.stringify(sliderModel.publicSliderRecord({ id: 101, ...privateLayout }).data).includes(
+      "/custom.png",
+    ),
+    false,
+  );
+  sliderDbRecords.push({
+    id: 101,
+    kind: "partner-slider",
+    data: { slotsJson: JSON.stringify(autoSlots) },
+    visible: true,
+    sortOrder: 0,
+    updatedAt: new Date(),
+  });
+  assert.equal((await sliderApi.POST(sliderRequest(autoSlots))).status, 200);
+  assert.equal(auditWrites.at(-1).values.action, "update");
+  const publishedResponse = await sliderApi.POST(
+    sliderRequest([customSlot, ...autoSlots.slice(1)], true),
+  );
+  assert.equal(publishedResponse.status, 200);
+  const publishedRecord = (await publishedResponse.json()).record;
+  assert.equal(
+    JSON.stringify(sliderModel.publicSliderRecord(publishedRecord).data).includes("/custom.png"),
+    true,
+  );
+  sliderDbRecords[sliderDbRecords.length - 1] = { ...publishedRecord, updatedAt: new Date() };
+  const draftResponse = await sliderApi.POST(
+    sliderRequest(
+      [{ ...customSlot, imageUrl: "/private-draft.png" }, ...autoSlots.slice(1)],
+      false,
+    ),
+  );
+  const subsequentDraft = (await draftResponse.json()).record;
+  assert.equal(
+    JSON.stringify(sliderModel.publicSliderRecord(subsequentDraft).data).includes("/custom.png"),
+    true,
+  );
+  assert.equal(
+    JSON.stringify(sliderModel.publicSliderRecord(subsequentDraft).data).includes(
+      "/private-draft.png",
+    ),
+    false,
+  );
+  sliderDbRecords = null;
+  state = [];
+  sliderTree = renderSliderEditor();
+  all(
+    sliderTree,
+    (node) => node.type === "button" && text(node) === "Редагувати слайдер",
+  )[0].props.onClick();
+  sliderTree = renderSliderEditor();
+  all(sliderTree, (node) => node.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sliderSaved.kind, "partner-slider");
+  assert.equal(JSON.parse(sliderSaved.data.slotsJson).length, 6);
+  assert.equal(sliderSaved.data.publish, false);
+  const restoredSlider = session.restoreWorkspace(JSON.parse(JSON.stringify(state[0])));
+  assert.equal(
+    restoredSlider.savedRecords.find((row) => row.kind === "partner-slider").data.slotsJson,
+    sliderSaved.data.slotsJson,
+  );
+  sliderTree = renderSliderEditor();
+  all(
+    sliderTree,
+    (node) => node.type === "button" && text(node) === "Редагувати слайдер",
+  )[0].props.onClick();
+  sliderTree = renderSliderEditor();
+  all(sliderTree, (node) => node.type === editors.PhotoPicker)[0].props.onChange(
+    "/preview-custom.png",
+  );
+  sliderTree = renderSliderEditor();
+  all(
+    sliderTree,
+    (node) => node.type === "input" && node.props.type === "checkbox",
+  )[0].props.onChange({ target: { checked: true } });
+  sliderTree = renderSliderEditor();
+  all(sliderTree, (node) => node.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(
+    JSON.stringify(sliderModel.publishedSliderSlots(sliderSaved.data)).includes(
+      "/preview-custom.png",
+    ),
+    true,
+  );
+  sliderTree = renderSliderEditor();
+  all(
+    sliderTree,
+    (node) => node.type === "button" && text(node) === "Редагувати слайдер",
+  )[0].props.onClick();
+  sliderTree = renderSliderEditor();
+  all(sliderTree, (node) => node.type === editors.PhotoPicker)[0].props.onChange(
+    "/cancelled-image.png",
+  );
+  sliderTree = renderSliderEditor();
+  all(
+    sliderTree,
+    (node) => node.type === "button" && text(node) === "Скасувати",
+  )[0].props.onClick();
+  sliderTree = renderSliderEditor();
+  assert.equal(state[0].drafts["partner-slider:new"], undefined);
+  assert.equal(JSON.stringify(sliderSaved).includes("/cancelled-image.png"), false);
+  state = [null];
+  cursor = 0;
+  let headerSlider = sliderBar.PartnerSliderBar({ records: sliderFixtures, label: "Partners" });
+  assert.equal(
+    all(headerSlider, (node) =>
+      node.props.className?.includes("partner-slider-viewport"),
+    )[0].props.className.includes("is-moving"),
+    true,
+  );
+  const cycles = all(headerSlider, (node) => node.props.className === "partner-slider-cycle");
+  assert.equal(cycles.length, 2);
+  assert.equal(cycles[1].props["aria-hidden"], "true");
+  for (const cycle of cycles)
+    assert.equal(
+      all(cycle, (node) => node.props.className?.split(" ").includes("partner-static-slot")).length,
+      6,
+    );
+  state = [{ slots: [customSlot, ...autoSlots.slice(1)], records: sliderFixtures, selected: 0 }];
+  cursor = 0;
+  headerSlider = sliderBar.PartnerSliderBar({ records: sliderFixtures, label: "Partners" });
+  assert.equal(
+    all(headerSlider, (node) =>
+      node.props.className?.includes("partner-slider-viewport"),
+    )[0].props.className.includes("is-moving"),
+    false,
+  );
+  assert.equal(
+    all(headerSlider, (node) => node.props.className?.split(" ").includes("partner-static-slot"))
+      .length,
+    12,
+  );
+  assert.equal(
+    all(headerSlider, (node) =>
+      node.props.className?.includes("partner-slider-viewport"),
+    )[0].props.className.includes("is-editing"),
+    true,
+  );
+  assert.equal(
+    all(headerSlider, (node) => node.props.className === "partner-static-slot is-selected").length,
+    2,
+  );
+  assert.equal(all(headerSlider, (node) => node.type === "a").length, 0);
+  assert.equal(
+    all(headerSlider, (node) => node.type === "img" && node.props.src === "/custom.png").length,
+    2,
+  );
+  const playControl = all(
+    headerSlider,
+    (node) => node.type === "button" && node.props.className === "partner-slider-play",
+  )[0];
+  assert.ok(playControl);
+  playControl.props.onClick();
+  cursor = 0;
+  headerSlider = sliderBar.PartnerSliderBar({ records: sliderFixtures, label: "Partners" });
+  assert.equal(
+    all(headerSlider, (node) =>
+      node.props.className?.includes("partner-slider-viewport"),
+    )[0].props.className.includes("is-moving"),
+    true,
+  );
+  const playbackKey = all(
+    headerSlider,
+    (node) => node.props.className === "partner-slider-strip",
+  )[0].key;
+  all(headerSlider, (node) => node.props.className === "partner-slider-play")[0].props.onClick();
+  cursor = 0;
+  headerSlider = sliderBar.PartnerSliderBar({ records: sliderFixtures, label: "Partners" });
+  assert.equal(
+    all(headerSlider, (node) =>
+      node.props.className?.includes("partner-slider-viewport"),
+    )[0].props.className.includes("is-moving"),
+    false,
+  );
+  assert.notEqual(
+    all(headerSlider, (node) => node.props.className === "partner-slider-strip")[0].key,
+    playbackKey,
+  );
+  all(headerSlider, (node) => node.props.className === "partner-slider-play")[0].props.onClick();
+  cursor = 0;
+  headerSlider = sliderBar.PartnerSliderBar({ records: sliderFixtures, label: "Partners" });
+  const loopingSlots = all(
+    headerSlider,
+    (node) => node.type === "button" && node.props["data-slider-slot"] !== undefined,
+  );
+  assert.equal(loopingSlots.length, 12);
+  assert.equal(
+    loopingSlots.every(
+      (node) => node.props["data-slider-slot"] >= 0 && node.props["data-slider-slot"] < 6,
+    ),
+    true,
+  );
+  assert.equal(
+    loopingSlots.slice(6).every((node) => node.props.tabIndex === -1),
+    true,
+  );
+  loopingSlots[8].props.onClick();
+  assert.equal(dispatchedEvents.at(-1).detail, 2);
+  cursor = 0;
+  headerSlider = sliderBar.PartnerSliderBar({ records: sliderFixtures, label: "Partners" });
+  assert.equal(
+    all(headerSlider, (node) =>
+      node.props.className?.includes("partner-slider-viewport"),
+    )[0].props.className.includes("is-moving"),
+    false,
+  );
+  const clickableSlots = all(
+    headerSlider,
+    (node) => node.type === "button" && node.props["data-slider-slot"] !== undefined,
+  );
+  assert.equal(clickableSlots.length, 12);
+  state = [];
+  cursor = 0;
+  captureEffects = true;
+  pendingEffects = [];
+  sliderEditor.PartnerSliderEditor({
+    records: sliderFixtures,
+    preview: true,
+    startEditing: true,
+    onSaved: () => {},
+  });
+  captureEffects = false;
+  const cleanupSlider = pendingEffects.map((effect) => effect());
+  clickableSlots[4].props.onClick();
+  assert.equal(dispatchedEvents.at(-1).type, "amaterasu-slider-select");
+  assert.equal(dispatchedEvents.at(-1).detail, 4);
+  cursor = 0;
+  const selectedByClick = sliderEditor.PartnerSliderEditor({
+    records: sliderFixtures,
+    preview: true,
+    startEditing: true,
+    onSaved: () => {},
+  });
+  assert.equal(all(selectedByClick, (node) => node.type === "select")[0].props.value, 4);
+  assert.equal(
+    all(selectedByClick, (node) => node.type === editors.PhotoPicker)[0].props.value,
+    "/slider-1.png",
+  );
+  eventListeners.get("amaterasu-slider-select")(
+    new CustomEvent("amaterasu-slider-select", { detail: 999 }),
+  );
+  assert.equal(state[1], 4);
+  const draftBeforeDeselect = JSON.stringify(state[0].drafts);
+  eventListeners.get("pointerdown")({ target: { closest: () => ({}) } });
+  assert.equal(state[1], 4);
+  eventListeners.get("pointerdown")({ target: { closest: () => null } });
+  assert.equal(state[1], -1);
+  assert.equal(JSON.stringify(state[0].drafts), draftBeforeDeselect);
+  cursor = 0;
+  const clearedSlider = sliderEditor.PartnerSliderEditor({
+    records: sliderFixtures,
+    preview: true,
+    startEditing: true,
+    onSaved: () => {},
+  });
+  assert.equal(all(clearedSlider, (node) => node.type === "select")[0].props.value, -1);
+  assert.equal(
+    all(clearedSlider, (node) => node.type === "input" && node.props.placeholder === "https://")[0]
+      .props.disabled,
+    true,
+  );
+  assert.equal(all(clearedSlider, (node) => node.type === editors.PhotoPicker)[0].props.value, "");
+  for (const cleanup of cleanupSlider) if (typeof cleanup === "function") cleanup();
+  const socialActionsRef = { current: null },
+    sliderActionsRef = { current: null };
+  state = [];
+  cursor = 0;
+  let sharedSocial = Admin({
+    owner: true,
+    preview: true,
+    embeddedSocials: true,
+    hideActions: true,
+    actionsRef: socialActionsRef,
+    route: { section: "settings", mode: "list" },
+  });
+  all(sharedSocial, (node) => node.type === "input")[0].props.onChange({
+    target: { value: "https://discord.gg/shared-save" },
+  });
+  cursor = 0;
+  sharedSocial = Admin({
+    owner: true,
+    preview: true,
+    embeddedSocials: true,
+    hideActions: true,
+    actionsRef: socialActionsRef,
+    route: { section: "settings", mode: "list" },
+  });
+  assert.equal(
+    all(sharedSocial, (node) => node.type === "button" && text(node) === "Зберегти").length,
+    0,
+  );
+  const socialResult = await socialActionsRef.current.save();
+  assert.equal(socialResult.ok, true);
+  state = [];
+  cursor = 0;
+  const sharedSlider = sliderEditor.PartnerSliderEditor({
+    records: sliderFixtures,
+    preview: true,
+    startEditing: true,
+    hideActions: true,
+    actionsRef: sliderActionsRef,
+    onSaved: () => {},
+  });
+  assert.equal(
+    all(
+      sharedSlider,
+      (node) =>
+        node.type === "button" &&
+        ["Автоматичне заповнення", "Зберегти", "Скасувати"].includes(text(node)),
+    ).length,
+    0,
+  );
+  const sliderResult = await sliderActionsRef.current.save(socialResult.workspace);
+  assert.equal(sliderResult.ok, true);
+  assert.equal(
+    sliderResult.workspace.savedRecords.find((row) => row.kind === "settings").data.url,
+    "https://discord.gg/shared-save",
+  );
+  assert.equal(
+    sliderResult.workspace.savedRecords.some((row) => row.kind === "partner-slider"),
+    true,
+  );
+  // A language change must not refetch and overwrite an edited profile.
+  const Profile = load("app/profile/profile-client.tsx").default;
+  const identity = {
+    id: 7,
+    email: "player@example.com",
+    firstName: "Anna",
+    lastName: "Maria",
+    nickname: "Player",
+    displayName: "Anna Maria",
+    avatarKey: "",
+    role: "user",
+  };
+  const oldEffect = reactMock.useEffect;
+  let profileEffectDeps,
+    profileCleanup,
+    profileReads = 0,
+    profileWrites = 0,
+    finishProfileWrite;
+  reactMock.useEffect = (effect, deps) => {
+    if (!profileEffectDeps || deps.some((value, index) => value !== profileEffectDeps[index])) {
+      profileCleanup?.();
+      profileEffectDeps = deps;
+      profileCleanup = effect();
+    }
+  };
+  testFetch = async (url, options) => {
+    if (options?.method === "PATCH") {
+      profileWrites++;
+      return await new Promise((resolve) => {
+        finishProfileWrite = resolve;
+      });
+    }
+    profileReads++;
+    return { ok: true, json: async () => ({ profile: identity }) };
+  };
+  state = [];
+  interfaceLanguage = "uk";
+  const renderProfile = () => {
+    cursor = 0;
+    return Profile({ identity, owner: false });
+  };
+  renderProfile();
+  await new Promise((resolve) => setImmediate(resolve));
+  let profileTree = renderProfile();
+  const profileSubmit = (tree) =>
+    all(tree, (node) => node.type === "button" && node.props.type === "submit")[0];
+  assert.equal(profileSubmit(profileTree).props.disabled, true);
+  all(
+    profileTree,
+    (node) => node.type === "input" && node.props.autoComplete === "given-name",
+  )[0].props.onChange({ target: { value: "Edited" } });
+  profileTree = renderProfile();
+  assert.equal(profileSubmit(profileTree).props.disabled, false);
+  interfaceLanguage = "en";
+  profileTree = renderProfile();
+  assert.equal(profileReads, 1);
+  assert.equal(
+    all(profileTree, (node) => node.type === "input" && node.props.autoComplete === "given-name")[0]
+      .props.value,
+    "Edited",
+  );
+  const submit = all(profileTree, (node) => node.type === "form")[0].props.onSubmit;
+  const savingProfile = submit({ preventDefault: () => {} });
+  await submit({ preventDefault: () => {} });
+  assert.equal(profileWrites, 1);
+  finishProfileWrite({
+    ok: false,
+    json: async () => ({ error: "Nickname taken", fieldErrors: { nickname: "Nickname taken" } }),
+  });
+  await savingProfile;
+  profileTree = renderProfile();
+  assert.equal(
+    all(profileTree, (node) => node.type === "small" && text(node) === "Nickname taken").length,
+    1,
+  );
+  assert.equal(profileSubmit(profileTree).props.disabled, false);
+  all(
+    profileTree,
+    (node) => node.type === "input" && node.props.autoComplete === "given-name",
+  )[0].props.onChange({ target: { value: "Edited again" } });
+  profileTree = renderProfile();
+  testFetch = async () => {
+    throw new TypeError("Network unavailable");
+  };
+  await all(profileTree, (node) => node.type === "form")[0].props.onSubmit({
+    preventDefault: () => {},
+  });
+  profileTree = renderProfile();
+  assert.equal(profileSubmit(profileTree).props.disabled, false);
+  assert.equal(
+    all(profileTree, (node) => node.type === "input" && node.props.autoComplete === "given-name")[0]
+      .props.value,
+    "Edited again",
+  );
+  assert.equal(text(profileTree).includes("Check your connection"), true);
+  testFetch = async () => ({ ok: true, json: async () => ({ ok: true }) });
+  await all(profileTree, (node) => node.type === "form")[0].props.onSubmit({
+    preventDefault: () => {},
+  });
+  profileTree = renderProfile();
+  assert.equal(profileSubmit(profileTree).props.disabled, true);
+  all(
+    profileTree,
+    (node) => node.type === "input" && node.props.autoComplete === "given-name",
+  )[0].props.onChange({ target: { value: "'Invalid" } });
+  profileTree = renderProfile();
+  testFetch = async () => {
+    throw new Error("Invalid fields must not be submitted");
+  };
+  await all(profileTree, (node) => node.type === "form")[0].props.onSubmit({
+    preventDefault: () => {},
+  });
+  profileTree = renderProfile();
+  assert.equal(
+    all(profileTree, (node) => node.type === "input" && node.props.autoComplete === "given-name")[0]
+      .props["aria-invalid"],
+    true,
+  );
+  profileCleanup?.();
+  reactMock.useEffect = oldEffect;
+  interfaceLanguage = "uk";
+  // Per-field feedback contains no errors belonging to unrelated fields.
+  const invalidNews = {
+    id: 0,
+    kind: "news",
+    visible: true,
+    sortOrder: 0,
+    updatedAt: "",
+    data: { imageUrl: "", titleUk: "", bodyUk: "" },
+  };
+  assert.equal(model.recordIssues(invalidNews, true, "titleUk").length, 1);
+  assert.equal(
+    model.recordIssues(
+      { ...invalidNews, data: { ...invalidNews.data, titleUk: "Title" } },
+      true,
+      "titleUk",
+    ).length,
+    0,
+  );
+  // Cancel discards only the current editor draft; reopening starts with private defaults.
+  const previousEditorState = state,
+    previousEditorUrl = adminUrl;
+  for (const kind of ["news", "sponsors", "team", "events", "pantheon", "settings"]) {
+    state = [];
+    adminUrl = routes.adminPath(kind, "new");
+    let fresh = render();
+    const defaultValues = all(
+      fresh,
+      (node) =>
+        node.type === "input" ||
+        node.type === "textarea" ||
+        node.type === "select" ||
+        node.type === editors.PhotoPicker ||
+        node.type === textEditor.NewsTitleField ||
+        node.type === textEditor.NewsDescriptionEditor,
+    ).map((node) => node.props.value);
+    for (const checkbox of all(
+      fresh,
+      (node) => node.type === "input" && node.props.type === "checkbox",
+    ))
+      assert.equal(checkbox.props.checked, false, kind);
+    const otherDraft = {
+      id: 1234,
+      kind: "news",
+      data: { titleUk: "Keep this unrelated draft" },
+      visible: false,
+      sortOrder: 0,
+      updatedAt: "",
+    };
+    state[0] = {
+      ...state[0],
+      drafts: {
+        ...state[0].drafts,
+        "news:1234": otherDraft,
+        [`${kind}:new`]: {
+          id: 0,
+          kind,
+          data: {
+            name: "Cancelled",
+            firstName: "Cancelled",
+            titleUk: "Cancelled",
+            bodyUk: "Cancelled",
+            imageUrl: "/cancelled.png",
+            header: true,
+            partnerPage: true,
+          },
+          visible: true,
+          sortOrder: 0,
+          updatedAt: "",
+        },
+      },
+    };
+    fresh = render();
+    all(fresh, (node) => node.type === "button" && text(node) === "Скасувати")[0].props.onClick();
+    assert.equal(state[0].drafts[`${kind}:new`], undefined, kind);
+    assert.equal(state[0].drafts["news:1234"].data.titleUk, "Keep this unrelated draft");
+    adminUrl = routes.adminPath(kind, "new");
+    fresh = render();
+    const reopenedValues = all(
+      fresh,
+      (node) =>
+        node.type === "input" ||
+        node.type === "textarea" ||
+        node.type === "select" ||
+        node.type === editors.PhotoPicker ||
+        node.type === textEditor.NewsTitleField ||
+        node.type === textEditor.NewsDescriptionEditor,
+    ).map((node) => node.props.value);
+    assert.equal(JSON.stringify(reopenedValues), JSON.stringify(defaultValues), kind);
+  }
+  state = previousEditorState;
+  adminUrl = previousEditorUrl;
+  // Each route renders one form and links to the other authentication route.
+  const Login = load("app/login/login-client.tsx").default;
+  state = [];
+  interfaceLanguage = "en";
+  let authMode = "login";
+  const renderAuth = () => {
+    cursor = 0;
+    return Login({ returnTo: "/profile", authMode });
+  };
+  const authFields = (tree) => all(tree, (node) => node.type?.name === "AuthField");
+  const authLink = (tree) =>
+    all(
+      all(tree, (node) => node.props.className === "auth-mode-switch")[0],
+      (node) => node.type === "a",
+    )[0];
+  const navigateAuth = (mode) => {
+    state = [];
+    authMode = mode;
+    return renderAuth();
+  };
+  let authTree = renderAuth();
+  assert.equal(all(authTree, (node) => node.type === "form").length, 1);
+  assert.equal(authFields(authTree).length, 2);
+  assert.equal(authFields(authTree)[1].props.autoComplete, "current-password");
+  assert.equal(authLink(authTree).props.href, "/register");
+  authFields(authTree)[0].props.onChange("login@example.com");
+  authTree = renderAuth();
+  assert.equal(all(authTree, (node) => node.props.className === "forgot-password").length, 0);
+  authFields(authTree)[1].props.onRecovery();
+  authTree = renderAuth();
+  assert.equal(authFields(authTree).length, 1);
+  assert.equal(authFields(authTree)[0].props.value, "login@example.com");
+  all(authTree, (node) => node.props.className === "verification-back")[0].props.onClick();
+  authTree = renderAuth();
+  assert.equal(authFields(authTree).length, 2);
+  assert.equal(authFields(authTree)[0].props.value, "login@example.com");
+  authTree = navigateAuth("register");
+  assert.equal(all(authTree, (node) => node.type === "form").length, 1);
+  assert.equal(authFields(authTree).length, 6);
+  assert.equal(authLink(authTree).props.href, "/login");
+  assert.equal(all(authTree, (node) => node.props.className === "auth-divider").length, 0);
+  const registrationNames = [
+    "firstName",
+    "lastName",
+    "nickname",
+    "email",
+    "password",
+    "confirmPassword",
+  ];
+  const registrationAutocomplete = [
+    "given-name",
+    "family-name",
+    "nickname",
+    "email",
+    "new-password",
+    "new-password",
+  ];
+  authFields(authTree).forEach((field, index) => {
+    assert.equal(field.props.name, registrationNames[index]);
+    assert.equal(field.props.autoComplete, registrationAutocomplete[index]);
+    assert.ok(field.props.id);
+  });
+  authFields(authTree)[0].props.onChange("Anna");
+  interfaceLanguage = "uk";
+  authTree = renderAuth();
+  assert.equal(authFields(authTree).length, 6);
+  assert.equal(authFields(authTree)[0].props.value, "Anna");
+  ["Anna", "Maria", "NewPlayer", "new@example.com", "StrongPass123!", "StrongPass123!"].forEach(
+    (value, index) => authFields(authTree)[index].props.onChange(value),
+  );
+  authTree = renderAuth();
+  assert.equal(
+    all(authTree, (node) => node.type === "button" && node.props.type === "submit")[0].props
+      .disabled,
+    false,
+  );
+  testFetch = async (url) => {
+    assert.equal(url, "/api/auth/register");
+    return { ok: true, json: async () => ({ email: "new@example.com" }) };
+  };
+  await all(authTree, (node) => node.type === "form")[0].props.onSubmit({
+    preventDefault: () => {},
+  });
+  authTree = renderAuth();
+  assert.equal(
+    all(authTree, (node) => node.type === "input" && node.props.autoComplete === "one-time-code")
+      .length,
+    1,
+  );
+  all(authTree, (node) => node.props.className === "verification-back")[0].props.onClick();
+  authTree = renderAuth();
+  assert.equal(authFields(authTree).length, 6);
+  assert.equal(authFields(authTree)[0].props.value, "Anna");
+  const expired = {
+    ...localAudit[0],
+    id: 999,
+    createdAt: new Date(Date.now() - 181 * 86400000).toISOString(),
+  };
+  browserStorage.set("amaterasu-preview-audit-v1", JSON.stringify([...localAudit, expired]));
+  assert.equal(
+    load("app/lib/cms/audit.ts")
+      .readPreviewAudit()
+      .some((row) => row.id === 999),
+    false,
+  );
+  console.log(
+    "PASS: role boundaries, owner-only grants, member pagination, session drafts and content editors.",
+  );
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

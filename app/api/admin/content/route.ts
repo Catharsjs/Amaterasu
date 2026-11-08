@@ -1,0 +1,245 @@
+import { asc, desc, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { normalizeName } from "../../../lib/auth-validation";
+import { getDb } from "../../../../db";
+import { newsPosts, siteContent } from "../../../../db/schema";
+import { getCurrentUser } from "../../../lib/auth";
+import { isOwner, effectiveRole, canManageSection } from "../../../lib/access";
+import { canManageContent, safeUrl } from "../../../lib/cms/config";
+import { collections } from "../../../lib/cms/pages";
+import {
+  memberName,
+  recordIssues,
+  validateEventDates,
+  validateRoster,
+  validDate,
+} from "../../../lib/cms/content-model";
+import { writeAudit } from "../../../lib/cms/audit-server";
+import { auditTargetName } from "../../../lib/cms/audit";
+import { newsExcerpt } from "../../../lib/cms/news-preview";
+async function authorize() {
+  const user = await getCurrentUser();
+  return user && canManageContent(user, isOwner(user.email)) ? user : null;
+}
+export async function GET() {
+  const user = await authorize();
+  if (!user) return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+  try {
+    const db = getDb();
+    const [records, news] = await Promise.all([
+      db.select().from(siteContent).orderBy(asc(siteContent.sortOrder), asc(siteContent.id)),
+      db.select().from(newsPosts).orderBy(desc(newsPosts.publishedAt), desc(newsPosts.id)),
+    ]);
+    return Response.json({
+      records: [
+        ...records.filter((row) =>
+          canManageSection(effectiveRole(user.email, user.role), row.kind),
+        ),
+        ...news.map((p) => ({
+          id: p.id,
+          kind: "news",
+          data: p,
+          visible: p.publishWebsite,
+          sortOrder: 0,
+          updatedAt: p.updatedAt,
+        })),
+      ],
+    });
+  } catch (error) {
+    console.error(error);
+    return Response.json(
+      { error: "Не вдалося прочитати БД. Перевірте міграції." },
+      { status: 503 },
+    );
+  }
+}
+export async function POST(request: Request) {
+  return mutate(request, false);
+}
+export async function DELETE(request: Request) {
+  return mutate(request, true);
+}
+async function mutate(request: Request, remove: boolean) {
+  if (request.headers.get("origin") !== new URL(request.url).origin)
+    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
+  const user = await authorize();
+  if (!user) return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+  try {
+    const body = await request.json();
+    const { kind, id } = body;
+    if (!canManageSection(effectiveRole(user.email, user.role), kind))
+      return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+    if (
+      typeof kind !== "string" ||
+      !Object.hasOwn(collections, kind) ||
+      (id !== undefined && (!Number.isInteger(id) || id < 1))
+    )
+      throw new Error("Некоректний запис.");
+    return await getDb().transaction(async (db) => {
+      if (remove) {
+        if (!id) throw new Error("Відсутній ID.");
+        if (kind === "news") {
+          const [row] = await db.delete(newsPosts).where(eq(newsPosts.id, id)).returning();
+          if (!row) throw new Error("Запис не знайдено.");
+          await writeAudit(db, user, {
+            action: "delete",
+            targetKind: kind,
+            targetId: id,
+            targetName: auditTargetName(kind, row),
+          });
+        } else {
+          const [row] = await db
+            .select()
+            .from(siteContent)
+            .where(eq(siteContent.id, id))
+            .for("update");
+          if (row?.kind !== kind) throw new Error("Запис не знайдено.");
+          await db.delete(siteContent).where(eq(siteContent.id, id));
+          await writeAudit(db, user, {
+            action: "delete",
+            targetKind: kind,
+            targetId: id,
+            targetName: auditTargetName(kind, row.data),
+          });
+        }
+        return Response.json({ ok: true });
+      }
+      if (!body.data || typeof body.data !== "object" || Array.isArray(body.data))
+        throw new Error("Некоректні дані.");
+      const data: Record<string, string | number | boolean> = {};
+      for (const field of collections[kind].fields) {
+        let value =
+          body.data[field.key] ??
+          field.defaultValue ??
+          (field.type === "checkbox"
+            ? false
+            : field.type === "number"
+              ? 0
+              : (field.options?.[0] ?? ""));
+        if (["firstName", "lastName"].includes(field.key) && typeof value === "string")
+          value = normalizeName(value);
+        if (field.type === "roster") {
+          data[field.key] = validateRoster(value);
+          continue;
+        }
+        if (
+          field.type === "checkbox"
+            ? typeof value !== "boolean"
+            : field.type === "number"
+              ? !Number.isInteger(value) || value < 0 || value > 1000000
+              : typeof value !== "string" || value.length > 50000
+        )
+          throw new Error(`Некоректне поле: ${field.label}`);
+        if (field.required && !String(value).trim()) throw new Error(`Заповніть: ${field.label}`);
+        if (field.options && !field.options.includes(value))
+          throw new Error(`Некоректне поле: ${field.label}`);
+        if ((field.type === "url" || field.type === "image") && !safeUrl(value))
+          throw new Error(`Некоректне посилання: ${field.label}`);
+        if (field.type === "date" && !validDate(value))
+          throw new Error(`Некоректна дата: ${field.label}`);
+        if (field.type === "time" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
+          throw new Error(`Некоректний час: ${field.label}`);
+        data[field.key] = value;
+      }
+      if (
+        typeof body.visible !== "boolean" ||
+        !Number.isInteger(body.sortOrder) ||
+        Math.abs(body.sortOrder) > 1000000
+      )
+        throw new Error("Некоректна видимість або порядок.");
+      const issues = recordIssues({
+        id: id || 0,
+        kind,
+        data,
+        visible: body.visible,
+        sortOrder: body.sortOrder,
+        updatedAt: "",
+      });
+      if (issues.length) throw new Error(issues[0]);
+      if (kind === "events") validateEventDates(data);
+      if (kind === "team")
+        data.name = memberName({
+          firstName: String(data.firstName),
+          nickname: String(data.nickname),
+          lastName: String(data.lastName),
+        });
+      let targetId = id;
+      if (kind === "news") {
+        const [previous] = id ? await db.select().from(newsPosts).where(eq(newsPosts.id, id)) : [];
+        if (id && !previous) throw new Error("Запис не знайдено.");
+        const status = body.visible ? "published" : "draft";
+        const excerpt = newsExcerpt;
+        const values = {
+          ...data,
+          slug: previous?.slug || `news-${randomUUID()}`,
+          category: previous?.category || "amaterasu",
+          excerptUk: excerpt(String(data.bodyUk || "")),
+          excerptEn: excerpt(String(data.bodyEn || "")),
+          status,
+          publishWebsite: body.visible,
+          updatedAt: new Date(),
+          publishedAt: previous?.publishedAt ?? (body.visible ? new Date() : null),
+          approvedBy: body.visible ? user.email : "",
+          approvedAt: body.visible ? new Date() : null,
+        } as typeof newsPosts.$inferInsert;
+        if (id) await db.update(newsPosts).set(values).where(eq(newsPosts.id, id));
+        else {
+          const [created] = await db
+            .insert(newsPosts)
+            .values(values)
+            .returning({ id: newsPosts.id });
+          targetId = created.id;
+        }
+      } else {
+        if (id) {
+          const [row] = await db.select().from(siteContent).where(eq(siteContent.id, id));
+          if (row?.kind !== kind) throw new Error("Запис не знайдено.");
+        }
+        if (kind.startsWith("page-")) {
+          const existing = await db.select().from(siteContent).where(eq(siteContent.kind, kind));
+          if (existing.some((r) => r.id !== id))
+            throw new Error("Тексти цієї сторінки вже створені. Відредагуйте наявний запис.");
+        }
+        const values = {
+          kind,
+          data,
+          visible: body.visible,
+          sortOrder: body.sortOrder,
+          updatedAt: new Date(),
+        };
+        if (id) await db.update(siteContent).set(values).where(eq(siteContent.id, id));
+        else {
+          const [created] = await db
+            .insert(siteContent)
+            .values(values)
+            .returning({ id: siteContent.id });
+          targetId = created.id;
+        }
+      }
+      await writeAudit(db, user, {
+        action: id ? "update" : "create",
+        targetKind: kind,
+        targetId,
+        targetName: auditTargetName(kind, data),
+      });
+      return Response.json({ ok: true });
+    });
+  } catch (error) {
+    console.error("Content mutation failed", error);
+    const dbError = error as { code?: string; cause?: { code?: string } };
+    const duplicate = (dbError.code || dbError.cause?.code) === "23505";
+    return Response.json(
+      {
+        error: duplicate
+          ? "Запис із такою адресою або тексти цієї сторінки вже існують."
+          : error instanceof Error &&
+              !dbError.code &&
+              !dbError.cause &&
+              !error.message.startsWith("DATABASE_URL")
+            ? error.message
+            : "Не вдалося зберегти запис. Перевірте доступність БД.",
+      },
+      { status: 400 },
+    );
+  }
+}

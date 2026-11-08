@@ -1,0 +1,253 @@
+import { collections, safeUrl, type ContentRecord } from "./config";
+import { achievementRosterIssues } from "./achievement-roster";
+import { socialSvgSource } from "./social-svg";
+import { profileLimits, namePattern, normalizeName } from "../auth-validation";
+
+export type ContentData = ContentRecord["data"];
+export function imageSource(value: string) {
+  return /^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(value) ||
+    (/^(https?:\/\/|\/(?!\/))/.test(value) && safeUrl(value))
+    ? value
+    : "";
+}
+export type Member = {
+  id: string;
+  firstName: string;
+  nickname: string;
+  lastName: string;
+  roleUk: string;
+  roleEn: string;
+  imageUrl: string;
+  bioUk: string;
+  bioEn: string;
+};
+export const memberFields = [
+  "firstName",
+  "nickname",
+  "lastName",
+  "roleUk",
+  "roleEn",
+  "imageUrl",
+  "bioUk",
+  "bioEn",
+] as const;
+export function memberName(data: Partial<Member> & { name?: string }) {
+  return (
+    [data.firstName, data.nickname ? `"${data.nickname}"` : "", data.lastName]
+      .filter(Boolean)
+      .join(" ") ||
+    data.name ||
+    ""
+  );
+}
+export function memberInitials(data: Partial<Member> & { name?: string }) {
+  return (
+    data.firstName && data.lastName
+      ? data.firstName[0] + data.lastName[0]
+      : memberName(data)
+          .split(/\s+/)
+          .map((part) => part[0])
+          .slice(0, 2)
+          .join("")
+  ).toUpperCase();
+}
+export function localized(data: ContentData, key: string, lang: string) {
+  return String(
+    lang === "en" ? data[key + "En"] || data[key + "Uk"] || "" : data[key + "Uk"] || "",
+  );
+}
+export function readRoster(value: unknown): Member[] {
+  try {
+    const parsed = JSON.parse(typeof value === "string" ? value : "[]");
+    return Array.isArray(parsed)
+      ? parsed.filter((row) => row && typeof row === "object" && typeof row.id === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+export function validateRoster(value: unknown, allowPreviewImages = false): string {
+  if (typeof value !== "string" || value.length > (allowPreviewImages ? 100000000 : 200000))
+    throw new Error("Некоректний склад команди.");
+  let rows: unknown;
+  try {
+    rows = JSON.parse(value);
+  } catch {
+    throw new Error("Некоректний склад команди.");
+  }
+  if (!Array.isArray(rows) || rows.length > 30)
+    throw new Error("У складі може бути до 30 учасників.");
+  const ids = new Set<string>();
+  const result = rows.map((row) => {
+    if (
+      !row ||
+      typeof row !== "object" ||
+      typeof row.id !== "string" ||
+      !/^[a-zA-Z0-9-]{1,80}$/.test(row.id) ||
+      ids.has(row.id)
+    )
+      throw new Error("Некоректний учасник команди.");
+    ids.add(row.id);
+    const member = { id: row.id } as Member;
+    for (const key of memberFields) {
+      const text = row[key] ?? "";
+      if (
+        typeof text !== "string" ||
+        text.length >
+          (key.startsWith("bio")
+            ? 10000
+            : key === "imageUrl"
+              ? allowPreviewImages
+                ? 7000000
+                : 2000
+              : profileLimits[key as keyof typeof profileLimits] || 200)
+      )
+        throw new Error("Некоректні дані учасника.");
+      member[key] = key === "firstName" || key === "lastName" ? normalizeName(text) : text.trim();
+    }
+    if (!member.firstName || !member.lastName || !member.roleUk)
+      throw new Error("Вкажіть ім’я, прізвище та посаду кожного учасника.");
+    if (!namePattern.test(member.firstName) || !namePattern.test(member.lastName))
+      throw new Error("Перевірте ім’я та прізвище учасника.");
+    if (member.imageUrl && !imageSource(member.imageUrl))
+      throw new Error("Некоректне посилання на фотографію.");
+    if (!allowPreviewImages && !safeUrl(member.imageUrl))
+      throw new Error("Некоректне посилання на фотографію.");
+    return member;
+  });
+  return JSON.stringify(result);
+}
+export function recordIssues(
+  record: ContentRecord,
+  allowPreviewImages = false,
+  fieldKey?: string,
+): string[] {
+  const issues: string[] = [];
+  for (const field of collections[record.kind]?.fields || []) {
+    if (fieldKey && field.key !== fieldKey) continue;
+    const value = record.data[field.key];
+    const maxLength = profileLimits[field.key as keyof typeof profileLimits];
+    if (maxLength && String(value || "").length > maxLength)
+      issues.push(`${field.label}: максимум ${maxLength} символів.`);
+    if (
+      ["firstName", "lastName"].includes(field.key) &&
+      value &&
+      !namePattern.test(normalizeName(value))
+    )
+      issues.push(`Перевірте: ${field.label}`);
+    if (field.type === "roster") {
+      if (record.kind === "pantheon") {
+        const missing = achievementRosterIssues(value, allowPreviewImages);
+        if (missing.length) {
+          issues.push(...missing);
+          continue;
+        }
+      }
+      try {
+        const roster = readRoster(validateRoster(value, allowPreviewImages));
+        if (field.required && !roster.length)
+          issues.push("Додайте хоча б одного учасника команди.");
+      } catch (error) {
+        issues.push(error instanceof Error ? error.message : "Перевірте склад команди.");
+      }
+      continue;
+    }
+    if (field.required && !String(value ?? "").trim()) {
+      issues.push(`Заповніть: ${field.label}`);
+      continue;
+    }
+    if (
+      record.kind === "settings" &&
+      field.type === "image" &&
+      value &&
+      !socialSvgSource(String(value), allowPreviewImages)
+    ) {
+      issues.push(
+        "Логотип соцмережі має бути у форматі SVG. Посилання повинне вести на файл .svg.",
+      );
+      continue;
+    }
+    if (
+      field.type === "image" &&
+      value &&
+      (!imageSource(String(value)) || (!allowPreviewImages && !safeUrl(String(value))))
+    )
+      issues.push(`Оберіть коректне зображення: ${field.label}`);
+    if (field.type === "url" && value && !safeUrl(String(value)))
+      issues.push(`Перевірте посилання: ${field.label}`);
+    if (field.options && value && !field.options.includes(String(value)))
+      issues.push(`Оберіть значення: ${field.label}`);
+  }
+  if (
+    record.kind === "events" &&
+    (!fieldKey || ["startDate", "startTime", "endDate", "endTime"].includes(fieldKey)) &&
+    ["startDate", "startTime", "endDate", "endTime"].every((key) => record.data[key])
+  ) {
+    try {
+      validateEventDates(record.data);
+    } catch (error) {
+      issues.push(error instanceof Error ? error.message : "Перевірте дати події.");
+    }
+  }
+  return issues;
+}
+export function validDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+export function eventDateRange(now = new Date()) {
+  const currentYear = Number(
+    new Intl.DateTimeFormat("en", { timeZone: "Europe/Kyiv", year: "numeric" }).format(now),
+  );
+  return { min: "2020-01-01", max: `${currentYear + 1}-12-31` };
+}
+export function validateEventDates(data: ContentData, now = new Date()) {
+  for (const key of ["startDate", "endDate"])
+    if (!validDate(String(data[key] ?? ""))) throw new Error("Оберіть коректні дати події.");
+  const range = eventDateRange(now);
+  if (
+    ["startDate", "endDate"].some(
+      (key) => String(data[key]) < range.min || String(data[key]) > range.max,
+    )
+  )
+    throw new Error(
+      `Дата початку та дата завершення мають бути в діапазоні від 01.01.2020 до 31.12.${range.max.slice(0, 4)}.`,
+    );
+  for (const key of ["startTime", "endTime"])
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(data[key] ?? "")))
+      throw new Error("Оберіть коректний час події.");
+  if (`${data.endDate}T${data.endTime}` <= `${data.startDate}T${data.startTime}`)
+    throw new Error("Завершення події має бути пізніше початку.");
+}
+export const eventStatuses = {
+  uk: {
+    upcoming: "Майбутня подія",
+    registration: "Реєстрація триває",
+    live: "В процесі",
+    finished: "Завершена подія",
+  },
+  en: {
+    upcoming: "Upcoming event",
+    registration: "Registration open",
+    live: "In progress",
+    finished: "Finished event",
+  },
+};
+export function eventStatus(data: ContentData, lang: "uk" | "en") {
+  return eventStatuses[lang][String(data.status) as keyof typeof eventStatuses.uk] || "";
+}
+export function eventSchedule(data: ContentData, lang: string) {
+  if (!validDate(String(data.startDate ?? ""))) return String(data.date || "");
+  const format = (date: string, time: string) =>
+    new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-GB", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(new Date(date + "T00:00:00Z")) + (time ? ` · ${time}` : "");
+  const start = format(String(data.startDate), String(data.startTime || ""));
+  return validDate(String(data.endDate ?? ""))
+    ? start + " — " + format(String(data.endDate), String(data.endTime || ""))
+    : start;
+}

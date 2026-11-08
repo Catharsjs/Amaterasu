@@ -1,0 +1,221 @@
+﻿# Amaterasu Esports
+
+Self-hosted website for the Ukrainian esports organization Amaterasu Esports. The public interface supports Ukrainian and English.
+
+## Stack
+
+- Next.js 16 App Router, React 19 and TypeScript
+- PostgreSQL with Drizzle ORM and versioned SQL migrations
+- Email/password authentication with database-backed sessions
+- Local persistent uploads
+- Docker Compose and Caddy; production access through Cloudflare Tunnel
+- Brevo SMTP in production; Mailpit or development codes locally
+
+## Project map
+
+| Path                                                                       | Responsibility                                                                                                |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `app/layout.tsx`                                                           | Root HTML document, metadata, global styles and language provider.                                            |
+| `app/page.tsx`                                                             | Public home page.                                                                                             |
+| `app/site-chrome.tsx`                                                      | Shared header, navigation, account controls and footer.                                                       |
+| `app/use-language.ts`                                                      | Ukrainian/English state, language cookie and browser preference synchronization.                              |
+| `app/globals.css`, `app/responsive.css`                                    | Shared visual styles and responsive layouts.                                                                  |
+| `app/brand-wordmark.*`                                                     | Shared brand wordmark component and its styles.                                                               |
+| `app/about/`, `app/events/`, `app/partners/`, `app/pantheon/`, `app/team/` | Public organization, event, partner, achievement and member pages.                                            |
+| `app/news/`                                                                | News listing, article pages, localization and draft previews.                                                 |
+| `app/login/`, `app/register/`                                              | Separate authentication routes sharing the existing form component; email verification and password recovery. |
+| `app/profile/`                                                             | Signed-in profile, avatar and connected game profiles.                                                        |
+| `app/admin/`                                                               | Content management interface, editors and development previews.                                               |
+| `app/api/`                                                                 | Server HTTP endpoints for authentication, content, uploads, profiles and integrations.                        |
+| `app/lib/auth.ts`                                                          | Database sessions, current-user lookup and safe return URLs.                                                  |
+| `app/lib/auth-validation.ts`                                               | Shared identity and password validation rules.                                                                |
+| `app/lib/password.ts`                                                      | Scrypt hashing and legacy bcrypt verification.                                                                |
+| `app/lib/verification.ts`, `app/lib/email.ts`                              | Verification/reset codes and SMTP delivery.                                                                   |
+| `app/lib/access.ts`                                                        | Owner detection and role permissions.                                                                         |
+| `app/lib/cms/`                                                             | Content definitions, validation, public views, localization, partner slider and audit helpers.                |
+| `db/index.ts`, `db/schema.ts`                                              | Database connection and Drizzle table definitions.                                                            |
+| `drizzle-pg/`                                                              | SQL migration history and Drizzle metadata. Preserve existing migrations.                                     |
+| `scripts/`                                                                 | Migration runner, audit cleanup worker and regression checks.                                                 |
+| `public/`                                                                  | Static images, SVG icons and fonts served directly by Next.js.                                                |
+| `Dockerfile`, `docker-compose.yml`, `Caddyfile`                            | Production image, services, persistent volumes and reverse proxy.                                             |
+| `docker-compose.dev.yml`                                                   | Local PostgreSQL and Mailpit services.                                                                        |
+
+### How the application fits together
+
+1. A route in `app/` renders a page. Interactive client components handle forms and browser state.
+2. Client requests reach `app/api/` routes. Protected routes verify the session and role on the server.
+3. Server routes use shared helpers in `app/lib/` and Drizzle tables in `db/schema.ts` to read or update PostgreSQL.
+4. Published content is returned through public endpoints and rendered by the public pages. Uploads live in `data/uploads`, outside the source tree.
+5. Authentication routes hash passwords, send verification/reset codes and create database sessions stored behind an HTTP-only cookie.
+
+`app/login/auth-copy.ts` holds authentication interface translations; `login-client.tsx` handles the form state and requests. Shared validation comes from `app/lib/auth-validation.ts` so the client and server use the same rules.
+
+Stylesheets are formatted without reordering their rules: later declarations and responsive overrides are part of the current design.
+
+### Admin modules
+
+| Module                                                   | Responsibility                                                                    |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `routes.ts`, `[...segments]/page.tsx`                    | Parse admin section URLs and select list/create/edit views.                       |
+| `admin-client.tsx`, `admin-sidebar.tsx`, `admin-i18n.ts` | Main editing interface, navigation and interface translations.                    |
+| `content-editors.tsx`, `achievement-roster-editor.tsx`   | Image/member fields and achievement rosters.                                      |
+| `text-editor.tsx`, `rich-text-codec.ts`                  | Article editing and conversion between editor HTML and supported text formatting. |
+| `image-crop.tsx`, `crop-geometry.ts`                     | Image cropping controls, output sizes and geometry.                               |
+| `draft-session.ts`, `editor-actions.ts`                  | Session drafts and the shared editor save/cancel contract.                        |
+| `advertising-client.tsx`, `partner-slider-editor.tsx`    | Advertising workspace and partner slider slots.                                   |
+| `users/`, `members/`, `logs/`                            | Role management, member list and audit history.                                   |
+
+## Local development
+
+Requirements: Node.js 22.13.0 or newer and a running Docker Desktop installation. Run commands from the project root. Create `.env.local` from its example only if it does not already exist:
+
+```powershell
+if (-not (Test-Path .env.local)) { Copy-Item .env.local.example .env.local }
+npm.cmd ci
+npm.cmd run dev:services
+npm.cmd run db:migrate
+npm.cmd run dev
+```
+
+- Website: http://localhost:3000
+- Mailpit inbox: http://localhost:8025
+
+`dev:services` starts PostgreSQL and Mailpit. Mailpit requires matching local SMTP settings. With `EMAIL_DEV_MODE=true`, the application skips SMTP and returns the code to the form and terminal instead. Development codes are disabled in production.
+
+For later sessions, run `npm.cmd run dev:services` and `npm.cmd run dev`. Apply migrations after new files appear in `drizzle-pg/`. Stop Next.js with `Ctrl+C`; stop local services with `npm.cmd run dev:services:down`. A normal service shutdown preserves database data.
+
+On Linux use `npm` instead of `npm.cmd`. The Windows examples use `npm.cmd` to avoid PowerShell execution-policy issues with `npm.ps1`. If port 5432 is occupied, change the local port mapping in `docker-compose.dev.yml` and the matching local `DATABASE_URL`.
+
+## Production deployment
+
+Current deployment directory: `/srv/amaterasu` on Ubuntu. Public URL: https://amaterasu-esports.pp.ua. Compose services: `app`, `db`, `audit-retention` and `caddy`. Cloudflare Tunnel is managed separately from this Compose file. Production email uses Brevo SMTP.
+
+The server `.env` holds private settings. Use `.env.example` as a starting point for a new environment; do not overwrite an existing `.env`. Configure PostgreSQL, `AUTH_SECRET`, `OWNER_EMAIL`, SMTP and `SITE_ADDRESS`. Use `COOKIE_SECURE=true` for the public HTTPS site.
+
+### GitHub workflow
+
+The source repository is intended to be private: `Catharsjs/amaterasu-esports`, branch `main`. Secrets, database backups, uploads, installed packages and build output stay outside Git.
+
+On the development computer, publish reviewed changes with:
+
+```powershell
+git add .
+git commit -m "Describe the change"
+git push origin main
+```
+
+On the Ubuntu server, configure access to the private repository before the first pull. Prefer a read-only SSH deploy key dedicated to this repository. Add its public key under the repository's **Settings → Deploy keys**; keep the private key on the server and out of Git.
+
+If `/srv/amaterasu` was originally copied without Git history, connect it once using the commands below. Back up the database, uploads and server configuration first. The final checkout replaces tracked application source with the repository version; ignored `.env` and uploads remain local. If Git reports conflicting untracked files, stop and inspect them instead of forcing the checkout.
+
+```bash
+cd /srv/amaterasu
+git init -b main
+git remote add origin git@github.com:Catharsjs/amaterasu-esports.git
+git fetch origin
+git switch -c main --track origin/main
+```
+
+These initialization commands are only for a directory without Git history or an existing remote. If it already has a repository, inspect `git status` and `git remote -v` first and use its existing checkout.
+
+For later server updates:
+
+```bash
+cd /srv/amaterasu
+git status --short
+git pull --ff-only origin main
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=100 app audit-retention
+```
+
+Resolve unexpected local source changes before pulling. Keep server-specific settings in the ignored `.env`; do not commit them. A failed pull must be resolved before rebuilding. `--ff-only` prevents accidental merge commits on the server. Git updates source only; PostgreSQL and uploaded content remain in Docker volumes.
+
+The `app` service runs migrations before starting Next.js. Back up the database before schema updates. PostgreSQL is not exposed publicly. Keep Caddy and Cloudflare Tunnel settings consistent with the deployed connection path.
+
+After an update, check direct navigation and reloads on `/login` and `/register`, both languages, login and registration with email verification.
+
+## Backups
+
+Run from the project directory on Ubuntu:
+
+```bash
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > amaterasu-db.sql
+docker compose exec -T app tar -czf - -C /app/data uploads > amaterasu-uploads.tar.gz
+```
+
+Check command exit status and test restoration. Keep consistent copies of PostgreSQL and the `uploads_data` volume: database records reference uploaded files. Store the server `.env` separately in protected storage. Do not commit backups containing user data or secrets. `docker compose down -v` deletes volumes and their data.
+
+## Content management
+
+Open `/admin`; the owner manages roles at `/admin/users`. Admin access uses normal site accounts and sessions. There is no separate default administrator password. Register and verify the account matching `OWNER_EMAIL` to access owner functions.
+
+| Role     | Access                                                 |
+| -------- | ------------------------------------------------------ |
+| Owner    | All content, users, audit history and role management. |
+| `admin`  | All content, member list and audit history.            |
+| `editor` | News, events and achievements (Pantheon).              |
+| `user`   | No admin access.                                       |
+
+Content sections cover news, partners, team members, events, achievements, social links and page copy. Published content is stored in PostgreSQL; media is stored in `data/uploads`. Content edits do not require a new application build.
+
+The image editor accepts JPG, PNG and WebP up to 5 MB and supports cropping. Social icons also have a separate validated SVG upload path.
+
+| Image           | Output size, pixels |
+| --------------- | ------------------- |
+| News cover      | 1200 x 630          |
+| Member portrait | 600 x 750           |
+| Team/game logo  | 600 x 600           |
+| Partner logo    | 600 x 300           |
+| Event banner    | 1920 x 720          |
+
+Partners have separate logos and visibility settings for the header slider and partner page. News descriptions support paragraphs, headings, bold text and lists; arbitrary HTML is not executed. Automatic DOCX/PDF import is not implemented.
+
+`ADMIN_PREVIEW=true` works only in development and enables form previews without a database. Preview drafts are stored in the browser tab session and are not published to the production site.
+
+## Accounts, migrations and audit retention
+
+`/login` and `/register` are separate routes. New passwords and password changes use versioned scrypt hashes; login also accepts legacy bcrypt hashes. Current passwords require 8-64 Unicode code points and at least two character types. Spaces and Unicode are supported without trimming or truncating the password.
+
+First and last names have a 30-character maximum; nicknames have a 24-character maximum. Nicknames are unique ignoring case and surrounding spaces; legacy empty nicknames remain supported. Migration `0005` stops if duplicate nicknames exist. Resolve those accounts explicitly before retrying the migration.
+
+`AUDIT_RETENTION_DAYS` defaults to 180 and accepts integers from 1 to 3650. The `audit-retention` service removes expired records every hour. Without Docker, schedule `npm run audit:cleanup` hourly or supervise `node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/audit-retention.mjs --watch`. Monitor worker logs for cleanup failures.
+
+## Checks and maintenance
+
+```powershell
+npm.cmd run format:check
+npm.cmd run lint
+npm.cmd test
+npm.cmd run build
+```
+
+Run `npm.cmd run format` to format source files, configuration and this README with the pinned Prettier version. `.prettierignore` excludes secrets, generated files, migration history and static assets.
+
+`npm test` runs the authentication, password, content-editor and email regression scripts in `scripts/`. The authentication form checks cover the separate login/registration routes, recovery, field metadata, language changes and email verification. `check-email.cjs` sends verification/reset messages through real Nodemailer to a temporary loopback SMTP server, without reading environment files or contacting Brevo.
+
+API regression scripts use database mocks. They do not replace end-to-end checks with PostgreSQL, SMTP and a browser: registration, verification email, login, password recovery, role permissions and media uploads.
+
+### Dependency security review (2026-11-08)
+
+Updated Next.js and `eslint-config-next` to 16.4.5, Nodemailer to 10.4.0, its TypeScript definitions to 8.0.2 and Drizzle Kit to 0.31.11. Applied compatible transitive dependency fixes through `npm audit fix`, without `--force`. SMTP settings, database schema and password hashing remain unchanged.
+
+After these updates, `npm audit --omit=dev` reports **zero known production dependency vulnerabilities**. The full audit reports **12 moderate findings**, with no high or critical findings. These are propagated findings from two development-only dependency chains:
+
+| Dependency chain                                                              | Remaining issue                                                                               | Current handling                                                                                                 |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Drizzle Kit → `@esbuild-kit/esm-loader` → `@esbuild-kit/core-utils` → esbuild | [Development-server cross-origin access](https://github.com/advisories/GHSA-67mh-4wv8-2f99)   | The project does not run the esbuild development server. Production installs omit Drizzle Kit.                   |
+| `eslint-config-next` → typescript-eslint → minimatch                          | [Denial of service through glob expansion](https://github.com/advisories/GHSA-g3hv-75wg-m249) | Used by development tooling; excluded from the production runtime install. Avoid linting untrusted source trees. |
+
+The audit's automatic forced fixes propose downgrading Drizzle Kit to 0.18.1 and `eslint-config-next` to 15.5.29. Those breaking downgrades were not applied. No cross-major overrides were added merely to suppress the audit report. Recheck upstream fixes periodically:
+
+```powershell
+npm.cmd audit
+npm.cmd audit --omit=dev
+```
+
+The full audit currently exits with code 1 because of the remaining development findings. A clean dependency audit does not certify the entire application or server. Production uses Node.js 22 through Docker; these changes still require deployment and a real Brevo delivery check on the server.
+
+Keep source comments and developer documentation in English. Preserve Ukrainian/English interface copy. Comments should explain constraints or non-obvious behavior rather than repeat the code.
+
+`.env` and `.env.local` contain private settings and are excluded from Git. Commit only example environment files without real secrets. `node_modules/`, `.next/` and `tsconfig.tsbuildinfo` are generated local artifacts, not application source.

@@ -1,0 +1,964 @@
+:root {
+  --partner-bar-height: 31px;
+  --site-header-height: 78px;
+  --site-chrome-height: calc(var(--partner-bar-height) + var(--site-header-height));
+}
+html {
+  scroll-padding-top: calc(var(--site-chrome-height) + 20px);
+}
+.site-header {
+  top: var(--partner-bar-height);
+}
+.site-header nav {
+  max-height: calc(100dvh - var(--site-chrome-height));
+}
+.site-header .header-account-dropdown {
+  max-height: calc(100dvh - var(--site-chrome-height) - 16px);
+}
+:is(
+  .news-page,
+  .article-page,
+  .history-page,
+  .partners-page,
+  .about-page,
+  .events-page,
+  .account-shell
+) {
+  padding-top: var(--site-chrome-height);
+}
+.account-shell.auth-shell-wide {
+  padding-top: calc(var(--site-chrome-height) + 16px);
+  padding-bottom: 16px;
+}
+main.member-profile-page {
+  padding-top: calc(var(--site-chrome-height) + 56px);
+}
+.partner-bar,
+.partner-bar > .partner-slider-play,
+.partner-bar > span,
+.partner-slider-viewport,
+.partner-slider-strip,
+.partner-slider-cycle,
+.partner-static-slot {
+  height: var(--partner-bar-height);
+}
+@media (max-width: 900px) {
+  :root {
+    --site-header-height: 68px;
+    --partner-bar-height: calc((100vw - 100px) * 31 / 510);
+  }
+  .partner-bar {
+    grid-template-columns: 100px minmax(0, 1fr);
+  }
+  .partner-bar .partner-slider-strip {
+    width: 400%;
+  }
+  .partner-bar > span,
+  .partner-bar > .partner-slider-play {
+    font-size: 9px;
+    letter-spacing: 0.08em;
+  }
+  .partner-slider-viewport.is-editing:not(.is-moving) .partner-slider-strip {
+    animation: none;
+    transform: translateX(clamp(-25%, calc(var(--selected-slider-slot) * -100% / 12), 0%));
+  }
+}
+@media (max-width: 600px) {
+  :root {
+    --partner-bar-height: calc((100vw - 80px) * 31 / 340);
+  }
+  .partner-bar {
+    grid-template-columns: 80px minmax(0, 1fr);
+  }
+  .partner-bar .partner-slider-strip {
+    width: 600%;
+  }
+  .partner-bar > span,
+  .partner-bar > .partner-slider-play {
+    font-size: 8px;
+    letter-spacing: 0.06em;
+  }
+  .partner-slider-viewport.is-editing:not(.is-moving) .partner-slider-strip {
+    transform: translateX(clamp(-33.333333%, calc(var(--selected-slider-slot) * -100% / 12), 0%));
+  }
+}
+
+/* Public layouts: keep real content within its available column. */
+main:not(.cms) :where(section, article, form, fieldset, figure, header, aside) {
+  min-width: 0;
+}
+main:not(.cms) :where(h1, h2, h3, p, a, label, figcaption) {
+  overflow-wrap: anywhere;
+}
+main:not(.cms) :where(img, video, iframe) {
+  max-width: 100%;
+}
+main:not(.cms) :where(input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+main:not(.cms) fieldset {
+  min-inline-size: 0;
+}
+main:not(.cms) :where(.primary-btn, .text-btn, .account-primary, .article-back, .article-return) {
+  max-width: 100%;
+  white-space: normal;
+}
+:where(.formatted-content, .article-content) :where(img, video, iframe) {
+  max-width: 100%;
+  height: auto;
+}
+:where(.formatted-content, .article-content) pre {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre;
+}
+:where(.formatted-content, .article-content) table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.hero {
+  height: auto;
+  min-height: calc(100svh - var(--partner-bar-height));
+}
+.hero-content {
+  min-width: 0;
+  max-width: min(790px, 100%);
+}
+.hero-actions {
+  flex-wrap: wrap;
+}
+.section-head {
+  gap: 24px;
+}
+.section-head > * {
+  min-width: 0;
+}
+.news-grid,
+.team-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.news-grid > .news-card,
+.team-grid > * {
+  min-width: 0;
+}
+.news-copy h3,
+.person-card h3,
+.content-event-card h3 {
+  overflow-wrap: anywhere;
+}
+.article-page .article-cover {
+  height: auto;
+  aspect-ratio: 40/21;
+}
+.article-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 40/21;
+  object-fit: cover;
+}
+.article-content,
+.article-facts {
+  min-width: 0;
+}
+.article-source {
+  flex-wrap: wrap;
+}
+.auth-card.auth-card-single {
+  width: min(520px, 100%);
+  padding: 24px 32px;
+}
+.account-shell .auth-card.auth-card-single {
+  padding-bottom: 12px;
+}
+.auth-card.auth-card-single:after {
+  display: none;
+}
+.auth-card-single .auth-heading {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding-bottom: 16px;
+  border-bottom: 0;
+}
+.auth-card-single .auth-heading h1 {
+  font-size: clamp(30px, 3.5vw, 40px);
+  line-height: 1;
+  margin: 0;
+  white-space: normal;
+}
+.auth-card-single .auth-heading-centered {
+  text-align: center;
+}
+.auth-heading-centered > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.auth-heading-centered h1 {
+  width: fit-content;
+  max-width: 100%;
+}
+.auth-card-single .auth-heading-centered > div > p:last-child {
+  max-width: 100%;
+  font-size: 16px;
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-align: center;
+  white-space: normal;
+}
+.auth-mode-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.auth-card-single .email-login-panel .registration-submit {
+  margin-top: 0;
+}
+.auth-card-single .login-fields {
+  --login-field-gap: 12px;
+  gap: var(--login-field-gap);
+  margin-bottom: calc(var(--login-field-gap) + 16px);
+}
+.auth-card-single .login-fields .auth-field > label {
+  line-height: 12px;
+}
+.auth-card-single .registration-grid {
+  gap: 10px 14px;
+}
+.auth-card-single .auth-field {
+  gap: 4px;
+}
+.auth-card-single .forgot-password {
+  margin-bottom: 12px;
+}
+.auth-card-single .verification-form {
+  margin-top: 16px;
+  gap: 12px;
+}
+.auth-card-single .registration-submit {
+  position: relative;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  padding: 12px 24px;
+  text-align: center;
+}
+.auth-field > label {
+  color: #807777;
+  font-size: 8px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.auth-input-wrap {
+  position: relative;
+  min-width: 0;
+}
+.auth-input-wrap.has-password-toggle input {
+  padding-right: 48px;
+}
+.auth-password-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: #857d7d;
+  cursor: pointer;
+}
+.auth-password-toggle svg {
+  width: 19px;
+  height: 19px;
+}
+.auth-password-toggle:hover {
+  color: #fff;
+}
+.auth-password-toggle:focus-visible {
+  outline: 1px solid var(--red);
+  outline-offset: -4px;
+}
+.auth-input-wrap.has-password-recovery input {
+  padding-right: 84px;
+}
+.has-password-recovery .auth-password-toggle {
+  right: 42px;
+}
+.auth-password-recovery {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: #857d7d;
+  font: inherit;
+  font-size: 19px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+}
+.auth-password-toggle {
+  padding: 0;
+}
+.auth-password-recovery:hover {
+  color: #fff;
+}
+.auth-password-recovery:focus-visible {
+  outline: 1px solid var(--red);
+  outline-offset: -4px;
+}
+.auth-password-recovery:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+@media (pointer: coarse) {
+  .auth-password-toggle,
+  .auth-password-recovery {
+    width: 44px;
+    right: 0;
+  }
+  .has-password-recovery .auth-password-toggle {
+    right: 44px;
+  }
+  .auth-input-wrap.has-password-recovery input {
+    padding-right: 96px;
+  }
+}
+.auth-card-single .password-strength {
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+.auth-card-single .password-strength ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  font-size: 10px;
+  text-align: center;
+}
+.auth-card-single .password-strength li {
+  min-width: 0;
+  line-height: 1.4;
+}
+.auth-card-single .password-strength li:before {
+  content: "";
+  display: block;
+  height: 3px;
+  margin-bottom: 8px;
+  background: #302727;
+}
+.auth-card-single .password-strength li.pass:before {
+  background: #42a66f;
+}
+.auth-password-feedback {
+  margin: 12px 0;
+}
+.auth-password-meter {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.auth-password-meter i {
+  height: 3px;
+  background: #302727;
+}
+.auth-password-meter i[data-filled="true"] {
+  background: #c79139;
+}
+.auth-password-feedback[data-level="1"] i[data-filled="true"] {
+  background: #c55353;
+}
+.auth-password-feedback:is([data-level="3"], [data-level="4"]) i[data-filled="true"] {
+  background: #63a77e;
+}
+.auth-card-single .auth-password-status {
+  margin: 8px 0 0;
+  color: #c79139;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.auth-password-feedback:is([data-level="0"], [data-level="1"]) .auth-password-status {
+  color: #d17a7a;
+}
+.auth-password-feedback:is([data-level="3"], [data-level="4"]) .auth-password-status {
+  color: #63a77e;
+}
+.auth-card.auth-card-single > .auth-mode-switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  max-width: none;
+  margin: 4px 0 0;
+  padding-top: 0;
+  border-top: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.auth-mode-switch > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+  color: #e46767;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.auth-mode-switch > a:hover {
+  color: #fff;
+}
+.auth-mode-switch > a:focus-visible {
+  outline: 1px solid #d44848;
+  outline-offset: 4px;
+}
+.featured-tournament-head {
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.featured-tournament-grid dl > div {
+  gap: 16px;
+}
+.featured-tournament-grid dd {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.about-game-cards article > div,
+.collab-brand {
+  min-width: 0;
+}
+.collab-brand {
+  max-width: 100%;
+}
+.partner-slider-sample {
+  max-width: 100%;
+  overflow: hidden;
+}
+footer#footer .socials a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+}
+footer#footer .socials {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+footer#footer > p {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1200px) {
+  .news-grid,
+  .team-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .about-page .about-mission,
+  .about-page .about-games {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px;
+  }
+  .about-page .about-section-heading {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 32px;
+  }
+  .events-page .featured-tournament-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 32px;
+    padding: 32px;
+  }
+  .events-page :is(.events-tournaments, .tournament-regulations, .tournament-rules) > header {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px;
+  }
+  .history-page .history-entry {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 40px;
+  }
+  .partners-page .partner-slot-section {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px;
+  }
+  footer#footer {
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+  footer#footer .socials {
+    position: static;
+    transform: none;
+    margin-left: auto;
+  }
+  footer#footer > p {
+    width: 100%;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 1000px) {
+  .auth-card-wide .auth-layout,
+  .auth-card-wide .selfhosted-auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .auth-card-wide .auth-divider {
+    min-height: 30px;
+  }
+  .auth-card-wide .auth-divider:before {
+    width: 100%;
+    height: 1px;
+    top: 50%;
+    left: 0;
+  }
+  .auth-card-wide .auth-divider > span {
+    position: relative;
+    padding: 0 12px;
+    background: #100909;
+  }
+}
+
+@media (max-width: 900px) {
+  .hero {
+    padding-top: 150px;
+    padding-bottom: 100px;
+  }
+  .hero-content {
+    max-width: 100%;
+  }
+  .hero h1 {
+    font-size: clamp(44px, 8vw, 76px);
+  }
+  .event-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .about-page .about-mission,
+  .about-page .about-games,
+  .about-page .about-section-heading,
+  .events-page .featured-tournament-grid,
+  .history-page .history-entry,
+  .partners-page .partner-slot-section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .about-page .about-values-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .events-page :is(.events-tournaments, .tournament-regulations, .tournament-rules) > header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .events-page .events-tournaments > header > p:last-child {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .featured-tournament-grid dl {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 24px 0 0;
+  }
+  .history-page .history-line {
+    display: none;
+  }
+  .news-page .news-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+  }
+  .news-page .news-search {
+    width: 100%;
+  }
+  .news-page .forum-news-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .article-page .article-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .article-page .article-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .member-profile-page .member-profile-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .member-profile-page .member-profile-photo {
+    width: min(350px, 100%);
+  }
+}
+
+@media (max-width: 600px) {
+  .section {
+    padding: 60px 20px;
+  }
+  .hero {
+    min-height: calc(100svh - var(--partner-bar-height));
+    padding: 140px 20px 72px;
+  }
+  .hero h1 {
+    font-size: clamp(38px, 9vw, 54px);
+    line-height: 0.98;
+  }
+  .hero-lead {
+    font-size: 15px;
+  }
+  .hero-actions {
+    align-items: stretch;
+    gap: 16px;
+  }
+  .hero-actions .primary-btn {
+    justify-content: space-between;
+  }
+  .section-head {
+    margin-bottom: 28px;
+    gap: 18px;
+  }
+  .section-head h2 {
+    font-size: clamp(32px, 9vw, 48px);
+    line-height: 1.05;
+  }
+  .news-grid,
+  .team-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .event-card,
+  .event-card:hover {
+    padding: 24px;
+    min-height: 0;
+  }
+  .content-empty {
+    padding: 32px 20px;
+  }
+  .filters {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .filters button {
+    flex-shrink: 0;
+    min-height: 44px;
+    margin-right: 12px;
+    padding-right: 12px;
+  }
+  .landscape-section {
+    min-height: 420px;
+  }
+  .landscape-copy {
+    padding: 40px 20px;
+  }
+  .landscape-copy h2 {
+    font-size: clamp(32px, 9vw, 48px);
+  }
+  .news-page .news-masthead,
+  .article-page .article-hero,
+  .history-page .history-hero,
+  .partners-page .partners-hero,
+  .about-page .about-page-hero,
+  .events-page .events-hero {
+    padding: 48px 20px;
+    min-height: 0;
+  }
+  .news-masthead h1,
+  .article-hero h1,
+  .history-hero h1,
+  .partners-hero h1,
+  .about-hero-copy h1,
+  .events-hero h1 {
+    font-size: clamp(32px, 9vw, 50px);
+    line-height: 1.05;
+  }
+  .news-feed-shell {
+    padding: 24px 20px 60px;
+  }
+  .news-filters {
+    gap: 8px;
+  }
+  .news-filters button {
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+  .news-page .forum-news-image {
+    min-height: 0;
+    height: auto;
+    aspect-ratio: 40/21;
+  }
+  .news-page .forum-news-body {
+    padding: 24px 20px;
+  }
+  .forum-news-body h2 {
+    font-size: 24px;
+    line-height: 1.2;
+  }
+  .forum-news-body footer {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .forum-news-body footer > div,
+  .forum-news-meta {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .forum-news-body footer > strong {
+    margin-left: 0;
+  }
+  .article-page .article-layout {
+    width: calc(100% - 40px);
+    padding: 32px 0 60px;
+  }
+  .article-page .article-cover {
+    width: 100%;
+  }
+  .article-page .article-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .article-content p,
+  .article-content .article-lead {
+    font-size: 16px;
+    line-height: 1.8;
+  }
+  .article-meta {
+    margin-top: 28px;
+    font-size: 11px;
+    gap: 10px;
+  }
+  .article-source {
+    margin: 32px 0;
+    gap: 12px;
+  }
+  .formatted-content blockquote {
+    padding: 14px 16px;
+  }
+  .formatted-content h2 {
+    font-size: 24px;
+  }
+  .about-page :is(.about-mission, .about-games),
+  .partners-page .partner-slot-section,
+  .events-page :is(.featured-tournament, .tournament-regulations) {
+    width: calc(100% - 40px);
+    padding: 56px 0;
+    gap: 28px;
+  }
+  .about-page :is(.about-values-block, .about-founded, .about-cta),
+  .partners-page .partner-collab,
+  .events-page :is(.events-tournaments, .tournament-rules) {
+    padding: 56px 20px;
+  }
+  .about-page h2,
+  .partners-page h2,
+  .events-page h2 {
+    font-size: clamp(28px, 8vw, 42px);
+    line-height: 1.1;
+  }
+  .about-page .about-values-grid {
+    gap: 16px;
+  }
+  .about-game-cards article {
+    padding: 20px;
+    gap: 16px;
+  }
+  .about-game-cards article > span {
+    flex-shrink: 0;
+  }
+  .about-mission figure {
+    margin: 0;
+  }
+  .about-page .about-founded > img {
+    width: min(200px, 100%);
+    justify-self: center;
+  }
+  .events-page .featured-tournament-grid {
+    padding: 24px 20px;
+    gap: 24px;
+  }
+  .events-page .featured-tournament-head {
+    margin-bottom: 24px;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .events-page .featured-tournament dl > div {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .events-page .featured-tournament dd {
+    text-align: left;
+  }
+  .events-page .tournament-types,
+  .events-page .rules-grid {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 32px;
+  }
+  .tournament-rules aside {
+    padding: 20px;
+  }
+  .history-timeline {
+    padding: 48px 20px 60px;
+  }
+  .history-page .history-year {
+    font-size: clamp(48px, 18vw, 80px);
+  }
+  .history-page .history-years {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .history-page .history-entry {
+    gap: 24px;
+  }
+  .partners-page .collab-lockup {
+    flex-direction: column;
+    gap: 20px;
+  }
+  .partners-page .collab-brand {
+    gap: 12px;
+  }
+  .partners-page .collab-brand > img {
+    width: 64px;
+    height: 64px;
+    flex-shrink: 0;
+  }
+  .partners-page .collab-brand > .brand-wordmark {
+    font-size: clamp(18px, 5vw, 25px);
+  }
+  .member-profile-page {
+    padding: 135px 20px 60px;
+  }
+  .member-profile-page .member-profile h1 {
+    font-size: 30px;
+  }
+  .pantheon-roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .pantheon-roster .person-card h3 {
+    font-size: 15px;
+    margin: 16px 12px 8px;
+  }
+  .pantheon-roster .person-card p {
+    margin: 0 12px;
+    font-size: 12px;
+  }
+  footer#footer {
+    padding: 28px 20px;
+    gap: 20px;
+    align-items: center;
+    text-align: center;
+  }
+  footer#footer > .brand {
+    align-self: center;
+  }
+  footer#footer .socials {
+    position: static;
+    transform: none;
+    margin: 0;
+    gap: 12px 18px;
+    justify-content: center;
+    width: 100%;
+  }
+  footer#footer > p {
+    font-size: 10px;
+    line-height: 1.7;
+  }
+  .account-shell {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .account-shell .auth-card-wide {
+    padding: 18px 20px;
+  }
+  .auth-card-wide .auth-heading {
+    gap: 20px;
+  }
+  .auth-heading h1 {
+    font-size: clamp(30px, 8vw, 42px);
+    overflow-wrap: anywhere;
+  }
+  .auth-card-wide .provider-list,
+  .auth-card-wide .registration-grid,
+  .profile-details-panel .profile-fields-four {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auth-card-wide .password-strength {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auth-card-wide .auth-section-title {
+    gap: 12px;
+  }
+  .auth-card-wide .auth-section-title h2 {
+    font-size: 24px;
+  }
+  .auth-card-wide .auth-section-title p {
+    font-size: 13px;
+  }
+  .auth-card-wide input,
+  .profile-details-panel input,
+  .verification-form input {
+    font-size: 16px;
+    min-height: 46px;
+  }
+  .registration-submit,
+  .account-primary,
+  .provider-button {
+    min-height: 44px;
+  }
+  .profile-shell-centered .profile-content-centered {
+    padding-top: 28px;
+  }
+  .profile-details-form .profile-details-panel {
+    padding: 20px 16px;
+  }
+  .profile-details-panel .profile-hero-centered {
+    gap: 12px;
+    padding-bottom: 20px;
+    margin-bottom: 20px;
+  }
+  .profile-details-panel .profile-integrations-section {
+    margin-top: 24px;
+    padding-top: 24px;
+  }
+  .profile-integrations-section .integration-row {
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 12px;
+    padding: 16px 0;
+  }
+  .integration-row .integration-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .profile-integrations-section .integration-row > button {
+    grid-column: 1/-1;
+    width: 100%;
+    min-height: 44px;
+    min-width: 0;
+  }
+  .profile-details-actions .account-primary {
+    max-width: 100%;
+    justify-content: center;
+  }
+  .profile-session-actions {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .primary-btn {
+    padding: 14px 16px;
+    gap: 16px;
+  }
+  .pantheon-roster {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

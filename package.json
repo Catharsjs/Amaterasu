@@ -1,0 +1,48 @@
+{
+  "name": "amaterasu-esports",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint . --ignore-pattern .next",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node scripts/check-auth-security.cjs && node scripts/check-passwords.cjs && node scripts/check-content-editor.cjs && node scripts/check-email.cjs",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrate.mjs",
+    "dev:services": "docker compose -f docker-compose.dev.yml up -d",
+    "dev:services:down": "docker compose -f docker-compose.dev.yml down",
+    "dev:services:logs": "docker compose -f docker-compose.dev.yml logs -f",
+    "docker:start": "node scripts/migrate.mjs && next start -H 0.0.0.0",
+    "audit:cleanup": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/audit-retention.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "drizzle-orm": "0.45.2",
+    "next": "16.4.5",
+    "nodemailer": "10.4.0",
+    "postgres": "^3.4.7",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.2.1",
+    "@types/node": "22.19.19",
+    "@types/nodemailer": "8.0.2",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "drizzle-kit": "0.31.11",
+    "eslint": "9.39.4",
+    "eslint-config-next": "16.4.5",
+    "prettier": "3.9.10",
+    "tailwindcss": "4.2.1",
+    "typescript": "5.9.3"
+  },
+  "type": "module",
+  "displayName": "Amaterasu Esports"
+}

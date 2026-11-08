@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "site_content_partner_slider_unique" ON "site_content" USING btree ("kind") WHERE "site_content"."kind" = 'partner-slider';

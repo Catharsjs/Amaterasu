@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "site_content_page_unique" ON "site_content" USING btree ("kind") WHERE "site_content"."kind" like 'page-%';

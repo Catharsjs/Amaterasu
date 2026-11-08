@@ -1,0 +1,428 @@
+{
+  "home": {
+    "uk": {
+      "nav": [
+        "Події",
+        "Новини",
+        "Пантеон",
+        "Партнери",
+        "Про нас"
+      ],
+      "login": "Увійти",
+      "profile": "Профіль",
+      "partners": "Наші партнери",
+      "eyebrow": "Нова ера українського кіберспорту",
+      "titleA": "ГРАЄМО, ЩОБ",
+      "titleB": "ЗАЛИШИТИ СЛІД.",
+      "lead": "Турніри, спільнота та історії, які формують майбутнє Dota 2 і Counter-Strike 2 в Україні.",
+      "eventsBtn": "Дивитися події",
+      "joinBtn": "Приєднатися до Discord",
+      "next": "Наступна подія",
+      "days": "днів",
+      "hours": "год",
+      "min": "хв",
+      "eventsKicker": "Календар сезону",
+      "eventsTitle": "Події",
+      "eventsSub": "Від першої реєстрації до великого фіналу — стежте за кожним матчем Amaterasu.",
+      "eventsEmpty": "Подій поки немає",
+      "eventsEmptySub": "Тут з’являться лише офіційно підтверджені турніри Amaterasu.",
+      "filters": [
+        "Усі",
+        "Зараз",
+        "Майбутні",
+        "Завершені"
+      ],
+      "live": "Зараз",
+      "upcoming": "Майбутня",
+      "finished": "Завершена",
+      "details": "Детальніше",
+      "newsKicker": "Голос спільноти",
+      "newsTitle": "Останні новини",
+      "newsSub": "Офіційні анонси, турнірні історії та обговорення нашої спільноти.",
+      "forum": "Перейти до форуму",
+      "replies": "відповідей",
+      "newsEmpty": "Новин поки немає",
+      "newsEmptySub": "Перші офіційні матеріали Amaterasu з’являться тут після публікації.",
+      "pantheonKicker": "Зала слави",
+      "pantheonTitle": "Пантеон",
+      "pantheonSub": "Тут назавжди залишаться імена тих, хто підняв перші трофеї Amaterasu.",
+      "empty": "Перша легенда ще не визначена",
+      "emptySub": "Можливо, саме твоє ім’я з’явиться тут після наступного фіналу.",
+      "path": "Шлях до Пантеону",
+      "aboutKicker": "Про організацію",
+      "aboutTitle": "Наша арена. Наші правила.",
+      "about": "Amaterasu Esports створює відкритий простір для гравців, команд і фанатів. Ми проводимо чесні турніри, розповідаємо сильні історії та будуємо спільноту, де кожен матч має значення.",
+      "values": [
+        "Українська сцена",
+        "Чесна конкуренція",
+        "Сильна спільнота"
+      ],
+      "rights": "Всі права захищені",
+      "mobile": "Меню",
+      "teamKicker": "Люди Amaterasu",
+      "teamTitle": "Наша команда",
+      "teamSub": "Ті, хто будує турніри, трансляції та спільноту навколо гри.",
+      "landscape": "Шлях воїна",
+      "landscapeTitle": "Схід сонця над новою ареною"
+    },
+    "en": {
+      "nav": [
+        "Events",
+        "News",
+        "Pantheon",
+        "Partners",
+        "About"
+      ],
+      "login": "Sign in",
+      "profile": "Profile",
+      "partners": "Our partners",
+      "eyebrow": "A new era of Ukrainian esports",
+      "titleA": "WE PLAY TO",
+      "titleB": "LEAVE A MARK.",
+      "lead": "Tournaments, community and stories shaping the future of Dota 2 and Counter-Strike 2 in Ukraine.",
+      "eventsBtn": "Explore events",
+      "joinBtn": "Join our Discord",
+      "next": "Next event",
+      "days": "days",
+      "hours": "hrs",
+      "min": "min",
+      "eventsKicker": "Season calendar",
+      "eventsTitle": "Events",
+      "eventsSub": "From first registration to the grand final — follow every Amaterasu match.",
+      "eventsEmpty": "No events yet",
+      "eventsEmptySub": "Only officially confirmed Amaterasu tournaments will appear here.",
+      "filters": [
+        "All",
+        "Live",
+        "Upcoming",
+        "Finished"
+      ],
+      "live": "Live",
+      "upcoming": "Upcoming",
+      "finished": "Finished",
+      "details": "View details",
+      "newsKicker": "Community voice",
+      "newsTitle": "Latest news",
+      "newsSub": "Official announcements, tournament stories and conversations from our community.",
+      "forum": "Open forum",
+      "replies": "replies",
+      "newsEmpty": "No news yet",
+      "newsEmptySub": "The first official Amaterasu stories will appear here once published.",
+      "pantheonKicker": "Hall of fame",
+      "pantheonTitle": "Pantheon",
+      "pantheonSub": "The names of those who lift the first Amaterasu trophies will live here forever.",
+      "empty": "The first legend is yet to be crowned",
+      "emptySub": "Your name could be here after the next grand final.",
+      "path": "Path to the Pantheon",
+      "aboutKicker": "About us",
+      "aboutTitle": "Our arena. Our rules.",
+      "about": "Amaterasu Esports creates an open space for players, teams and fans. We run fair tournaments, tell powerful stories and build a community where every match matters.",
+      "values": [
+        "Ukrainian scene",
+        "Fair competition",
+        "Strong community"
+      ],
+      "rights": "All rights reserved",
+      "mobile": "Menu",
+      "teamKicker": "People of Amaterasu",
+      "teamTitle": "Our team",
+      "teamSub": "The people building tournaments, broadcasts and the community around the game.",
+      "landscape": "The warrior’s path",
+      "landscapeTitle": "Sunrise over a new arena"
+    }
+  },
+  "events": {
+    "uk": {
+      "eyebrow": "AMATERASU / ПОДІЇ",
+      "title": "ТУТ ПОЧИНАЄТЬСЯ ГРА",
+      "intro": "Турніри, трансляції та зустрічі спільноти Amaterasu Esports. Стежте за анонсами й готуйте свою команду до наступного виклику.",
+      "eventStatus": "Анонс незабаром",
+      "tournament": "Головний турнір",
+      "cup": "AMATERASU OPEN CUP 2026",
+      "cupText": "Перший відкритий турнір Amaterasu Esports. Дисципліна, формат, дати та умови реєстрації з’являться після офіційного анонсу.",
+      "discipline": "Дисципліна",
+      "format": "Формат",
+      "dates": "Дати",
+      "soon": "Буде оголошено",
+      "registration": "Реєстрація відкриється після анонсу",
+      "details": "Переглянути регламент",
+      "tournaments": "Турніри",
+      "tournamentsTitle": "ЗМАГАННЯ AMATERASU",
+      "tournamentsText": "Окремий простір для відкритих кубків, кваліфікацій і майбутніх ліг організації.",
+      "openCup": "Відкритий кубок",
+      "openCupText": "Турнір для команд, які хочуть заявити про себе, отримати змагальний досвід і стати частиною спільноти.",
+      "qualifiers": "Кваліфікації",
+      "qualifiersText": "Відбіркові етапи до основної сітки з прозорими умовами участі й однаковими можливостями для всіх.",
+      "broadcasts": "Трансляції",
+      "broadcastsText": "Матчі, результати та ключові моменти турніру на офіційних каналах Amaterasu.",
+      "regulations": "Регламент турніру",
+      "regulationsTitle": "ЯК ПРОХОДИТЬ ТУРНІР",
+      "regulationsIntro": "Базова структура майбутніх турнірів Amaterasu. Остаточний регламент конкретної події буде опубліковано до відкриття реєстрації.",
+      "regulationItems": [
+        [
+          "01",
+          "Реєстрація",
+          "Капітан подає заявку, додає склад команди та обов’язково підключає Steam-профілі всіх учасників."
+        ],
+        [
+          "02",
+          "Перевірка складу",
+          "Організатори перевіряють заявки, відповідність вимогам і підтверджують допуск команди."
+        ],
+        [
+          "03",
+          "Посів і сітка",
+          "Після завершення реєстрації публікуються формат, турнірна сітка, розклад і порядок вибору сторін або карт."
+        ],
+        [
+          "04",
+          "Проведення матчів",
+          "Команди з’являються у лобі завчасно, виконують інструкції адміністратора та фіксують результат."
+        ],
+        [
+          "05",
+          "Підсумки",
+          "Після перевірки результатів організатори оголошують переможців і публікують підсумковий матеріал."
+        ]
+      ],
+      "rules": "Правила",
+      "rulesTitle": "ЧЕСНА ГРА — ЄДИНИЙ СТАНДАРТ",
+      "rulesIntro": "Участь у турнірі означає згоду гравця та команди з правилами події.",
+      "ruleItems": [
+        [
+          "Склад команди",
+          "Гравець може представляти лише одну команду. Заміни дозволяються тільки в межах, визначених регламентом конкретного турніру."
+        ],
+        [
+          "Чесна гра",
+          "Заборонені чити, скрипти, навмисне використання помилок гри, підставні акаунти та будь-яка зовнішня допомога."
+        ],
+        [
+          "Поведінка",
+          "Образи, погрози, дискримінація, токсична поведінка та навмисне затягування матчів не допускаються."
+        ],
+        [
+          "Пунктуальність",
+          "Команда повинна бути готова до матчу у визначений час. Запізнення може призвести до технічної поразки."
+        ],
+        [
+          "Зв’язок",
+          "Капітан відповідає за комунікацію з адміністраторами та має бути доступним в офіційному Discord-сервері."
+        ],
+        [
+          "Рішення адміністрації",
+          "Спірні ситуації розглядає турнірна адміністрація на основі доказів. Її фінальне рішення є обов’язковим для учасників."
+        ]
+      ],
+      "notice": "Повна версія правил із дисципліною, форматом матчів, картами, технічними паузами та санкціями буде додана разом з офіційним анонсом турніру."
+    },
+    "en": {
+      "eyebrow": "AMATERASU / EVENTS",
+      "title": "THIS IS WHERE THE GAME BEGINS",
+      "intro": "Tournaments, broadcasts and Amaterasu Esports community gatherings. Follow the announcements and prepare your team for the next challenge.",
+      "eventStatus": "Announcement coming soon",
+      "tournament": "Featured tournament",
+      "cup": "AMATERASU OPEN CUP 2026",
+      "cupText": "The first open Amaterasu Esports tournament. The game, format, dates and registration terms will appear with the official announcement.",
+      "discipline": "Game",
+      "format": "Format",
+      "dates": "Dates",
+      "soon": "To be announced",
+      "registration": "Registration opens after the announcement",
+      "details": "View regulations",
+      "tournaments": "Tournaments",
+      "tournamentsTitle": "AMATERASU COMPETITIONS",
+      "tournamentsText": "A dedicated space for open cups, qualifiers and future Amaterasu leagues.",
+      "openCup": "Open cup",
+      "openCupText": "A tournament for teams ready to make their name, gain competitive experience and join the community.",
+      "qualifiers": "Qualifiers",
+      "qualifiersText": "Qualifying stages for the main bracket with transparent eligibility and equal opportunities for every team.",
+      "broadcasts": "Broadcasts",
+      "broadcastsText": "Matches, results and tournament highlights across official Amaterasu channels.",
+      "regulations": "Tournament regulations",
+      "regulationsTitle": "HOW THE TOURNAMENT WORKS",
+      "regulationsIntro": "The baseline structure for future Amaterasu tournaments. Final event-specific regulations will be published before registration opens.",
+      "regulationItems": [
+        [
+          "01",
+          "Registration",
+          "The captain submits the roster and connects the Steam profiles of every participant."
+        ],
+        [
+          "02",
+          "Roster review",
+          "Organisers review applications, verify eligibility and confirm each team’s admission."
+        ],
+        [
+          "03",
+          "Seeding and bracket",
+          "Once registration closes, the format, bracket, schedule and side or map selection order are published."
+        ],
+        [
+          "04",
+          "Matches",
+          "Teams join the lobby in advance, follow administrator instructions and record the result."
+        ],
+        [
+          "05",
+          "Results",
+          "After verification, the organisers announce the winners and publish the final tournament recap."
+        ]
+      ],
+      "rules": "Rules",
+      "rulesTitle": "FAIR PLAY IS THE ONLY STANDARD",
+      "rulesIntro": "Entering a tournament means every player and team agrees to the event rules.",
+      "ruleItems": [
+        [
+          "Team roster",
+          "A player may represent only one team. Substitutions are limited by the regulations of the specific tournament."
+        ],
+        [
+          "Fair play",
+          "Cheats, scripts, deliberate bug abuse, account sharing and any form of outside assistance are prohibited."
+        ],
+        [
+          "Conduct",
+          "Insults, threats, discrimination, toxic behaviour and deliberate match delays are not tolerated."
+        ],
+        [
+          "Punctuality",
+          "Teams must be ready at the scheduled time. Late arrival may result in a default loss."
+        ],
+        [
+          "Communication",
+          "The captain handles administrator communication and must remain available in the official Discord server."
+        ],
+        [
+          "Admin rulings",
+          "Disputes are reviewed by tournament administration based on evidence. Its final ruling is binding."
+        ]
+      ],
+      "notice": "The complete rules covering the game, match format, maps, technical pauses and penalties will be added with the official tournament announcement."
+    }
+  },
+  "partners": {
+    "uk": {
+      "eyebrow": "AMATERASU / ПАРТНЕРИ",
+      "title": "СТВОРЮЙМО МАЙБУТНЄ КІБЕРСПОРТУ РАЗОМ",
+      "intro": "Ми відкриті до співпраці з брендами, які поділяють нашу віру в український кіберспорт, чесну конкуренцію та силу спільноти.",
+      "slot": "Відкритий партнерський слот",
+      "yourLogo": "ТУТ МОЖЕ БУТИ ВАШ ЛОГОТИП",
+      "slotText": "Станьте одним із перших партнерів Amaterasu Esports і зростайте разом із новою українською кіберспортивною організацією.",
+      "label": "Наступна колаборація",
+      "heading": "ВАШ БРЕНД МОЖЕ СТАТИ ЧАСТИНОЮ AMATERASU",
+      "body": "Турніри, трансляції, контент і жива спільнота — створимо партнерство, яке буде помітним і цінним для обох сторін.",
+      "contact": "Написати нам",
+      "note": "Розкажіть коротко про свій бренд і бачення співпраці — ми зв’яжемося з вами.",
+      "logoAlt": "Логотип Amaterasu Esports"
+    },
+    "en": {
+      "eyebrow": "AMATERASU / PARTNERS",
+      "title": "LET’S SHAPE THE FUTURE OF ESPORTS TOGETHER",
+      "intro": "We are open to working with brands that share our belief in Ukrainian esports, fair competition and the power of community.",
+      "slot": "Open partnership slot",
+      "yourLogo": "YOUR LOGO COULD BE HERE",
+      "slotText": "Become one of the first Amaterasu Esports partners and grow alongside a new Ukrainian esports organisation.",
+      "label": "The next collaboration",
+      "heading": "YOUR BRAND CAN BECOME PART OF AMATERASU",
+      "body": "Tournaments, broadcasts, content and a living community — let’s build a partnership that is visible and valuable for both sides.",
+      "contact": "Contact us",
+      "note": "Tell us briefly about your brand and partnership vision — we will get back to you.",
+      "logoAlt": "Amaterasu Esports logo"
+    }
+  },
+  "about": {
+    "uk": {
+      "eyebrow": "AMATERASU / ПРО НАС",
+      "title": "МИ БУДУЄМО АРЕНУ, ДЕ КОЖЕН МАТЧ МАЄ ЗНАЧЕННЯ",
+      "intro": "Amaterasu Esports — українська кіберспортивна організація, що об’єднує гравців, команди та фанатів навколо чесної конкуренції, сильних історій і живої спільноти.",
+      "missionLabel": "Наша місія",
+      "missionTitle": "ДАТИ НОВИМ ІМЕНАМ МІСЦЕ ДЛЯ ВЕЛИКОЇ ГРИ",
+      "missionText": "Ми створюємо відкритий шлях від першої реєстрації до великого фіналу. Проводимо турніри, розвиваємо медіа навколо української сцени та зберігаємо найважливіші перемоги в історії Amaterasu.",
+      "valuesLabel": "Наші принципи",
+      "valuesTitle": "ТРИ РЕЧІ, ЯКІ ВИЗНАЧАЮТЬ AMATERASU",
+      "values": [
+        {
+          "number": "01",
+          "title": "Українська сцена",
+          "text": "Розвиваємо простір, у якому українські гравці, команди й автори можуть заявити про себе."
+        },
+        {
+          "number": "02",
+          "title": "Чесна конкуренція",
+          "text": "Будуємо турніри з прозорими правилами, повагою до суперника та однаковими можливостями для учасників."
+        },
+        {
+          "number": "03",
+          "title": "Сильна спільнота",
+          "text": "Об’єднуємо людей не лише навколо результату матчу, а навколо спільного шляху, історій і емоцій."
+        }
+      ],
+      "gamesLabel": "Наші дисципліни",
+      "gamesTitle": "ДВІ ГРИ. ОДНА СПІЛЬНОТА.",
+      "gamesText": "Ми розпочинаємо свій шлях із Dota 2 та Counter‑Strike 2 — дисциплін, у яких стратегія, командна робота й характер вирішують усе.",
+      "founded": "Засновано у 2026 році",
+      "foundedText": "Це лише початок. Події, команди, перемоги та імена, які сформують Amaterasu, ще попереду.",
+      "ctaLabel": "Станьте частиною Amaterasu",
+      "ctaTitle": "НАША ІСТОРІЯ ПИШЕТЬСЯ РАЗОМ",
+      "ctaText": "Приєднуйтеся до спільноти, стежте за турнірами та залиште свій слід на новій арені українського кіберспорту.",
+      "cta": "Приєднатися до Discord"
+    },
+    "en": {
+      "eyebrow": "AMATERASU / ABOUT US",
+      "title": "WE ARE BUILDING AN ARENA WHERE EVERY MATCH MATTERS",
+      "intro": "Amaterasu Esports is a Ukrainian esports organisation bringing players, teams and fans together through fair competition, powerful stories and a living community.",
+      "missionLabel": "Our mission",
+      "missionTitle": "GIVE NEW NAMES A PLACE TO PLAY FOR SOMETHING BIGGER",
+      "missionText": "We create an open path from first registration to the grand final. We run tournaments, build media around the Ukrainian scene and preserve its defining victories in the history of Amaterasu.",
+      "valuesLabel": "Our principles",
+      "valuesTitle": "THREE THINGS THAT DEFINE AMATERASU",
+      "values": [
+        {
+          "number": "01",
+          "title": "Ukrainian scene",
+          "text": "We grow a space where Ukrainian players, teams and creators can make their names known."
+        },
+        {
+          "number": "02",
+          "title": "Fair competition",
+          "text": "We build tournaments with transparent rules, respect for every opponent and equal opportunity for participants."
+        },
+        {
+          "number": "03",
+          "title": "Strong community",
+          "text": "We unite people not only around match results, but around a shared journey, stories and emotion."
+        }
+      ],
+      "gamesLabel": "Our titles",
+      "gamesTitle": "TWO GAMES. ONE COMMUNITY.",
+      "gamesText": "Our journey begins with Dota 2 and Counter‑Strike 2 — titles where strategy, teamwork and character decide everything.",
+      "founded": "Founded in 2026",
+      "foundedText": "This is only the beginning. The events, teams, victories and names that will shape Amaterasu are still ahead.",
+      "ctaLabel": "Become part of Amaterasu",
+      "ctaTitle": "WE WRITE OUR STORY TOGETHER",
+      "ctaText": "Join the community, follow our tournaments and leave your mark on a new arena for Ukrainian esports.",
+      "cta": "Join our Discord"
+    }
+  },
+  "pantheon": {
+    "uk": {
+      "eyebrow": "AMATERASU / ПАНТЕОН",
+      "title": "ІСТОРІЯ, ЯКУ МИ ПИШЕМО РАЗОМ",
+      "intro": "Хронологія Amaterasu Esports — від першої ідеї до майбутніх турнірів, команд і легенд.",
+      "chapter": "Початок шляху",
+      "body": "Amaterasu Esports створює відкритий простір для гравців, команд і фанатів. Ми проводимо чесні турніри, розповідаємо сильні історії та будуємо спільноту, де кожен матч має значення.",
+      "beginning": "Все тільки починається",
+      "beginningText": "Наступні події, перемоги й імена з’являтимуться тут у міру того, як розвиватиметься історія Amaterasu."
+    },
+    "en": {
+      "eyebrow": "AMATERASU / PANTHEON",
+      "title": "A STORY WE WRITE TOGETHER",
+      "intro": "The Amaterasu Esports timeline — from the first idea to future tournaments, teams and legends.",
+      "chapter": "The journey begins",
+      "body": "Amaterasu Esports creates an open space for players, teams and fans. We run fair tournaments, tell powerful stories and build a community where every match matters.",
+      "beginning": "This is only the beginning",
+      "beginningText": "Future events, victories and names will appear here as the Amaterasu story continues to unfold."
+    }
+  }
+}

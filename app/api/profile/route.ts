@@ -1,0 +1,69 @@
+import { eq } from "drizzle-orm";
+import { getDb } from "../../../db";
+import { users } from "../../../db/schema";
+import { getCurrentUser } from "../../lib/auth";
+import {
+  cleanText,
+  normalizeName,
+  namePattern,
+  nicknamePattern,
+  profileLimits,
+  isNicknameConflict,
+} from "../../lib/auth-validation";
+import { effectiveRole } from "../../lib/access";
+
+export const runtime = "nodejs";
+
+export async function GET() {
+  try {
+    const identity = await getCurrentUser();
+    if (!identity) return Response.json({ error: "Потрібно увійти." }, { status: 401 });
+    return Response.json({
+      profile: { ...identity, role: effectiveRole(identity.email, identity.role) },
+    });
+  } catch {
+    return Response.json({ error: "Профіль тимчасово недоступний." }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    if (request.headers.get("origin") !== new URL(request.url).origin)
+      return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
+    const identity = await getCurrentUser();
+    if (!identity) return Response.json({ error: "Потрібно увійти." }, { status: 401 });
+    const body = (await request.json()) as Record<string, unknown>;
+    const firstName = normalizeName(body.firstName, profileLimits.firstName);
+    const lastName = normalizeName(body.lastName, profileLimits.lastName);
+    const nickname = cleanText(body.nickname, profileLimits.nickname);
+    if (
+      !namePattern.test(firstName) ||
+      !namePattern.test(lastName) ||
+      !nicknamePattern.test(nickname)
+    ) {
+      return Response.json({ error: "Перевірте ім’я, прізвище та нікнейм." }, { status: 400 });
+    }
+    const displayName = `${firstName} ${lastName}`;
+    await getDb()
+      .update(users)
+      .set({
+        displayName,
+        firstName,
+        lastName,
+        nickname,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, identity.id));
+    return Response.json({ ok: true });
+  } catch (error) {
+    if (isNicknameConflict(error))
+      return Response.json(
+        {
+          error: "Цей нікнейм уже зайнятий. Оберіть інший.",
+          fieldErrors: { nickname: "Цей нікнейм уже зайнятий. Оберіть інший." },
+        },
+        { status: 409 },
+      );
+    return Response.json({ error: "Не вдалося зберегти профіль." }, { status: 500 });
+  }
+}

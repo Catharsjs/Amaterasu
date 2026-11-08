@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+build/
+coverage/
+data/
+public/
+drizzle-pg/
+app/lib/cms/page-defaults.json
+package-lock.json
+tsconfig.tsbuildinfo
+next-env.d.ts
+.env*

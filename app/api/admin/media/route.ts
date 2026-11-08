@@ -1,0 +1,65 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import { getCurrentUser } from "../../../lib/auth";
+import { isOwner, effectiveRole, canManageSection } from "../../../lib/access";
+import { canManageContent } from "../../../lib/cms/config";
+import { validateSocialSvg } from "../../../lib/cms/social-svg";
+export async function POST(request: Request) {
+  if (request.headers.get("origin") !== new URL(request.url).origin)
+    return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+  const user = await getCurrentUser();
+  if (!user || !canManageContent(user, isOwner(user.email)))
+    return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+  try {
+    const form = await request.formData(),
+      file = form.get("file"),
+      social = form.get("purpose") === "social";
+    if (social && !canManageSection(effectiveRole(user.email, user.role), "settings"))
+      return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+    if (!(file instanceof File) || file.size < 12 || file.size > 5 * 1024 * 1024)
+      return Response.json(
+        { error: social ? "Оберіть SVG до 5 МБ." : "Оберіть JPG, PNG або WebP до 5 МБ." },
+        { status: 400 },
+      );
+    if (social) {
+      if (!/\.svg$/i.test(file.name) || file.type !== "image/svg+xml")
+        return Response.json({ error: "Оберіть SVG до 5 МБ." }, { status: 400 });
+      let svg: string;
+      try {
+        svg = validateSocialSvg(await file.text());
+      } catch (error) {
+        return Response.json(
+          { error: error instanceof Error ? error.message : "Некоректний SVG." },
+          { status: 400 },
+        );
+      }
+      const name = `${randomUUID()}.svg`,
+        root = path.join(process.cwd(), "data", "uploads", "content");
+      await mkdir(root, { recursive: true });
+      await writeFile(path.join(root, name), svg, { flag: "wx" });
+      return Response.json({ url: `/api/media/${name}` });
+    }
+    const b = Buffer.from(await file.arrayBuffer());
+    const ext =
+      file.type === "image/png" &&
+      b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+        ? "png"
+        : file.type === "image/jpeg" && b[0] === 255 && b[1] === 216 && b[2] === 255
+          ? "jpg"
+          : file.type === "image/webp" &&
+              b.toString("ascii", 0, 4) === "RIFF" &&
+              b.toString("ascii", 8, 12) === "WEBP"
+            ? "webp"
+            : null;
+    if (!ext) return Response.json({ error: "Некоректний формат зображення." }, { status: 400 });
+    const name = `${randomUUID()}.${ext}`,
+      root = path.join(process.cwd(), "data", "uploads", "content");
+    await mkdir(root, { recursive: true });
+    await writeFile(path.join(root, name), b, { flag: "wx" });
+    return Response.json({ url: `/api/media/${name}` });
+  } catch (error) {
+    console.error(error);
+    return Response.json({ error: "Не вдалося завантажити зображення." }, { status: 500 });
+  }
+}

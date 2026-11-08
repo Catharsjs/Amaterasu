@@ -1,0 +1,75 @@
+/* Shared text lockup for every branded logo. */
+@font-face {
+  font-family: "Amaterasu Brand";
+  src: url("/fonts/the-last-shuriken.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+.brand {
+  font-size: 20px;
+  gap: 14px;
+}
+.brand > .atom-mark {
+  width: calc(1.77em + 1px);
+  height: calc(1.77em + 1px);
+  flex-shrink: 0;
+}
+.brand .brand-wordmark,
+.collab-brand > .brand-wordmark {
+  display: inline-grid;
+  grid-template-columns: max-content;
+  gap: 1px;
+  font-family: "Amaterasu Brand", "Arial Black", sans-serif;
+  font-weight: 400;
+  font-style: normal;
+  font-synthesis: none;
+  letter-spacing: 0;
+  line-height: 1.15;
+  text-align: left;
+  white-space: nowrap;
+}
+.brand-wordmark {
+  mask-image: url("/assets/wordmark-distress.svg");
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+.brand-wordmark-name {
+  display: block;
+  color: var(--white);
+}
+.brand-wordmark-subtitle {
+  display: flex;
+  justify-content: flex-start;
+  align-items: baseline;
+  width: 0;
+  min-width: 100%;
+  gap: 0.15em;
+  font-family: "Amaterasu Brand", "Arial Black", sans-serif;
+  font-weight: 400;
+  font-synthesis: none;
+  font-size: 0.62em;
+  line-height: 1;
+  color: var(--red);
+  letter-spacing: 0;
+}
+.brand-wordmark-subtitle > span {
+  flex-shrink: 0;
+}
+.brand-wordmark-subtitle > .brand-wordmark-japanese {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  font-family: "Yu Gothic", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+}
+@media (max-width: 600px) {
+  .brand {
+    font-size: 17px;
+    gap: 12px;
+  }
+}

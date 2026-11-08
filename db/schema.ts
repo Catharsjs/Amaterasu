@@ -1,0 +1,186 @@
+import {
+  boolean,
+  integer,
+  jsonb,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+  index,
+  check,
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+};
+
+export const users = pgTable(
+  "users",
+  {
+    id: serial("id").primaryKey(),
+    email: text("email").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    emailVerified: boolean("email_verified").notNull().default(false),
+    displayName: text("display_name").notNull(),
+    firstName: text("first_name").notNull().default(""),
+    lastName: text("last_name").notNull().default(""),
+    nickname: text("nickname").notNull().default(""),
+    avatarKey: text("avatar_key").notNull().default(""),
+    role: text("role", { enum: ["user", "editor", "admin"] })
+      .notNull()
+      .default("user"),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("users_email_unique").on(table.email),
+    uniqueIndex("users_nickname_unique")
+      .on(sql`lower(btrim(${table.nickname}))`)
+      .where(sql`btrim(${table.nickname}) <> ''`),
+    check("users_first_name_length", sql`char_length(${table.firstName}) <= 30`),
+    check("users_last_name_length", sql`char_length(${table.lastName}) <= 30`),
+    check("users_nickname_length", sql`char_length(${table.nickname}) <= 24`),
+  ],
+);
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: text("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("sessions_id_unique").on(table.id)],
+);
+
+export const emailVerificationCodes = pgTable(
+  "email_verification_codes",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("verification_user_unique").on(table.userId)],
+);
+
+export const passwordResetCodes = pgTable(
+  "password_reset_codes",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: text("code_hash").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("password_reset_user_unique").on(table.userId)],
+);
+
+export const gameProfiles = pgTable(
+  "game_profiles",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    game: text("game", { enum: ["dota2", "cs2"] }).notNull(),
+    externalId: text("external_id").notNull().default(""),
+    nickname: text("nickname").notNull().default(""),
+    avatarUrl: text("avatar_url").notNull().default(""),
+    rankLabel: text("rank_label").notNull().default(""),
+    rating: integer("rating"),
+    matches: integer("matches").notNull().default(0),
+    wins: integer("wins").notNull().default(0),
+    losses: integer("losses").notNull().default(0),
+    extraJson: text("extra_json").notNull().default("{}"),
+    syncedAt: timestamp("synced_at", { withTimezone: true }),
+  },
+  (table) => [uniqueIndex("game_profiles_user_game_unique").on(table.userId, table.game)],
+);
+
+export const newsPosts = pgTable(
+  "news_posts",
+  {
+    id: serial("id").primaryKey(),
+    slug: text("slug").notNull(),
+    status: text("status", { enum: ["draft", "pending_approval", "published", "rejected"] })
+      .notNull()
+      .default("draft"),
+    category: text("category").notNull().default("community"),
+    titleUk: text("title_uk").notNull(),
+    titleEn: text("title_en").notNull().default(""),
+    excerptUk: text("excerpt_uk").notNull(),
+    excerptEn: text("excerpt_en").notNull().default(""),
+    bodyUk: text("body_uk").notNull().default(""),
+    bodyEn: text("body_en").notNull().default(""),
+    imageUrl: text("image_url").notNull().default(""),
+    sourceUrl: text("source_url").notNull().default(""),
+    sourceName: text("source_name").notNull().default(""),
+    interestScore: integer("interest_score").notNull().default(0),
+    reactions: integer("reactions").notNull().default(0),
+    comments: integer("comments").notNull().default(0),
+    publishWebsite: boolean("publish_website").notNull().default(true),
+    publishTelegram: boolean("publish_telegram").notNull().default(false),
+    publishDiscord: boolean("publish_discord").notNull().default(false),
+    approvedBy: text("approved_by").notNull().default(""),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("news_posts_slug_unique").on(table.slug)],
+);
+
+export type StoredRole = "user" | "editor" | "admin";
+
+export const adminAuditLogs = pgTable(
+  "admin_audit_logs",
+  {
+    id: serial("id").primaryKey(),
+    actorId: integer("actor_id"),
+    actorName: text("actor_name").notNull(),
+    actorEmail: text("actor_email").notNull(),
+    actorRole: text("actor_role").notNull(),
+    action: text("action")
+      .$type<"create" | "update" | "delete" | "role_change" | "user_delete">()
+      .notNull(),
+    targetKind: text("target_kind").notNull(),
+    targetId: integer("target_id").notNull(),
+    targetName: text("target_name").notNull(),
+    details: jsonb("details").$type<Record<string, string>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("admin_audit_logs_created_id_idx").on(table.createdAt, table.id)],
+);
+
+export const siteContent = pgTable(
+  "site_content",
+  {
+    id: serial("id").primaryKey(),
+    kind: text("kind").notNull(),
+    data: jsonb("data").$type<Record<string, string | number | boolean>>().notNull(),
+    visible: boolean("visible").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("site_content_page_unique")
+      .on(table.kind)
+      .where(sql`${table.kind} like 'page-%'`),
+    uniqueIndex("site_content_partner_slider_unique")
+      .on(table.kind)
+      .where(sql`${table.kind} = 'partner-slider'`),
+  ],
+);
