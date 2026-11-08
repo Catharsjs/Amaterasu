@@ -1,3 +1,4 @@
+import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { passwordResetCodes, users } from "../../../../db/schema";
@@ -8,7 +9,7 @@ import { generateVerificationCode, hashPasswordResetCode } from "../../../lib/ve
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  if (request.headers.get("origin") !== new URL(request.url).origin)
+  if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Invalid request origin." }, { status: 403 });
   const genericResponse = { ok: true, message: "Якщо акаунт існує, код уже надіслано." };
   try {

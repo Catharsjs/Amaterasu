@@ -20,6 +20,7 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://amaterasu-esports.pp.ua}
     volumes:
       - uploads_data:/app/data/uploads
     depends_on:

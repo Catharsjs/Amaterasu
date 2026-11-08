@@ -1,3 +1,4 @@
+import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { verifyPassword } from "../../../lib/password";
 import { eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
@@ -8,7 +9,7 @@ import { normalizeEmail } from "../../../lib/auth-validation";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  if (request.headers.get("origin") !== new URL(request.url).origin)
+  if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Invalid request origin." }, { status: 403 });
   try {
     const body = (await request.json()) as { email?: unknown; password?: unknown };

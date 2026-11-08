@@ -12,6 +12,7 @@ const tables = {
   sessions: "sessions",
 };
 let rows, sessionsCreated, queue;
+const originEnvironment = {};
 const matches = (row, condition) => !condition || condition(row);
 const column = (key) => ({ key });
 const schema = Object.fromEntries(
@@ -76,13 +77,23 @@ function load(relative, dependencies = {}) {
   }).outputText;
   const mockedRequire = (name) => {
     if (name in dependencies) return dependencies[name];
+    if (name.endsWith("/lib/request-origin")) return load("app/lib/request-origin.ts");
     if (name === "drizzle-orm") return orm;
     if (name === "bcryptjs") return { hash: async (value) => `hashed:${value}` };
     if (name.endsWith("/lib/password")) return { hashPassword: async (value) => `hashed:${value}` };
     if (name.endsWith("/db")) return { getDb: () => db };
     if (name.endsWith("/db/schema")) return schema;
     if (name.endsWith("/lib/auth"))
-      return { createSession: async (id) => sessionsCreated.push(id) };
+      return {
+        createSession: async (id) => sessionsCreated.push(id),
+        deleteCurrentSession: async () => {},
+      };
+    if (name.endsWith("/lib/email"))
+      return {
+        emailDevMode: () => false,
+        sendVerificationEmail: async () => {},
+        sendPasswordResetEmail: async () => {},
+      };
     if (name.endsWith("/lib/verification"))
       return {
         verificationCodeMatches: (_id, code, expected) => code === expected,
@@ -103,6 +114,7 @@ function load(relative, dependencies = {}) {
     Date,
     URL,
     console,
+    process: { env: originEnvironment },
   });
   return testModule.exports;
 }
@@ -141,6 +153,98 @@ const request = (code, password = "StrongPass123!") =>
     body: JSON.stringify({ email: "user@example.com", code, password }),
   });
 async function main() {
+  const { hasValidRequestOrigin } = load("app/lib/request-origin.ts");
+  const publicOrigin = "https://amaterasu-esports.pp.ua";
+  const proxiedRequest = (origin, extraHeaders = {}) =>
+    new Request("http://app:3000/api/auth/register", {
+      method: "POST",
+      headers: { ...(origin === undefined ? {} : { Origin: origin }), ...extraHeaders },
+    });
+  originEnvironment.PUBLIC_SITE_URL = publicOrigin;
+  assert.equal(hasValidRequestOrigin(proxiedRequest(publicOrigin)), true);
+  assert.equal(hasValidRequestOrigin(proxiedRequest("http://amaterasu-esports.pp.ua")), false);
+  assert.equal(hasValidRequestOrigin(proxiedRequest("https://foreign.test")), false);
+  assert.equal(hasValidRequestOrigin(proxiedRequest(undefined)), false);
+  assert.equal(hasValidRequestOrigin(proxiedRequest("null")), false);
+  assert.equal(hasValidRequestOrigin(proxiedRequest(publicOrigin + ".foreign.test")), false);
+  assert.equal(hasValidRequestOrigin(proxiedRequest(publicOrigin + "/path")), false);
+  assert.equal(
+    hasValidRequestOrigin(
+      proxiedRequest("https://foreign.test", {
+        Host: "foreign.test",
+        "X-Forwarded-Host": "foreign.test",
+        "X-Forwarded-Proto": "https",
+        Forwarded: "host=foreign.test;proto=https",
+      }),
+    ),
+    false,
+  );
+  for (const invalid of [
+    "",
+    "null",
+    "ftp://site.test",
+    publicOrigin + "/path",
+    publicOrigin + "?x=1",
+    publicOrigin + "#x",
+    "https://user:pass@site.test",
+  ]) {
+    originEnvironment.PUBLIC_SITE_URL = invalid;
+    assert.equal(hasValidRequestOrigin(proxiedRequest(publicOrigin)), false);
+  }
+  originEnvironment.PUBLIC_SITE_URL = publicOrigin;
+  for (const route of [
+    "register",
+    "login",
+    "logout",
+    "verify-email",
+    "request-password-reset",
+    "reset-password",
+  ]) {
+    const handler = load(`app/api/auth/${route}/route.ts`).POST;
+    for (const origin of [undefined, "null", "https://foreign.test"]) {
+      assert.equal((await handler(proxiedRequest(origin))).status, 403, route);
+    }
+  }
+  const logout = load("app/api/auth/logout/route.ts").POST;
+  assert.equal((await logout(proxiedRequest(publicOrigin))).status, 200);
+  // A valid proxied registration reaches field validation instead of failing Origin.
+  const registerBehindProxy = load("app/api/auth/register/route.ts", {
+    "../../../lib/auth-validation": {
+      normalizeName: () => "",
+      profileLimits: { firstName: 30, lastName: 30, nickname: 24 },
+      cleanText: () => "",
+      normalizeEmail: () => "",
+      namePattern: /./,
+      isNicknameConflict: () => false,
+    },
+  }).POST;
+  assert.equal(
+    (
+      await registerBehindProxy(
+        new Request("http://app:3000/api/auth/register", {
+          method: "POST",
+          headers: { Origin: publicOrigin, "Content-Type": "application/json" },
+          body: "{}",
+        }),
+      )
+    ).status,
+    400,
+  );
+  delete originEnvironment.PUBLIC_SITE_URL;
+  assert.equal(
+    hasValidRequestOrigin(
+      new Request("http://localhost:3000/api/auth", {
+        method: "POST",
+        headers: { Origin: "http://localhost:3000" },
+      }),
+    ),
+    true,
+  );
+  assert.equal(hasValidRequestOrigin(proxiedRequest(publicOrigin)), false);
+  console.log(
+    "PASS: public HTTPS Origin behind internal HTTP, six auth guards, missing/null/foreign origins, spoofed proxy headers and local development.",
+  );
+
   const verify = load("app/api/auth/verify-email/route.ts").POST;
   reset(true);
   assert.equal(
