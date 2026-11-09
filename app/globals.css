@@ -3482,15 +3482,6 @@ footer#footer > p {
 .article-return {
   margin-top: 24px;
 }
-.article-not-found,
-.article-loading {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  text-align: center;
-  padding-left: 6vw;
-  padding-right: 6vw;
-}
 .article-not-found img {
   width: 82px;
   height: 82px;

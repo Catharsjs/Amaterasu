@@ -14,11 +14,9 @@ import {
 } from "./content-model";
 import { achievementPlayers } from "./achievement-roster";
 import "./content-views.css";
-import { partnerSliderSize } from "./partner-slider";
 import { partnerStatusLabel } from "./partner-status";
 import { safeUrl } from "./config";
 import type { ReactNode } from "react";
-import { newsText } from "./news-localization";
 
 type Language = "uk" | "en";
 type Person = Partial<Member> & { name?: string };
@@ -268,28 +266,14 @@ export function SliderPartnerLogo({ data, tabIndex }: { data: ContentData; tabIn
     </a>
   );
 }
-export function PartnerSliderPreview({ data }: { data: ContentData }) {
-  return (
-    <div className="partner-slider-preview">
-      <p>
-        Логотип у слайдері · {partnerSliderSize.width} × {partnerSliderSize.height} px
-      </p>
-      <div className="partner-slider-sample">
-        <SliderPartnerLogo data={data} />
-      </div>
-    </div>
-  );
-}
 export function PantheonCard({
   data,
   id,
   lang,
-  onMemberClick,
 }: {
   data: ContentData;
   id: number;
   lang: Language;
-  onMemberClick?: (member: Member) => void;
 }) {
   const members = achievementPlayers(readRoster(data.rosterJson));
   return (
@@ -311,21 +295,9 @@ export function PantheonCard({
             member={member}
             lang={lang}
             href={`/pantheon/${id}/${member.id}`}
-            onClick={onMemberClick ? () => onMemberClick(member) : undefined}
           />
         ))}
       </div>
-    </article>
-  );
-}
-export function NewsPreview({ data, lang }: { data: ContentData; lang: Language }) {
-  const text = newsText(data, lang);
-  return (
-    <article className="content-news-preview">
-      {data.imageUrl && <Photo src={String(data.imageUrl)} alt="" />}
-      <p className="kicker">AMATERASU / {lang === "uk" ? "НОВИНИ" : "NEWS"}</p>
-      <h1>{text.title}</h1>
-      <FormattedText text={text.body} />
     </article>
   );
 }

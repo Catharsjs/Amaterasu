@@ -3,7 +3,7 @@
 import { useSiteData } from "../../site-data";
 import { SiteFooter, SiteHeader } from "../../site-chrome";
 import { useLanguage } from "../../use-language";
-import { categoryName, newsLabels, type NewsPost } from "../news-data";
+import { categoryName, newsLabels } from "../news-data";
 import { FormattedText } from "../../lib/cms/content-views";
 import { newsText } from "../../lib/cms/news-localization";
 import Link from "next/link";
@@ -28,21 +28,12 @@ const articleCopy = {
   },
 };
 
-export default function NewsArticleClient({
-  slug,
-  previewPost,
-  previewLanguage,
-}: {
-  slug: string;
-  previewPost?: NewsPost;
-  previewLanguage?: "uk" | "en";
-}) {
-  const { lang: interfaceLanguage } = useLanguage();
-  const lang = previewLanguage || interfaceLanguage;
+export default function NewsArticleClient({ slug }: { slug: string }) {
+  const { lang } = useLanguage();
   const t = articleCopy[lang];
   const feedLabels = newsLabels[lang];
   const { news } = useSiteData();
-  const post = previewPost || news.find((item) => item.slug === slug) || null;
+  const post = news.find((item) => item.slug === slug) || null;
 
   if (!post) {
     return (
@@ -79,21 +70,13 @@ export default function NewsArticleClient({
       <SiteHeader />
       <main className="article-page">
         <header className="article-hero">
-          {previewPost ? (
-            <button className="article-back" type="button" onClick={() => window.close()}>
-              <span>←</span>
-              {lang === "uk" ? "До редактора" : "Back to editor"}
-            </button>
-          ) : (
-            <Link className="article-back" href="/news">
-              <span>←</span>
-              {t.back}
-            </Link>
-          )}
+          <Link className="article-back" href="/news">
+            <span>←</span>
+            {t.back}
+          </Link>
           <div className="article-meta">
             {post.category !== "amaterasu" && <b>{categoryName(post.category, lang)}</b>}
             <span>{date}</span>
-            {previewPost && <i>{lang === "uk" ? "Попередній перегляд" : "Preview"}</i>}
             {post.sample && <i>{feedLabels.sample}</i>}
           </div>
           <h1>{title}</h1>
@@ -112,12 +95,10 @@ export default function NewsArticleClient({
 
         <section className="article-layout">
           <aside className="article-facts">
-            {!previewPost && (
-              <span>
-                {t.published}
-                <b>{date}</b>
-              </span>
-            )}
+            <span>
+              {t.published}
+              <b>{date}</b>
+            </span>
           </aside>
           <article className="article-content">
             <FormattedText text={body} />
@@ -130,17 +111,10 @@ export default function NewsArticleClient({
                 </a>
               </div>
             )}
-            {previewPost ? (
-              <button className="article-return" type="button" onClick={() => window.close()}>
-                <span>←</span>
-                {lang === "uk" ? "До редактора" : "Back to editor"}
-              </button>
-            ) : (
-              <Link className="article-return" href="/news">
-                <span>←</span>
-                {t.back}
-              </Link>
-            )}
+            <Link className="article-return" href="/news">
+              <span>←</span>
+              {t.back}
+            </Link>
           </article>
         </section>
       </main>

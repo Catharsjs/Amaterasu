@@ -93,7 +93,6 @@ export function DeleteContentButton({
         }}
       >
         <h2 id={titleId}>{t("Видалити запис назавжди?")}</h2>
-        <p className="cms-delete-name">{name}</p>
         <p id={descriptionId}>
           {t("Цю дію неможливо скасувати. Матеріал буде видалено із сайту.")}
         </p>

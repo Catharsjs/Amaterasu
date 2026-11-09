@@ -125,36 +125,6 @@ export async function persistDraftWorkspace(workspace: DraftWorkspace) {
     sessionStorage.setItem(fallbackKey, JSON.stringify(workspace));
   }
 }
-export async function createNewsPreview(record: ContentRecord, language: "uk" | "en") {
-  const token = crypto.randomUUID(),
-    key = `preview:${token}`;
-  const snapshot: DraftWorkspace = {
-    section: "news",
-    language,
-    drafts: { preview: structuredClone(record) },
-    active: { news: "preview" },
-  };
-  try {
-    await writeWorkspace(key, snapshot);
-  } catch {
-    localStorage.setItem(key, JSON.stringify(snapshot));
-  }
-  return token;
-}
-export async function readNewsPreview(token: string) {
-  if (!/^[a-f0-9-]{36}$/.test(token)) return null;
-  const key = `preview:${token}`;
-  let stored: unknown;
-  try {
-    stored = await readWorkspace(key);
-  } catch {
-    stored = null;
-  }
-  if (!stored) stored = JSON.parse(localStorage.getItem(key) || "null");
-  const workspace = restoreWorkspace(stored),
-    record = workspace.drafts.preview;
-  return record?.kind === "news" ? { record, language: workspace.language } : null;
-}
 function useDraftSessionState() {
   const [workspace, setWorkspace] = useState<DraftWorkspace>(initialWorkspace);
   const [ready, setReady] = useState(false),

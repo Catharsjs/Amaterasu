@@ -15,20 +15,12 @@ import { SiteHeader, SiteFooter } from "../site-chrome";
 import { collections, pageDefaults } from "../lib/cms/pages";
 import type { ContentRecord, Field } from "../lib/cms/config";
 import { memberName, readRoster, recordIssues, type Member } from "../lib/cms/content-model";
-import {
-  EventCard,
-  TeamCard,
-  MemberProfile,
-  PartnerCard,
-  PantheonCard,
-  FormattedText,
-} from "../lib/cms/content-views";
 import { PhotoPicker, RosterEditor } from "./content-editors";
 import { AchievementRosterEditor } from "./achievement-roster-editor";
 import { achievementPlayers } from "../lib/cms/achievement-roster";
 import { SocialLogo } from "../lib/cms/social-logo";
 import { socialDefaults } from "../lib/cms/social-defaults";
-import { useDraftSession, persistDraftWorkspace, createNewsPreview } from "./draft-session";
+import { useDraftSession, persistDraftWorkspace } from "./draft-session";
 import type { Dispatch, SetStateAction } from "react";
 import { NewsTitleField, NewsDescriptionEditor } from "./text-editor";
 import { newsId, newsMatchesQuery } from "../lib/cms/news-localization";
@@ -149,8 +141,6 @@ export default function AdminClient({
   const [busy, setBusy] = useState(false);
   const operation = useRef(false);
   const [loaded, setLoaded] = useState(preview);
-  const [previewMember, setPreviewMember] = useState<string | null>(null);
-  const [showPreview, setShowPreview] = useState(false);
   const [newsQuery, setNewsQuery] = useState("");
   const [saveAttempted, setSaveAttempted] = useState(false);
   const isPage = section.startsWith("page-");
@@ -312,13 +302,6 @@ export default function AdminClient({
       active = false;
     };
   }, [preview]);
-  useEffect(() => {
-    if (showPreview)
-      document
-        .getElementById("cms-preview")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [showPreview]);
-
   function changeSection(next: string) {
     if (busy) return;
     setNewsQuery("");
@@ -330,44 +313,11 @@ export default function AdminClient({
   }
   function updateRecord(next: ContentRecord) {
     setDrafts((previous) => ({ ...previous, [draftKey]: next }));
-    setShowPreview(false);
   }
   function updatePartnerVisibility(key: "header" | "partnerPage", checked: boolean) {
     if (!record) return;
     const data = { ...record.data, [key]: checked };
     updateRecord({ ...record, data, visible: data.header === true || data.partnerPage === true });
-  }
-  async function openPreview() {
-    if (!record || busy || operation.current) return;
-    if (issues.length) {
-      setSaveAttempted(true);
-      return;
-    }
-    if (kind !== "news") {
-      setShowPreview(true);
-      setPreviewMember(null);
-      return;
-    }
-    const tab = window.open("about:blank", "_blank");
-    if (!tab) {
-      setNotice("Дозвольте відкриття нової вкладки для попереднього перегляду.");
-      return;
-    }
-    tab.opener = null;
-    operation.current = true;
-    setBusy(true);
-    setNotice("");
-    try {
-      await persistDraftWorkspace(workspace);
-      const token = await createNewsPreview(record, language);
-      tab.location.replace(`/news/preview?token=${token}`);
-    } catch (error) {
-      tab.close();
-      setNotice(error instanceof Error ? error.message : "Не вдалося відкрити перегляд.");
-    } finally {
-      operation.current = false;
-      setBusy(false);
-    }
   }
   function closeEditor(clear = true) {
     setWorkspace((previous) => {
@@ -379,8 +329,6 @@ export default function AdminClient({
           delete nextDrafts[key];
       return { ...previous, active, drafts: nextDrafts };
     });
-    setShowPreview(false);
-    setPreviewMember(null);
     setSaveAttempted(false);
     setNotice("");
     router.push(adminPath(section), { scroll: false });
@@ -452,8 +400,6 @@ export default function AdminClient({
         window.dispatchEvent(new Event("amaterasu-preview-content"));
         router.push(adminPath(section), { scroll: false });
         setNewsQuery("");
-        setShowPreview(false);
-        setPreviewMember(null);
         setNotice("Матеріал збережено для поточної сесії.");
         setSaveAttempted(false);
       } catch (error) {
@@ -902,12 +848,6 @@ export default function AdminClient({
                 </div>
               ) : !record ? (
                 <>
-                  {kind === "news" && items.length > 0 && (
-                    <p className="cms-news-count">
-                      {items.length}
-                      {t(" матеріалів")}
-                    </p>
-                  )}
                   <div className="cms-list">
                     {items.map((item) => (
                       <div className="cms-content-row" key={item.id}>
@@ -955,6 +895,12 @@ export default function AdminClient({
                       </div>
                     ))}
                   </div>
+                  {kind === "news" && items.length > 0 && (
+                    <p className="cms-news-count">
+                      {items.length}
+                      {t(" матеріалів")}
+                    </p>
+                  )}
                   {loaded && !items.length && (
                     <div className="cms-empty">
                       <span aria-hidden="true">{isPage ? "Aa" : "+"}</span>
@@ -1140,18 +1086,6 @@ export default function AdminClient({
                     <div className="cms-actions">
                       <button
                         className="cms-primary"
-                        type="button"
-                        disabled={busy}
-                        aria-disabled={busy || issues.length > 0}
-                        aria-describedby={
-                          saveAttempted && issues.length ? "cms-validation" : undefined
-                        }
-                        onClick={() => void openPreview()}
-                      >
-                        {t("Попередній перегляд")}
-                      </button>
-                      <button
-                        className="cms-primary"
                         type="submit"
                         disabled={busy || Boolean(unchanged)}
                         aria-disabled={busy || issues.length > 0}
@@ -1192,77 +1126,6 @@ export default function AdminClient({
                 </form>
               )}
             </div>
-            {record && showPreview && issues.length === 0 && (
-              <div className="cms-live-preview" id="cms-preview">
-                <div className="cms-toolbar">
-                  <span className="cms-toolbar-label">
-                    {t("Попередній перегляд · ")}
-                    {language === "uk" ? "UA" : "EN"}
-                  </span>
-                  {previewMember && (
-                    <button type="button" onClick={() => setPreviewMember(null)}>
-                      {t("← До картки")}
-                    </button>
-                  )}
-                </div>
-                {previewMember ? (
-                  <MemberProfile
-                    member={
-                      kind === "team"
-                        ? (record.data as Partial<Member>)
-                        : readRoster(record.data.rosterJson).find(
-                            (member) => member.id === previewMember,
-                          ) || {}
-                    }
-                    lang={language}
-                    context={kind === "pantheon" ? String(record.data.name || "") : undefined}
-                  />
-                ) : (
-                  <>
-                    {kind === "events" && <EventCard data={record.data} lang={language} />}
-                    {kind === "team" && (
-                      <div className="cms-person-preview">
-                        <TeamCard
-                          member={record.data as Partial<Member>}
-                          lang={language}
-                          onClick={() => setPreviewMember("team")}
-                        />
-                      </div>
-                    )}
-                    {kind === "sponsors" && <PartnerCard data={record.data} lang={language} />}
-                    {kind === "pantheon" && (
-                      <PantheonCard
-                        data={record.data}
-                        id={record.id}
-                        lang={language}
-                        onMemberClick={(member) => setPreviewMember(member.id)}
-                      />
-                    )}
-                    {kind === "settings" && (
-                      <a
-                        className="text-btn"
-                        href={String(record.data.url)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {String(record.data.name)} ↗
-                      </a>
-                    )}
-                    {isPage && (
-                      <div className="cms-copy-preview">
-                        <p>{t("Попередній перегляд текстів сторінки")}</p>
-                        {fields.map((field) => (
-                          <section key={field.key}>
-                            <small>{t(field.label)}</small>
-                            <FormattedText text={String(record.data[field.key] || "")} />
-                          </section>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
           </section>
         </div>
       </main>

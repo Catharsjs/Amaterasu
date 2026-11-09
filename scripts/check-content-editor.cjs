@@ -29,8 +29,6 @@ const pushAdmin = (url) => {
   adminUrl = url;
   adminHistory.push(url);
 };
-const openedTabs = [];
-let previewWorkspace = null;
 let interfaceLanguage = "uk";
 let authIdentity = { email: "test@example.com", role: "admin" };
 const testEnvironment = {};
@@ -267,10 +265,7 @@ function load(file) {
     if (name === "next/navigation") return { useRouter: () => ({ push: pushAdmin }) };
     if (name === "./draft-session")
       return {
-        createNewsPreview: async () => "00000000-0000-4000-8000-000000000001",
-        persistDraftWorkspace: async (workspace) => {
-          previewWorkspace = workspace;
-        },
+        persistDraftWorkspace: async () => {},
         useDraftSession: () => {
           const [workspace, setWorkspace] = reactMock.useState({
             section: "news",
@@ -318,14 +313,6 @@ function load(file) {
           eventListeners.get(event.type)?.(event);
         },
         confirm: () => true,
-        open: (url, target) => {
-          openedTabs.push({ url, target });
-          return {
-            opener: {},
-            location: { replace: (url) => navigations.push(url) },
-            close: () => {},
-          };
-        },
         location: {
           assign: (url) => navigations.push(url),
           set href(url) {
@@ -465,7 +452,6 @@ const textEditor = load("app/admin/text-editor.tsx");
 const richText = load("app/admin/rich-text-codec.ts");
 const newsLocale = load("app/lib/cms/news-localization.ts");
 const adminLocale = load("app/admin/admin-i18n.ts");
-const previewModel = load("app/lib/cms/news-preview.ts");
 const geometry = load("app/admin/crop-geometry.ts");
 const dates = load("app/admin/date-field.tsx");
 const routes = load("app/admin/routes.ts");
@@ -1153,19 +1139,18 @@ assert.equal(
   ).length,
   1,
 );
-function previewButton(tree) {
-  return all(tree, (n) => n.type === "button" && text(n).includes("Попередній перегляд"))[0];
+function saveButton(tree) {
+  return all(tree, (n) => n.type === "button" && n.props.type === "submit")[0];
 }
-assert.equal(previewButton(tree).props["aria-disabled"], true);
+assert.equal(saveButton(tree).props["aria-disabled"], true);
 assert.equal(all(tree, (n) => n.props.className === "cms-required-hint").length, 0);
 assert.equal(
   all(tree, (n) => n.type === "button" && n.props.type === "submit")[0].props["aria-disabled"],
   true,
 );
-previewButton(tree).props.onClick();
+all(tree, (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
 tree = render();
 assert.equal(all(tree, (n) => n.props.className === "cms-required-hint").length, 1);
-assert.equal(openedTabs.length, 0);
 assert.equal(state[0].savedRecords?.length || 0, 0);
 assert.equal(
   all(tree, (n) => n.type === "button" && n.props.type === "submit")[0].props.disabled,
@@ -1188,7 +1173,7 @@ all(tree, (n) => n.type === textEditor.NewsTitleField)[0].props.onChange("News d
 tree = render();
 all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.onChange("News body");
 tree = render();
-assert.equal(previewButton(tree).props["aria-disabled"], false);
+assert.equal(saveButton(tree).props["aria-disabled"], false);
 const beforeLanguageChange = JSON.stringify(state[0]);
 interfaceLanguage = "en";
 tree = render();
@@ -1221,7 +1206,7 @@ assert.equal(
 state[0].drafts["news:new"].data.bodyUk = originalBody;
 interfaceLanguage = "uk";
 tree = render();
-assert.equal(previewButton(tree).props["aria-disabled"], false);
+assert.equal(saveButton(tree).props["aria-disabled"], false);
 assert.equal(all(tree, (n) => n.props.id === "cms-preview").length, 0);
 button(tree, "events").props.onClick();
 tree = render();
@@ -1252,7 +1237,7 @@ all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.onChange(
 tree = render();
 assert.equal(all(tree, (n) => n.type === textEditor.NewsTitleField).length, 1);
 assert.equal(all(tree, (n) => n.type === textEditor.NewsDescriptionEditor).length, 1);
-assert.equal(previewButton(tree).props["aria-disabled"], false);
+assert.equal(saveButton(tree).props["aria-disabled"], false);
 assert.equal(state[0].drafts["news:new"].data.titleEn, "");
 assert.equal(state[0].drafts["news:new"].data.bodyEn, "");
 assert.equal(
@@ -1312,7 +1297,7 @@ assert.equal(
 );
 button(tree, "news").props.onClick();
 tree = addMaterial(render());
-assert.equal(previewButton(tree).props["aria-disabled"], false);
+assert.equal(saveButton(tree).props["aria-disabled"], false);
 const area = crop.cropArea(1600, 1200, 1200, 630, 1, 50, 50);
 assert.equal(area.sw, 1600);
 assert.equal(area.sh, 840);
@@ -1548,15 +1533,6 @@ assert.equal(config.collections.news.fields.length, 5);
   );
   assert.equal(response.status, 200);
   assert.equal(writes.length, 5);
-  previewButton(tree).props.onClick();
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(openedTabs[0].target, "_blank");
-  assert.equal(navigations[0], "/news/preview?token=00000000-0000-4000-8000-000000000001");
-  assert.equal(previewWorkspace.drafts["news:new"].data.titleUk, "News draft");
-  const previewPost = previewModel.draftToNewsPost(previewWorkspace.drafts["news:new"]);
-  assert.equal(previewPost.titleUk, "News draft");
-  assert.equal(previewPost.excerptUk, "UA draft");
-  assert.equal(previewPost.imageUrl, "/assets/test.jpg");
   tree = render();
   assert.equal(
     all(tree, (n) => n.type === "button" && n.props.type === "submit")[0].props.disabled,
@@ -1701,7 +1677,7 @@ assert.equal(config.collections.news.fields.length, 5);
   partnerControl("partnerPage").props.onChange({ target: { checked: true } });
   tree = render();
   assert.equal(state[0].drafts["sponsors:new"].visible, true);
-  assert.equal(previewButton(tree).props["aria-disabled"], false);
+  assert.equal(saveButton(tree).props["aria-disabled"], false);
   assert.equal(crop.imagePresets.partner.width, 600);
   assert.equal(crop.imagePresets.partner.height, 300);
   assert.equal(crop.imagePresets.slider.width, 510);
@@ -2600,6 +2576,12 @@ assert.equal(config.collections.news.fields.length, 5);
     state = [];
     adminUrl = routes.adminPath(kind, "new");
     let fresh = render();
+    assert.equal(
+      all(fresh, (node) => node.type === "button" && /Попередній перегляд|Preview/.test(text(node)))
+        .length,
+      0,
+      `${kind}: editors must not expose content preview actions`,
+    );
     const defaultValues = all(
       fresh,
       (node) =>

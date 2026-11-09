@@ -59,10 +59,11 @@ export default function MembersClient({
       const row = table.current.querySelector<HTMLElement>(".cms-member-row"),
         head = table.current.querySelector<HTMLElement>(".cms-member-head");
       const top = table.current.getBoundingClientRect().top + window.scrollY;
+      const rowGap = Number.parseFloat(window.getComputedStyle(table.current).rowGap) || 0;
       const size = memberPageSize(
         window.innerHeight,
         top,
-        row?.getBoundingClientRect().height || 68,
+        (row?.getBoundingClientRect().height || 104) + rowGap,
         head?.getBoundingClientRect().height || 48,
       );
       if (measuredSize.current !== size) {
@@ -295,10 +296,10 @@ export default function MembersClient({
                             <path d="M6 28v-3a10 10 0 0 1 20 0v3" />
                           </svg>
                           <div>
+                            <small>ID: {member.id}</small>
                             <strong title={participantName(member) || member.displayName}>
                               {participantName(member) || member.displayName || labels.user}
                             </strong>
-                            <small>ID: {member.id}</small>
                           </div>
                         </div>
                         <span className="cms-member-email" role="cell" title={member.email}>

@@ -22,7 +22,7 @@ Self-hosted website for the Ukrainian esports organization Amaterasu Esports. Th
 | `app/globals.css`, `app/responsive.css`                                    | Shared visual styles and responsive layouts.                                                                  |
 | `app/brand-wordmark.*`                                                     | Shared brand wordmark component and its styles.                                                               |
 | `app/about/`, `app/events/`, `app/partners/`, `app/pantheon/`, `app/team/` | Public organization, event, partner, achievement and member pages.                                            |
-| `app/news/`                                                                | News listing, article pages, localization and draft previews.                                                 |
+| `app/news/`                                                                | News listing, published article pages and localization.                                                 |
 | `app/login/`, `app/register/`                                              | Separate authentication routes sharing the existing form component; email verification and password recovery. |
 | `app/profile/`                                                             | Signed-in profile, avatar and connected game profiles.                                                        |
 | `app/admin/`                                                               | Content management interface, editors and development previews.                                               |
@@ -175,7 +175,7 @@ The image editor accepts JPG, PNG and WebP up to 5 MB and supports cropping. Soc
 
 Partners have separate logos and visibility settings for the header slider and partner page. News descriptions support paragraphs, headings, bold text and lists; arbitrary HTML is not executed. Automatic DOCX/PDF import is not implemented.
 
-`ADMIN_PREVIEW=true` works only in development and enables form previews without a database. Preview drafts are stored in the browser tab session and are not published to the production site.
+`ADMIN_PREVIEW=true` works only in development and enables local editor testing without a database. Drafts are stored in the browser tab session and are not published to the production site.
 
 ## Accounts, migrations and audit retention
 

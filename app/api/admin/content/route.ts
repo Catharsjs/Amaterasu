@@ -17,7 +17,7 @@ import {
 } from "../../../lib/cms/content-model";
 import { writeAudit } from "../../../lib/cms/audit-server";
 import { auditTargetName } from "../../../lib/cms/audit";
-import { newsExcerpt } from "../../../lib/cms/news-preview";
+import { newsExcerpt } from "../../../lib/cms/news-excerpt";
 async function authorize() {
   const user = await getCurrentUser();
   return user && canManageContent(user, isOwner(user.email)) ? user : null;

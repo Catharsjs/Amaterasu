@@ -175,8 +175,6 @@ const english: Record<string, string> = {
   "ID буде присвоєно після збереження": "An ID will be assigned after saving",
   "Мовна версія новини": "News content language",
   "Порядок показу": "Display order",
-  "Попередній перегляд текстів сторінки": "Page copy preview",
-  "Попередній перегляд": "Preview",
   "До картки": "Back to card",
   "Зберегти обидві мови": "Save both languages",
   Зберегти: "Save",
@@ -311,9 +309,6 @@ const english: Record<string, string> = {
   "Перевірте дати події.": "Check the event dates.",
   "Посилання збережено.": "Links saved.",
   "Не вдалося зберегти посилання.": "Could not save the links.",
-  "Дозвольте відкриття нової вкладки для попереднього перегляду.":
-    "Allow a new tab to open for the preview.",
-  "Не вдалося відкрити перегляд.": "Could not open the preview.",
   "Видалити запис назавжди?": "Permanently delete this item?",
   "Цю дію неможливо скасувати. Матеріал буде видалено із сайту.":
     "This action cannot be undone. The item will be removed from the website.",

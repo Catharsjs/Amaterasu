@@ -57,7 +57,7 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
       { key: "header", label: "Загальнодоступно: слайдер", type: "checkbox", defaultValue: false },
       {
         key: "partnerPage",
-        label: "Загальнодоступно: банер",
+        label: "Загальнодоступно",
         type: "checkbox",
         defaultValue: true,
       },

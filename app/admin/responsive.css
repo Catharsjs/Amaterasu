@@ -90,6 +90,47 @@
   padding: 0;
   border: 0;
 }
+.cms .cms-members-workspace .cms-members-table,
+.cms .cms-logs-workspace .cms-audit-table {
+  display: grid;
+  gap: 16px;
+}
+.cms .cms-members-workspace .cms-member-head,
+.cms .cms-logs-workspace .cms-audit-head {
+  min-height: 36px;
+  padding: 0 22px;
+  border: 0;
+}
+.cms .cms-members-workspace .cms-member-row,
+.cms .cms-logs-workspace .cms-audit-row {
+  min-height: 104px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  background: transparent;
+  transition: border-color 0.2s;
+}
+.cms .cms-members-workspace .cms-member-row:hover,
+.cms .cms-logs-workspace .cms-audit-row:hover {
+  border-color: #704040;
+}
+.cms .cms-logs-workspace .cms-audit-row strong {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.cms .cms-members-workspace .cms-member-identity strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 18px;
+  line-height: 1.4;
+  white-space: normal;
+}
+.cms .cms-members-workspace .cms-member-identity small {
+  margin: 0;
+  color: #b56161;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
 .cms .cms-section-controls > .cms-members-actions {
   display: flex;
   grid-column: 2;
