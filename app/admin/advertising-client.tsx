@@ -194,12 +194,12 @@ export default function AdvertisingClient({
                   {t("Додати рекламу")}
                 </button>
               )}
+              {!editing && (
+                <div className="cms-admin-search-row">
+                  <AdminSearch value={query} onChange={setQuery} label={t("Пошук реклами")} />
+                </div>
+              )}
             </div>
-            {!editing && (
-              <div className="cms-admin-search-row">
-                <AdminSearch value={query} onChange={setQuery} label={t("Пошук реклами")} />
-              </div>
-            )}
             <div className="cms-content-start">
               {!ready || !loaded ? (
                 <p role="status">{t("Завантаження…")}</p>

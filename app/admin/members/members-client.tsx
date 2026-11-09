@@ -4,10 +4,9 @@ import { SiteHeader, SiteFooter } from "../../site-chrome";
 import { useLanguage } from "../../use-language";
 import type { EffectiveRole, StoredRole } from "../../lib/access";
 import { memberName } from "../../lib/cms/content-model";
-import { appendPreviewAudit } from "../../lib/cms/audit";
 import { AdminSidebar } from "../admin-sidebar";
 import { AdminSearch } from "../admin-search";
-import { memberPageSize, memberPages, previewMembers, type MemberRow } from "./member-list";
+import { memberPageSize, memberPages, type MemberRow } from "./member-list";
 
 function participantName(member: MemberRow) {
   return (
@@ -35,8 +34,7 @@ export default function MembersClient({
     editor: copy("Редактор", "Editor"),
     user: copy("Учасник", "Member"),
   };
-  const [demo, setDemo] = useState<MemberRow[]>(previewMembers),
-    [serverRows, setRows] = useState<MemberRow[]>([]);
+  const [serverRows, setRows] = useState<MemberRow[]>([]);
   const [query, setQuery] = useState(""),
     [sort, setSort] = useState("newest"),
     [page, setPage] = useState(1),
@@ -51,41 +49,10 @@ export default function MembersClient({
   const table = useRef<HTMLDivElement>(null),
     footer = useRef<HTMLDivElement>(null),
     measuredSize = useRef(1);
-  const q = query.trim().toLowerCase().replace(/^#/, ""),
-    matches = demo
-      .filter((row) => `${participantName(row)} ${row.email} ${row.id}`.toLowerCase().includes(q))
-      .sort((a, b) =>
-        sort === "name"
-          ? participantName(a).localeCompare(participantName(b))
-          : sort === "oldest"
-            ? a.createdAt.localeCompare(b.createdAt)
-            : b.createdAt.localeCompare(a.createdAt),
-      );
-  const total = preview ? demo.length : serverTotal,
-    filteredTotal = preview ? matches.length : serverFilteredTotal,
-    rows = preview ? matches.slice((page - 1) * pageSize, page * pageSize) : serverRows;
-  useEffect(() => {
-    if (!preview) return;
-    const timeout = setTimeout(() => {
-      try {
-        const saved = JSON.parse(sessionStorage.getItem("amaterasu-preview-members") || "null");
-        if (Array.isArray(saved) && saved.length === previewMembers.length)
-          setDemo(
-            previewMembers.map((row) => ({
-              ...row,
-              role:
-                row.role === "owner"
-                  ? "owner"
-                  : saved.find(
-                      (item) =>
-                        item.id === row.id && ["user", "editor", "admin"].includes(item.role),
-                    )?.role || row.role,
-            })),
-          );
-      } catch {}
-    }, 0);
-    return () => clearTimeout(timeout);
-  }, [preview]);
+  const total = serverTotal,
+    filteredTotal = serverFilteredTotal,
+    rows = serverRows;
+  const hasRows = rows.length > 0;
   useEffect(() => {
     const measure = () => {
       if (!table.current) return;
@@ -113,7 +80,7 @@ export default function MembersClient({
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, []);
+  }, [hasRows]);
   useEffect(() => {
     if (preview) return;
     const controller = new AbortController();
@@ -152,10 +119,11 @@ export default function MembersClient({
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [preview, demo, query, sort, page, pageSize, refresh]);
+  }, [preview, query, sort, page, pageSize, refresh]);
   async function changeRole(member: MemberRow, next: StoredRole) {
     if (
       role !== "owner" ||
+      preview ||
       member.role === "owner" ||
       member.role === next ||
       busy !== null ||
@@ -166,27 +134,14 @@ export default function MembersClient({
     setBusy(member.id);
     setNotice("");
     try {
-      if (preview) {
-        const updated = demo.map((row) => (row.id === member.id ? { ...row, role: next } : row));
-        sessionStorage.setItem("amaterasu-preview-members", JSON.stringify(updated));
-        setDemo(updated);
-        appendPreviewAudit({
-          action: "role_change",
-          targetKind: "users",
-          targetId: member.id,
-          targetName: member.email,
-          details: { beforeRole: member.role, afterRole: next },
-        });
-      } else {
-        const response = await fetch("/api/admin/users", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: member.email, role: next }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error);
-        setRefresh((value) => value + 1);
-      }
+      const response = await fetch("/api/admin/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: member.email, role: next }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      setRefresh((value) => value + 1);
     } catch (error) {
       setNotice(
         error instanceof Error
@@ -209,16 +164,18 @@ export default function MembersClient({
           <AdminSidebar section="members" role={role} busy={busy !== null} />
           <section className="cms-workspace cms-members-workspace">
             <div className="cms-section-heading">
-              <div className="cms-section-title">
-                <span
-                  className="cms-heading-mark"
-                  aria-hidden="true"
-                  style={{
-                    maskImage: "url(/icons/geometric/people.svg)",
-                    WebkitMaskImage: "url(/icons/geometric/people.svg)",
-                  }}
-                />
-                <h1>{copy("Учасники", "Members")}</h1>
+              <div>
+                <div className="cms-section-title">
+                  <span
+                    className="cms-heading-mark"
+                    aria-hidden="true"
+                    style={{
+                      maskImage: "url(/icons/geometric/people.svg)",
+                      WebkitMaskImage: "url(/icons/geometric/people.svg)",
+                    }}
+                  />
+                  <h1>{copy("Учасники", "Members")}</h1>
+                </div>
               </div>
             </div>
             <div className="cms-list-heading cms-section-controls">
@@ -228,6 +185,41 @@ export default function MembersClient({
                   "View community members and their roles.",
                 )}
               </p>
+              <div className="cms-admin-search-row">
+                <AdminSearch
+                  label={copy("Пошук учасників", "Search members")}
+                  placeholder={copy("Ім’я, нікнейм, email або ID", "Name, nickname, email or ID")}
+                  value={query}
+                  onChange={(value) => {
+                    setQuery(value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+              <div className="cms-members-tools cms-members-actions">
+                <select
+                  aria-label={copy("Сортування", "Sort")}
+                  value={sort}
+                  onChange={(event) => {
+                    setSort(event.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="newest">{copy("Спочатку нові", "Newest first")}</option>
+                  <option value="oldest">{copy("Спочатку давні", "Oldest first")}</option>
+                  <option value="name">{copy("За ім’ям", "By name")}</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setSort("newest");
+                    setPage(1);
+                  }}
+                >
+                  {copy("Очистити", "Clear")}
+                </button>
+              </div>
             </div>
             {notice && (
               <p className="cms-notice" role="alert">
@@ -235,160 +227,160 @@ export default function MembersClient({
               </p>
             )}
             <div className="cms-content-start">
-              <div className="cms-members-card">
-                <div className="cms-members-tools">
-                  <AdminSearch
-                    label={copy("Пошук учасників", "Search members")}
-                    placeholder={copy("Ім’я, нікнейм, email або ID", "Name, nickname, email or ID")}
-                    value={query}
-                    onChange={(value) => {
-                      setQuery(value);
-                      setPage(1);
-                    }}
-                  />
-                  <select
-                    aria-label={copy("Сортування", "Sort")}
-                    value={sort}
-                    onChange={(event) => {
-                      setSort(event.target.value);
-                      setPage(1);
-                    }}
-                  >
-                    <option value="newest">{copy("Спочатку нові", "Newest first")}</option>
-                    <option value="oldest">{copy("Спочатку давні", "Oldest first")}</option>
-                    <option value="name">{copy("За ім’ям", "By name")}</option>
-                  </select>
-                  <button
-                    onClick={() => {
-                      setQuery("");
-                      setSort("newest");
-                      setPage(1);
-                    }}
-                  >
-                    {copy("Очистити", "Clear")}
-                  </button>
-                </div>
-                <div
-                  className="cms-members-table"
-                  ref={table}
-                  role="table"
-                  aria-label={copy("Зареєстровані учасники", "Registered members")}
-                  aria-busy={loading}
-                >
-                  <div className="cms-member-head" role="row">
-                    <span role="columnheader">{copy("Учасник", "Member")}</span>
-                    <span role="columnheader">Email</span>
-                    <span role="columnheader">{copy("Роль", "Role")}</span>
-                    <span role="columnheader">{copy("Реєстрація", "Registered")}</span>
-                  </div>
-                  {rows.map((member) => (
-                    <div className="cms-member-row" role="row" key={member.id}>
-                      <div className="cms-member-identity" role="cell">
-                        <svg
-                          className="cms-member-avatar"
-                          viewBox="0 0 32 32"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1"
-                          aria-hidden="true"
-                        >
-                          <circle cx="16" cy="10" r="5" />
-                          <path d="M6 28v-3a10 10 0 0 1 20 0v3" />
-                        </svg>
-                        <div>
-                          <strong title={participantName(member) || member.displayName}>
-                            {participantName(member) || member.displayName || labels.user}
-                          </strong>
-                          <small>ID: {member.id}</small>
-                        </div>
-                      </div>
-                      <span className="cms-member-email" role="cell" title={member.email}>
-                        {member.email}
-                      </span>
-                      <div role="cell" className={`cms-member-role role-${member.role}`}>
-                        {role === "owner" && member.role !== "owner" ? (
-                          <select
-                            aria-label={`${copy("Роль учасника", "Role for")} ${participantName(member)}`}
-                            disabled={busy !== null || loading}
-                            value={member.role}
-                            onChange={(event) =>
-                              void changeRole(member, event.target.value as StoredRole)
-                            }
-                          >
-                            {(["user", "editor", "admin"] as const).map((value) => (
-                              <option value={value} key={value}>
-                                {labels[value]}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span>{labels[member.role]}</span>
-                        )}
-                      </div>
-                      <time role="cell" dateTime={member.createdAt}>
-                        {new Intl.DateTimeFormat(en ? "en-GB" : "uk-UA", {
-                          day: "2-digit",
-                          month: "2-digit",
-                          year: "numeric",
-                          timeZone: "Europe/Kyiv",
-                        }).format(new Date(member.createdAt))}
-                      </time>
-                    </div>
-                  ))}
-                  {!rows.length && (
-                    <p className="cms-members-empty" role="status">
-                      {loading
-                        ? copy("Завантаження…", "Loading…")
-                        : copy("Учасників не знайдено.", "No members found.")}
-                    </p>
-                  )}
-                </div>
-                <div className="cms-members-footer" ref={footer}>
-                  <div>
-                    <span>
-                      {copy("Зареєстровано учасників:", "Registered members:")} <b>{total}</b>
+              {!hasRows ? (
+                loading ? (
+                  <p className="cms-members-empty" role="status">
+                    {copy("Завантаження…", "Loading…")}
+                  </p>
+                ) : notice ? null : (
+                  <div className="cms-empty" role="status">
+                    <span aria-hidden="true">
+                      <svg
+                        width="28"
+                        height="28"
+                        viewBox="0 0 32 32"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.2"
+                      >
+                        <circle cx="16" cy="10" r="5" />
+                        <path d="M6 28v-3a10 10 0 0 1 20 0v3" />
+                      </svg>
                     </span>
-                    <small>
-                      {start}–{end} / {filteredTotal}
-                      {preview ? copy(" · Демонстраційні дані", " · Demo data") : ""}
-                    </small>
+                    <h2>
+                      {query.trim()
+                        ? copy("Учасників не знайдено", "No members found")
+                        : copy("Учасників поки немає", "No members yet")}
+                    </h2>
+                    <p>
+                      {query.trim()
+                        ? copy(
+                            "Спробуйте інше ім’я, нікнейм, email або ID.",
+                            "Try another name, nickname, email or ID.",
+                          )
+                        : copy(
+                            "Після реєстрації учасники з’являться тут.",
+                            "Members will appear here after they register.",
+                          )}
+                    </p>
                   </div>
-                  <nav
-                    className="cms-member-pagination"
-                    aria-label={copy("Сторінки учасників", "Member pages")}
+                )
+              ) : (
+                <div className="cms-members-card">
+                  <div
+                    className="cms-members-table"
+                    ref={table}
+                    role="table"
+                    aria-label={copy("Зареєстровані учасники", "Registered members")}
+                    aria-busy={loading}
                   >
-                    <button
-                      disabled={page <= 1 || loading || busy !== null}
-                      onClick={() => setPage((value) => value - 1)}
-                      aria-label={copy("Попередня сторінка", "Previous page")}
+                    <div className="cms-member-head" role="row">
+                      <span role="columnheader">{copy("Учасник", "Member")}</span>
+                      <span role="columnheader">Email</span>
+                      <span role="columnheader">{copy("Роль", "Role")}</span>
+                      <span role="columnheader">{copy("Реєстрація", "Registered")}</span>
+                    </div>
+                    {rows.map((member) => (
+                      <div className="cms-member-row" role="row" key={member.id}>
+                        <div className="cms-member-identity" role="cell">
+                          <svg
+                            className="cms-member-avatar"
+                            viewBox="0 0 32 32"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1"
+                            aria-hidden="true"
+                          >
+                            <circle cx="16" cy="10" r="5" />
+                            <path d="M6 28v-3a10 10 0 0 1 20 0v3" />
+                          </svg>
+                          <div>
+                            <strong title={participantName(member) || member.displayName}>
+                              {participantName(member) || member.displayName || labels.user}
+                            </strong>
+                            <small>ID: {member.id}</small>
+                          </div>
+                        </div>
+                        <span className="cms-member-email" role="cell" title={member.email}>
+                          {member.email}
+                        </span>
+                        <div role="cell" className={`cms-member-role role-${member.role}`}>
+                          {role === "owner" && member.role !== "owner" ? (
+                            <select
+                              aria-label={`${copy("Роль учасника", "Role for")} ${participantName(member)}`}
+                              disabled={busy !== null || loading}
+                              value={member.role}
+                              onChange={(event) =>
+                                void changeRole(member, event.target.value as StoredRole)
+                              }
+                            >
+                              {(["user", "editor", "admin"] as const).map((value) => (
+                                <option value={value} key={value}>
+                                  {labels[value]}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span>{labels[member.role]}</span>
+                          )}
+                        </div>
+                        <time role="cell" dateTime={member.createdAt}>
+                          {new Intl.DateTimeFormat(en ? "en-GB" : "uk-UA", {
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "numeric",
+                            timeZone: "Europe/Kyiv",
+                          }).format(new Date(member.createdAt))}
+                        </time>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="cms-members-footer" ref={footer}>
+                    <div>
+                      <span>
+                        {copy("Зареєстровано учасників:", "Registered members:")} <b>{total}</b>
+                      </span>
+                      <small>
+                        {start}–{end} / {filteredTotal}
+                      </small>
+                    </div>
+                    <nav
+                      className="cms-member-pagination"
+                      aria-label={copy("Сторінки учасників", "Member pages")}
                     >
-                      ‹
-                    </button>
-                    {memberPages(page, pages).map((value, index) =>
-                      value === "…" ? (
-                        <span key={`gap-${index}`}>…</span>
-                      ) : (
-                        <button
-                          key={value}
-                          aria-current={page === value ? "page" : undefined}
-                          disabled={loading || busy !== null}
-                          className={page === value ? "active" : ""}
-                          onClick={() => setPage(value)}
-                        >
-                          {value}
-                        </button>
-                      ),
-                    )}
-                    <button
-                      disabled={page >= pages || loading || busy !== null}
-                      onClick={() => setPage((value) => value + 1)}
-                      aria-label={copy("Наступна сторінка", "Next page")}
-                    >
-                      ›
-                    </button>
-                  </nav>
+                      <button
+                        disabled={page <= 1 || loading || busy !== null}
+                        onClick={() => setPage((value) => value - 1)}
+                        aria-label={copy("Попередня сторінка", "Previous page")}
+                      >
+                        ‹
+                      </button>
+                      {memberPages(page, pages).map((value, index) =>
+                        value === "…" ? (
+                          <span key={`gap-${index}`}>…</span>
+                        ) : (
+                          <button
+                            key={value}
+                            aria-current={page === value ? "page" : undefined}
+                            disabled={loading || busy !== null}
+                            className={page === value ? "active" : ""}
+                            onClick={() => setPage(value)}
+                          >
+                            {value}
+                          </button>
+                        ),
+                      )}
+                      <button
+                        disabled={page >= pages || loading || busy !== null}
+                        onClick={() => setPage((value) => value + 1)}
+                        aria-label={copy("Наступна сторінка", "Next page")}
+                      >
+                        ›
+                      </button>
+                    </nav>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </section>
         </div>

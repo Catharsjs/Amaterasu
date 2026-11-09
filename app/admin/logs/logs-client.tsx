@@ -21,7 +21,6 @@ export default function LogsClient({
   const [local, setLocal] = useState<AuditEntry[]>([]),
     [serverRows, setServerRows] = useState<AuditEntry[]>([]),
     [serverTotal, setServerTotal] = useState(0);
-  const [retentionDays, setRetentionDays] = useState(180);
   const [query, setQuery] = useState(""),
     [action, setAction] = useState(""),
     [kind, setKind] = useState(""),
@@ -95,7 +94,6 @@ export default function LogsClient({
         .then((data) => {
           setServerRows(data.logs);
           setServerTotal(data.total);
-          setRetentionDays(data.retentionDays);
           setPage(data.page);
           setNotice("");
         })
@@ -120,7 +118,7 @@ export default function LogsClient({
       <main className="cms">
         <div className="cms-layout">
           <AdminSidebar section="logs" role={role} />
-          <section className="cms-workspace">
+          <section className="cms-workspace cms-logs-workspace">
             <div className="cms-section-heading">
               <div>
                 <div className="cms-section-title">
@@ -143,6 +141,52 @@ export default function LogsClient({
                   "History of content and access changes.",
                 )}
               </p>
+              <div className="cms-admin-search-row">
+                <AdminSearch
+                  value={query}
+                  label={copy("Пошук у логах", "Search logs")}
+                  placeholder={copy("Автор або назва запису", "Author or record name")}
+                  onChange={(value) => {
+                    setQuery(value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+              <div className="cms-members-tools cms-members-actions">
+                <select
+                  aria-label={copy("Дія", "Action")}
+                  value={action}
+                  onChange={(event) => {
+                    setAction(event.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">{copy("Усі дії", "All actions")}</option>
+                  {Object.entries(actions).map(([value, label]) => (
+                    <option value={value} key={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={copy("Розділ", "Section")}
+                  value={kind}
+                  onChange={(event) => {
+                    setKind(event.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">{copy("Усі розділи", "All sections")}</option>
+                  {Object.entries(kinds).map(([value, label]) => (
+                    <option value={value} key={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <button onClick={() => setRefresh((value) => value + 1)}>
+                  {copy("Оновити", "Refresh")}
+                </button>
+              </div>
             </div>
             <div className="cms-content-start">
               {notice && (
@@ -150,162 +194,138 @@ export default function LogsClient({
                   {notice}
                 </p>
               )}
-              <div className="cms-members-card cms-audit-card">
-                <div className="cms-members-tools cms-audit-tools">
-                  <AdminSearch
-                    value={query}
-                    label={copy("Пошук у логах", "Search logs")}
-                    placeholder={copy("Автор або назва запису", "Author or record name")}
-                    onChange={(value) => {
-                      setQuery(value);
-                      setPage(1);
-                    }}
-                  />
-                  <select
-                    aria-label={copy("Дія", "Action")}
-                    value={action}
-                    onChange={(event) => {
-                      setAction(event.target.value);
-                      setPage(1);
-                    }}
-                  >
-                    <option value="">{copy("Усі дії", "All actions")}</option>
-                    {Object.entries(actions).map(([value, label]) => (
-                      <option value={value} key={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label={copy("Розділ", "Section")}
-                    value={kind}
-                    onChange={(event) => {
-                      setKind(event.target.value);
-                      setPage(1);
-                    }}
-                  >
-                    <option value="">{copy("Усі розділи", "All sections")}</option>
-                    {Object.entries(kinds).map(([value, label]) => (
-                      <option value={value} key={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                  <button onClick={() => setRefresh((value) => value + 1)}>
-                    {copy("Оновити", "Refresh")}
-                  </button>
-                </div>
-                <div
-                  className="cms-audit-table"
-                  role="table"
-                  aria-label={copy("Дії адміністраторів", "Administrator actions")}
-                  aria-busy={loading}
-                >
-                  <div className="cms-audit-head" role="row">
-                    <span role="columnheader">{copy("Автор", "Author")}</span>
-                    <span role="columnheader">{copy("Дія", "Action")}</span>
-                    <span role="columnheader">{copy("Запис", "Record")}</span>
-                    <span role="columnheader">{copy("Дата й час", "Date and time")}</span>
-                  </div>
-                  {rows.map((row) => (
-                    <div className="cms-audit-row" role="row" key={row.id}>
-                      <div role="cell">
-                        <strong>{row.actorName}</strong>
-                        <small>
-                          {roles[row.actorRole] || row.actorRole}
-                          {row.actorEmail && <> · {row.actorEmail}</>}
-                        </small>
-                      </div>
-                      <span role="cell" className={`cms-audit-action action-${row.action}`}>
-                        {actions[row.action] || row.action}
-                      </span>
-                      <div role="cell">
-                        <strong>{row.targetName}</strong>
-                        <small>
-                          {kinds[row.targetKind] || row.targetKind} · ID: {row.targetId}
-                        </small>
-                        {row.action === "role_change" && (
-                          <small>
-                            {roles[row.details.beforeRole] || row.details.beforeRole} →{" "}
-                            {roles[row.details.afterRole] || row.details.afterRole}
-                          </small>
-                        )}
-                      </div>
-                      <time role="cell" dateTime={row.createdAt}>
-                        {new Intl.DateTimeFormat(en ? "en-GB" : "uk-UA", {
-                          day: "2-digit",
-                          month: "2-digit",
-                          year: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          second: "2-digit",
-                          timeZone: "Europe/Kyiv",
-                        }).format(new Date(row.createdAt))}
-                      </time>
-                    </div>
-                  ))}
-                  {!rows.length && (
-                    <p className="cms-members-empty" role="status">
-                      {loading
-                        ? copy("Завантаження…", "Loading…")
+              {!rows.length ? (
+                loading ? (
+                  <p className="cms-members-empty" role="status">
+                    {copy("Завантаження…", "Loading…")}
+                  </p>
+                ) : notice ? null : (
+                  <div className="cms-empty" role="status">
+                    <span aria-hidden="true">
+                      <svg
+                        width="28"
+                        height="28"
+                        viewBox="0 0 32 32"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.2"
+                      >
+                        <path d="M8 4h16v24H8zM12 10h8M12 16h8M12 22h5" />
+                      </svg>
+                    </span>
+                    <h2>
+                      {query.trim() || action || kind
+                        ? copy("Записів не знайдено", "No entries found")
+                        : copy("Історія дій поки порожня", "No activity yet")}
+                    </h2>
+                    <p>
+                      {query.trim() || action || kind
+                        ? copy(
+                            "Спробуйте інший пошуковий запит або змініть фільтри.",
+                            "Try another search or change the filters.",
+                          )
                         : copy(
-                            "Дій поки немає або вони не відповідають фільтрам.",
-                            "No actions yet, or no actions match the filters.",
+                            "Тут з’являтимуться зміни контенту та прав доступу.",
+                            "Content and access changes will appear here.",
                           )}
                     </p>
-                  )}
-                </div>
-                <div className="cms-members-footer">
-                  <div>
-                    <span>
-                      {copy("Записів:", "Entries:")} <b>{total}</b>
-                    </span>
-                    <small>
-                      {copy("Термін зберігання:", "Retention:")} {retentionDays}{" "}
-                      {copy("днів", "days")}
-                    </small>
-                    {preview && (
-                      <small>
-                        {copy("Локальна історія поточної сесії", "Local history for this session")}
-                      </small>
-                    )}
                   </div>
-                  <nav
-                    className="cms-member-pagination"
-                    aria-label={copy("Сторінки логів", "Log pages")}
+                )
+              ) : (
+                <div className="cms-members-card cms-audit-card">
+                  <div
+                    className="cms-audit-table"
+                    role="table"
+                    aria-label={copy("Дії адміністраторів", "Administrator actions")}
+                    aria-busy={loading}
                   >
-                    <button
-                      disabled={page <= 1 || loading}
-                      onClick={() => setPage((value) => value - 1)}
-                      aria-label={copy("Попередня сторінка", "Previous page")}
+                    <div className="cms-audit-head" role="row">
+                      <span role="columnheader">{copy("Автор", "Author")}</span>
+                      <span role="columnheader">{copy("Дія", "Action")}</span>
+                      <span role="columnheader">{copy("Запис", "Record")}</span>
+                      <span role="columnheader">{copy("Дата й час", "Date and time")}</span>
+                    </div>
+                    {rows.map((row) => (
+                      <div className="cms-audit-row" role="row" key={row.id}>
+                        <div role="cell">
+                          <strong>{row.actorName}</strong>
+                          <small>
+                            {roles[row.actorRole] || row.actorRole}
+                            {row.actorEmail && <> · {row.actorEmail}</>}
+                          </small>
+                        </div>
+                        <span role="cell" className={`cms-audit-action action-${row.action}`}>
+                          {actions[row.action] || row.action}
+                        </span>
+                        <div role="cell">
+                          <strong>{row.targetName}</strong>
+                          <small>
+                            {kinds[row.targetKind] || row.targetKind} · ID: {row.targetId}
+                          </small>
+                          {row.action === "role_change" && (
+                            <small>
+                              {roles[row.details.beforeRole] || row.details.beforeRole} →{" "}
+                              {roles[row.details.afterRole] || row.details.afterRole}
+                            </small>
+                          )}
+                        </div>
+                        <time role="cell" dateTime={row.createdAt}>
+                          {new Intl.DateTimeFormat(en ? "en-GB" : "uk-UA", {
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            second: "2-digit",
+                            timeZone: "Europe/Kyiv",
+                          }).format(new Date(row.createdAt))}
+                        </time>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="cms-members-footer">
+                    <div>
+                      <span>
+                        {copy("Записів:", "Entries:")} <b>{total}</b>
+                      </span>
+                    </div>
+                    <nav
+                      className="cms-member-pagination"
+                      aria-label={copy("Сторінки логів", "Log pages")}
                     >
-                      ‹
-                    </button>
-                    {memberPages(page, pages).map((value, index) =>
-                      value === "…" ? (
-                        <span key={`gap-${index}`}>…</span>
-                      ) : (
-                        <button
-                          disabled={loading}
-                          aria-current={page === value ? "page" : undefined}
-                          className={page === value ? "active" : ""}
-                          key={value}
-                          onClick={() => setPage(value)}
-                        >
-                          {value}
-                        </button>
-                      ),
-                    )}
-                    <button
-                      disabled={page >= pages || loading}
-                      onClick={() => setPage((value) => value + 1)}
-                      aria-label={copy("Наступна сторінка", "Next page")}
-                    >
-                      ›
-                    </button>
-                  </nav>
+                      <button
+                        disabled={page <= 1 || loading}
+                        onClick={() => setPage((value) => value - 1)}
+                        aria-label={copy("Попередня сторінка", "Previous page")}
+                      >
+                        ‹
+                      </button>
+                      {memberPages(page, pages).map((value, index) =>
+                        value === "…" ? (
+                          <span key={`gap-${index}`}>…</span>
+                        ) : (
+                          <button
+                            disabled={loading}
+                            aria-current={page === value ? "page" : undefined}
+                            className={page === value ? "active" : ""}
+                            key={value}
+                            onClick={() => setPage(value)}
+                          >
+                            {value}
+                          </button>
+                        ),
+                      )}
+                      <button
+                        disabled={page >= pages || loading}
+                        onClick={() => setPage((value) => value + 1)}
+                        aria-label={copy("Наступна сторінка", "Next page")}
+                      >
+                        ›
+                      </button>
+                    </nav>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </section>
         </div>

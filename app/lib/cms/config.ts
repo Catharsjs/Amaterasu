@@ -49,7 +49,8 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
         defaultValue: "official",
       },
       photo("imageUrl", "Банер", "partner", true),
-      photo("sliderImageUrl", "Слайдер", "slider", true),
+      // Retain existing header assets when a legacy partner is edited.
+      photo("sliderImageUrl", "Слайдер", "slider"),
       f("url", "Посилання", "url", true),
       f("descriptionUk", "Опис", "textarea", true),
       f("descriptionEn", "Про партнера EN", "textarea"),

@@ -44,6 +44,16 @@ const fakeUsers = {
   displayName: "displayName",
   role: "role",
 };
+const memberFixtures = Array.from({ length: 27 }, (_, index) => ({
+  id: index + 1,
+  email: `member${index + 1}@example.com`,
+  displayName: "",
+  firstName: `Test ${index + 1}`,
+  nickname: `Player${index + 1}`,
+  lastName: "Member",
+  role: index === 0 ? "owner" : index === 1 ? "admin" : index === 2 ? "editor" : "user",
+  createdAt: new Date(Date.UTC(2026, 8, 1 + index)).toISOString(),
+}));
 const reactMock = {
   useSyncExternalStore: (_subscribe, _getSnapshot, getServerSnapshot) => getServerSnapshot(),
   useMemo: (factory) => factory(),
@@ -163,7 +173,7 @@ const fakeDb = {
           return query;
         },
         then: (resolve) => {
-          const rows = memberList.previewMembers.map((row, index) => ({
+          const rows = memberFixtures.map((row, index) => ({
             ...row,
             email: index === 0 ? "owner@example.com" : row.email,
             role: index === 0 ? "user" : row.role,
@@ -1114,6 +1124,14 @@ assert.equal(all(tree, (n) => n.props.className === "cms-content-start").length,
 assert.equal(all(tree, (n) => n.props.className === "cms-admin-search-row").length, 1);
 assert.equal(
   all(
+    all(tree, (n) => n.props.className === "cms-list-heading cms-section-controls")[0],
+    (n) => n.props.className === "cms-admin-search-row",
+  ).length,
+  1,
+  "Search and add controls share the row below the description",
+);
+assert.equal(
+  all(
     tree,
     (n) =>
       n.props["aria-label"] ===
@@ -1398,7 +1416,7 @@ const partnerRecord = {
   sortOrder: 0,
   updatedAt: "",
 };
-assert.equal(model.recordIssues(partnerRecord).length, 1);
+assert.equal(model.recordIssues(partnerRecord).length, 0);
 partnerRecord.data.sliderImageUrl = "/assets/slider.png";
 assert.equal(model.recordIssues(partnerRecord).length, 0);
 assert.equal(
@@ -1411,8 +1429,8 @@ assert.equal(
 );
 delete partnerRecord.data.sliderImageUrl;
 partnerRecord.data.header = false;
-assert.equal(model.recordIssues(partnerRecord).length, 1);
-for (const key of ["name", "url", "imageUrl", "sliderImageUrl", "descriptionUk"]) {
+assert.equal(model.recordIssues(partnerRecord).length, 0);
+for (const key of ["name", "url", "imageUrl", "descriptionUk"]) {
   const complete = {
     ...partnerRecord,
     data: { ...partnerRecord.data, sliderImageUrl: "/assets/slider.png" },
@@ -1653,10 +1671,11 @@ assert.equal(config.collections.news.fields.length, 5);
   assert.equal(all(tree, (n) => n.props.className === "cms-section-help").length, 0);
   assert.equal(
     all(tree, (n) => n.type === sliderEditor.PartnerSliderEditor).length,
-    1,
-    "Partners use the same global slider editor as advertising",
+    0,
+    "Slider editing belongs exclusively to advertising",
   );
-  assert.equal(all(tree, (n) => n.type === editors.PhotoPicker).length, 2);
+  assert.equal(all(tree, (n) => n.type === editors.PhotoPicker).length, 1);
+  assert.equal(all(tree, (n) => n.type === "label" && n.key === "header").length, 0);
   assert.equal(all(tree, (n) => n.type === textEditor.NewsDescriptionEditor).length, 1);
   assert.equal(all(tree, (n) => n.props.className === "cms-publishing").length, 0);
   const partnerControl = (key) =>
@@ -1679,12 +1698,9 @@ assert.equal(config.collections.news.fields.length, 5);
   partnerControl("partnerPage").props.onChange({ target: { checked: false } });
   tree = render();
   assert.equal(state[0].drafts["sponsors:new"].visible, false);
-  partnerControl("header").props.onChange({ target: { checked: true } });
+  partnerControl("partnerPage").props.onChange({ target: { checked: true } });
   tree = render();
   assert.equal(state[0].drafts["sponsors:new"].visible, true);
-  assert.equal(previewButton(tree).props["aria-disabled"], true);
-  all(tree, (n) => n.type === editors.PhotoPicker)[1].props.onChange("/assets/slider.png");
-  tree = render();
   assert.equal(previewButton(tree).props["aria-disabled"], false);
   assert.equal(crop.imagePresets.partner.width, 600);
   assert.equal(crop.imagePresets.partner.height, 300);
@@ -1707,8 +1723,9 @@ assert.equal(config.collections.news.fields.length, 5);
   assert.equal(adminUrl, "/admin/partners");
   const savedPartner = state[0].savedRecords.find((row) => row.kind === "sponsors");
   assert.equal(savedPartner.data.status, "technical");
-  assert.equal(savedPartner.data.header, true);
-  assert.equal(savedPartner.data.partnerPage, false);
+  assert.equal(savedPartner.data.header, false);
+  assert.equal(savedPartner.data.partnerPage, true);
+  assert.equal(savedPartner.data.sliderImageUrl, "");
   assert.equal(savedPartner.visible, true);
   assert.equal(savedPartner.data.descriptionUk, "**Partner** description");
   response = await api.POST(
@@ -2597,7 +2614,7 @@ assert.equal(config.collections.news.fields.length, 5);
       fresh,
       (node) => node.type === "input" && node.props.type === "checkbox",
     ).entries())
-      assert.equal(checkbox.props.checked, kind === "sponsors" && checkboxIndex === 1, kind);
+      assert.equal(checkbox.props.checked, kind === "sponsors" && checkboxIndex === 0, kind);
     const otherDraft = {
       id: 1234,
       kind: "news",
@@ -3043,6 +3060,44 @@ assert.equal(config.collections.news.fields.length, 5);
     state[0].drafts["partner-slider:new"].data.publish,
     true,
     "Replacing a published banner must retain publication in both admin sections",
+  );
+  const bannerOnlyPartner = await api.POST(
+    request("sponsors", {
+      name: "Banner only partner",
+      imageUrl: "/assets/banner.png",
+      url: "https://example.com",
+      descriptionUk: "Partner description",
+      partnerPage: true,
+    }),
+  );
+  assert.equal(bannerOnlyPartner.status, 200, "Saving a partner must not require a slider asset");
+  const MembersClient = load("app/admin/members/members-client.tsx").default;
+  const previousMemberLanguage = interfaceLanguage;
+  interfaceLanguage = "uk";
+  state = [];
+  cursor = 0;
+  let membersTree = MembersClient({ role: "owner", preview: true });
+  assert.ok(text(membersTree).includes("Учасників поки немає"));
+  assert.ok(text(membersTree).includes("Після реєстрації учасники з’являться тут."));
+  assert.equal(all(membersTree, (node) => node.props.role === "table").length, 0);
+  assert.ok(!text(membersTree).includes("Демонстраційні дані"));
+  all(
+    membersTree,
+    (node) => node.type === "input" && node.props.type === "search",
+  )[0].props.onChange({ target: { value: "missing" } });
+  cursor = 0;
+  membersTree = MembersClient({ role: "owner", preview: true });
+  assert.ok(text(membersTree).includes("Учасників не знайдено"));
+  assert.ok(text(membersTree).includes("Спробуйте інше"));
+  state[0] = [memberFixtures[0]];
+  state[1] = "";
+  cursor = 0;
+  membersTree = MembersClient({ role: "owner", preview: false });
+  assert.equal(all(membersTree, (node) => node.props.role === "table").length, 1);
+  assert.equal(all(membersTree, (node) => node.props.className === "cms-member-row").length, 1);
+  interfaceLanguage = previousMemberLanguage;
+  console.log(
+    "PASS: members show an empty state without demo users, distinguish empty searches and render real registered users.",
   );
 })().catch((error) => {
   console.error(error);

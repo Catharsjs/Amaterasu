@@ -47,13 +47,3 @@ export function memberPages(page: number, totalPages: number): (number | "…")[
   }
   return result;
 }
-export const previewMembers: MemberRow[] = Array.from({ length: 27 }, (_, index) => ({
-  id: index + 1,
-  email: `member${index + 1}@example.com`,
-  displayName: "",
-  firstName: `Ім’я ${index + 1}`,
-  nickname: `Player${index + 1}`,
-  lastName: "Прізвище",
-  role: index === 0 ? "owner" : index === 1 ? "admin" : index === 2 ? "editor" : "user",
-  createdAt: new Date(Date.UTC(2026, 8, 1 + index)).toISOString(),
-}));

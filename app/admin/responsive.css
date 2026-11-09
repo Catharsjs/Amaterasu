@@ -8,11 +8,47 @@
 .cms .cms-workspace {
   container-type: inline-size;
 }
+.cms .cms-section-heading {
+  min-height: 80px;
+  margin: 0 0 16px;
+}
+.cms .cms-section-heading > div {
+  min-width: 0;
+}
 .cms .cms-workspace :where(fieldset, form, section, article, label) {
   min-width: 0;
 }
 .cms :where(h1, h2, h3, p, small, strong, a) {
   overflow-wrap: anywhere;
+}
+/* Reserve identical rows so different empty-state copy cannot shift the frame. */
+.cms .cms-empty:has(> span) {
+  display: grid;
+  grid-template-rows: 60px minmax(60px, auto) minmax(64px, auto);
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 300px;
+  margin-top: 0;
+  padding: 32px 24px;
+  box-sizing: border-box;
+}
+.cms .cms-empty:has(> span) > span {
+  width: 60px;
+  height: 60px;
+}
+.cms .cms-empty:has(> span) > h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  margin: 0;
+  line-height: 1.3;
+}
+.cms .cms-empty:has(> span) > p {
+  margin: 0;
+  line-height: 1.7;
 }
 .cms .cms-list button > div {
   min-width: 0;
@@ -21,13 +57,50 @@
   flex-shrink: 0;
 }
 .cms .cms-section-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   height: auto;
   min-height: 40px;
   gap: 16px;
 }
 .cms .cms-section-controls > .cms-section-note {
-  min-height: 0;
+  grid-column: 1/-1;
+  grid-row: 1;
+  margin: 0;
+  min-height: 40px;
   line-height: 1.6;
+}
+.cms .cms-section-controls > .cms-primary {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  align-self: center;
+  margin: 0;
+}
+.cms .cms-section-controls > .cms-admin-search-row {
+  grid-column: 1;
+  grid-row: 2;
+  justify-content: flex-start;
+  margin: 0;
+  min-width: 0;
+}
+.cms .cms-members-workspace .cms-members-card,
+.cms .cms-logs-workspace .cms-audit-card {
+  padding: 0;
+  border: 0;
+}
+.cms .cms-section-controls > .cms-members-actions {
+  display: flex;
+  grid-column: 2;
+  grid-row: 2;
+  justify-content: flex-end;
+  margin: 0;
+  min-width: 0;
+}
+.cms .cms-members-actions select {
+  width: auto;
+  max-width: 100%;
 }
 .cms .cms-image-buttons {
   min-width: 0;
@@ -247,6 +320,9 @@
 }
 
 @media (max-width: 1000px) {
+  .cms .cms-section-heading {
+    min-height: 64px;
+  }
   .cms .cms-layout {
     grid-template-columns: minmax(180px, 210px) minmax(0, 1fr);
   }
@@ -256,6 +332,10 @@
 }
 
 @media (max-width: 760px) {
+  .cms .cms-section-heading {
+    min-height: 36px;
+    margin-bottom: 16px;
+  }
   .cms .cms-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -427,5 +507,30 @@
 @container (max-width: 760px) {
   .cms .cms-members-tools > .cms-admin-search {
     grid-column: 1/-1;
+  }
+}
+@container (max-width: 480px) {
+  .cms .cms-section-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cms .cms-section-controls > .cms-admin-search-row {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .cms .cms-section-controls > .cms-admin-search-row > .cms-admin-search {
+    width: 100%;
+  }
+  .cms .cms-section-controls > .cms-primary {
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: stretch;
+  }
+  .cms .cms-section-controls > .cms-members-actions {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .cms .cms-members-actions select {
+    flex: 1;
+    width: 0;
   }
 }

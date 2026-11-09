@@ -20,7 +20,6 @@ import {
   TeamCard,
   MemberProfile,
   PartnerCard,
-  PartnerSliderPreview,
   PantheonCard,
   FormattedText,
 } from "../lib/cms/content-views";
@@ -36,8 +35,6 @@ import { newsId, newsMatchesQuery } from "../lib/cms/news-localization";
 import { DateField } from "./date-field";
 import { DeleteContentButton } from "./delete-content-button";
 import { AdminSearch } from "./admin-search";
-import { PartnerSliderEditor } from "./partner-slider-editor";
-import { sliderLayoutKind } from "../lib/cms/partner-slider-layout";
 
 type Language = "uk" | "en";
 const pageLabels: Record<string, string> = {
@@ -597,9 +594,7 @@ export default function AdminClient({
           value={String(record.data[field.key] || "")}
           onChange={update}
           preview={preview}
-          required={
-            field.required || (field.key === "sliderImageUrl" && record.data.header === true)
-          }
+          required={field.required}
           preset={field.imagePreset}
           fileButtonLabel={
             kind === "sponsors"
@@ -878,34 +873,18 @@ export default function AdminClient({
                                 )}
                 </button>
               )}
-            </div>
-            {!editing && kind !== "settings" && (
-              <div className="cms-admin-search-row">
-                <AdminSearch
-                  value={newsQuery}
-                  onChange={setNewsQuery}
-                  label={t(kind === "news" ? "Пошук новини" : "Пошук контенту")}
-                  placeholder={t("Назва або ID, наприклад #000123")}
-                />
-              </div>
-            )}
-            <div className="cms-content-start">
-              {kind === "sponsors" && loaded && (
-                <PartnerSliderEditor
-                  key={editing ? "partner-editor" : "partner-list"}
-                  records={availableRecords}
-                  preview={preview}
-                  startEditing={editing}
-                  externalBusy={busy}
-                  onBusyChange={setBusy}
-                  onSaved={(saved) =>
-                    setRecords((previous) => [
-                      ...previous.filter((row) => row.kind !== sliderLayoutKind),
-                      saved,
-                    ])
-                  }
-                />
+              {!editing && kind !== "settings" && (
+                <div className="cms-admin-search-row">
+                  <AdminSearch
+                    value={newsQuery}
+                    onChange={setNewsQuery}
+                    label={t(kind === "news" ? "Пошук новини" : "Пошук контенту")}
+                    placeholder={t("Назва або ID, наприклад #000123")}
+                  />
+                </div>
               )}
+            </div>
+            <div className="cms-content-start">
               {kind === "settings" && route.mode === "list" ? (
                 renderSocialLinks()
               ) : editing && !record ? (
@@ -1037,11 +1016,11 @@ export default function AdminClient({
                             {fields.filter((field) => field.key === "status").map(renderField)}
                           </div>
                           <div className="cms-partner-images">
-                            {fields.filter((field) => field.type === "image").map(renderField)}
+                            {fields.filter((field) => field.key === "imageUrl").map(renderField)}
                           </div>
                           {fields.filter((field) => field.key === "descriptionUk").map(renderField)}
                           <div className="cms-partner-visibility">
-                            {(["header", "partnerPage"] as const).map((key) => (
+                            {(["partnerPage"] as const).map((key) => (
                               <label className="cms-news-visibility" key={key}>
                                 <input
                                   type="checkbox"
@@ -1250,12 +1229,7 @@ export default function AdminClient({
                         />
                       </div>
                     )}
-                    {kind === "sponsors" && (
-                      <>
-                        <PartnerCard data={record.data} lang={language} />
-                        {record.data.header === true && <PartnerSliderPreview data={record.data} />}
-                      </>
-                    )}
+                    {kind === "sponsors" && <PartnerCard data={record.data} lang={language} />}
                     {kind === "pantheon" && (
                       <PantheonCard
                         data={record.data}
