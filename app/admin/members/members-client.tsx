@@ -6,6 +6,7 @@ import type { EffectiveRole, StoredRole } from "../../lib/access";
 import { memberName } from "../../lib/cms/content-model";
 import { appendPreviewAudit } from "../../lib/cms/audit";
 import { AdminSidebar } from "../admin-sidebar";
+import { AdminSearch } from "../admin-search";
 import { memberPageSize, memberPages, previewMembers, type MemberRow } from "./member-list";
 
 function participantName(member: MemberRow) {
@@ -236,20 +237,15 @@ export default function MembersClient({
             <div className="cms-content-start">
               <div className="cms-members-card">
                 <div className="cms-members-tools">
-                  <label className="cms-field">
-                    <input
-                      aria-label={copy("Пошук учасників", "Search members")}
-                      placeholder={copy(
-                        "Ім’я, нікнейм, email або ID",
-                        "Name, nickname, email or ID",
-                      )}
-                      value={query}
-                      onChange={(event) => {
-                        setQuery(event.target.value);
-                        setPage(1);
-                      }}
-                    />
-                  </label>
+                  <AdminSearch
+                    label={copy("Пошук учасників", "Search members")}
+                    placeholder={copy("Ім’я, нікнейм, email або ID", "Name, nickname, email or ID")}
+                    value={query}
+                    onChange={(value) => {
+                      setQuery(value);
+                      setPage(1);
+                    }}
+                  />
                   <select
                     aria-label={copy("Сортування", "Sort")}
                     value={sort}

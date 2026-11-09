@@ -423,3 +423,9 @@
     padding: 8px 16px;
   }
 }
+
+@container (max-width: 760px) {
+  .cms .cms-members-tools > .cms-admin-search {
+    grid-column: 1/-1;
+  }
+}

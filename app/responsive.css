@@ -1,7 +1,9 @@
 :root {
-  /* Six banners fill 6/7 of the header; preserve each banner's 170:31 ratio. */
-  --partner-bar-height: calc(100vw * 6 / 7 * 31 / 1020);
   --site-header-height: 78px;
+  --partner-bar-height: calc(var(--site-header-height) / 2);
+  --partner-slot-width: calc(var(--partner-bar-height) * 170 / 31);
+  --partner-caption-width: calc(100vw / 7);
+  --partner-viewport-width: calc(100vw - var(--partner-caption-width));
   --site-chrome-height: calc(var(--partner-bar-height) + var(--site-header-height));
 }
 html {
@@ -43,44 +45,57 @@ main.member-profile-page {
 .partner-static-slot {
   height: var(--partner-bar-height);
 }
+.partner-bar {
+  grid-template-columns: var(--partner-caption-width) minmax(0, 1fr);
+}
+.partner-bar .partner-slider-strip {
+  width: max-content;
+  animation-duration: calc(72s * var(--partner-repeat-count, 1));
+}
+.partner-bar .partner-slider-cycle {
+  display: flex;
+  flex: 0 0 auto;
+  width: max-content;
+}
+.partner-bar .partner-static-slot {
+  width: var(--partner-slot-width);
+  flex: 0 0 var(--partner-slot-width);
+}
+.partner-slider-viewport.is-editing:not(.is-moving) .partner-slider-strip {
+  animation: none;
+  transform: translateX(
+    clamp(
+      min(0px, calc(var(--partner-viewport-width) - var(--partner-slot-width) * 6)),
+      calc(var(--selected-slider-slot) * -1 * var(--partner-slot-width)),
+      0px
+    )
+  );
+}
 @media (max-width: 900px) {
   :root {
     --site-header-height: 68px;
-    --partner-bar-height: calc((100vw - 100px) * 31 / 510);
+    --partner-caption-width: 100px;
   }
   .partner-bar {
     grid-template-columns: 100px minmax(0, 1fr);
-  }
-  .partner-bar .partner-slider-strip {
-    width: 400%;
   }
   .partner-bar > span,
   .partner-bar > .partner-slider-play {
     font-size: 9px;
     letter-spacing: 0.08em;
   }
-  .partner-slider-viewport.is-editing:not(.is-moving) .partner-slider-strip {
-    animation: none;
-    transform: translateX(clamp(-25%, calc(var(--selected-slider-slot) * -100% / 12), 0%));
-  }
 }
 @media (max-width: 600px) {
   :root {
-    --partner-bar-height: calc((100vw - 80px) * 31 / 340);
+    --partner-caption-width: 80px;
   }
   .partner-bar {
     grid-template-columns: 80px minmax(0, 1fr);
-  }
-  .partner-bar .partner-slider-strip {
-    width: 600%;
   }
   .partner-bar > span,
   .partner-bar > .partner-slider-play {
     font-size: 8px;
     letter-spacing: 0.06em;
-  }
-  .partner-slider-viewport.is-editing:not(.is-moving) .partner-slider-strip {
-    transform: translateX(clamp(-33.333333%, calc(var(--selected-slider-slot) * -100% / 12), 0%));
   }
 }
 

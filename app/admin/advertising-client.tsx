@@ -15,6 +15,7 @@ import { useDraftSession } from "./draft-session";
 import type { EditorActions } from "./editor-actions";
 import { adminPath, type AdminRoute } from "./routes";
 import { DeleteContentButton } from "./delete-content-button";
+import { AdminSearch } from "./admin-search";
 import type { DraftWorkspace } from "./draft-session";
 export default function AdvertisingClient({
   role,
@@ -35,6 +36,7 @@ export default function AdvertisingClient({
     socialActions = useRef<EditorActions>(null),
     saving = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
   async function saveAll() {
     if (
       saving.current ||
@@ -108,6 +110,11 @@ export default function AdvertisingClient({
     );
   const entries = available.filter((row) => row.kind === sliderLayoutKind),
     editing = route.mode !== "list";
+  const filteredEntries = entries.filter((row) =>
+    `${t("Слайдер хедера")} ${row.id} ${Object.values(row.data).join(" ")}`
+      .toLocaleLowerCase()
+      .includes(query.trim().toLocaleLowerCase()),
+  );
   const missing = route.mode === "edit" && loaded && !entries.some((row) => row.id === route.id);
   const editingEntry =
     route.mode === "edit" ? entries.find((row) => row.id === route.id) : undefined;
@@ -188,6 +195,11 @@ export default function AdvertisingClient({
                 </button>
               )}
             </div>
+            {!editing && (
+              <div className="cms-admin-search-row">
+                <AdminSearch value={query} onChange={setQuery} label={t("Пошук реклами")} />
+              </div>
+            )}
             <div className="cms-content-start">
               {!ready || !loaded ? (
                 <p role="status">{t("Завантаження…")}</p>
@@ -228,7 +240,10 @@ export default function AdvertisingClient({
                         <input
                           type="checkbox"
                           disabled={busy}
-                          checked={workspace.drafts["partner-slider:new"]?.data.publish === true}
+                          checked={
+                            (workspace.drafts["partner-slider:new"] || sliderSaved)?.data
+                              .publish === true
+                          }
                           onChange={(event) => updatePublicity(event.target.checked)}
                         />
                         <span>{t("Загальнодоступно")}</span>
@@ -262,9 +277,9 @@ export default function AdvertisingClient({
                 </>
               ) : (
                 <>
-                  {entries.length ? (
+                  {filteredEntries.length ? (
                     <div className="cms-list cms-advertising-list">
-                      {entries.map((row) => (
+                      {filteredEntries.map((row) => (
                         <div className="cms-content-row" key={row.id}>
                           <button
                             type="button"
@@ -297,8 +312,16 @@ export default function AdvertisingClient({
                   ) : (
                     <div className="cms-empty">
                       <span aria-hidden="true">+</span>
-                      <h2>{t("Реклама ще не додана")}</h2>
-                      <p>{t("Додайте зображення та налаштуйте слоти слайдера.")}</p>
+                      <h2>
+                        {t(
+                          query.trim()
+                            ? "За цим запитом нічого не знайдено"
+                            : "Реклама ще не додана",
+                        )}
+                      </h2>
+                      {!query.trim() && (
+                        <p>{t("Додайте зображення та налаштуйте слоти слайдера.")}</p>
+                      )}
                     </div>
                   )}
                 </>

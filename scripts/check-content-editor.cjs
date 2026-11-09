@@ -45,6 +45,7 @@ const fakeUsers = {
   role: "role",
 };
 const reactMock = {
+  useSyncExternalStore: (_subscribe, _getSnapshot, getServerSnapshot) => getServerSnapshot(),
   useMemo: (factory) => factory(),
   useImperativeHandle: (ref, create) => {
     if (ref) ref.current = create();
@@ -346,7 +347,8 @@ function all(node, predicate, result = []) {
   if (Array.isArray(node)) node.forEach((n) => all(n, predicate, result));
   else if (node && typeof node === "object") {
     if (predicate(node)) result.push(node);
-    if (node.type?.name === "AdminSidebar") all(node.type(node.props), predicate, result);
+    if (["AdminSidebar", "AdminSearch"].includes(node.type?.name))
+      all(node.type(node.props), predicate, result);
     else all(node.props?.children, predicate, result);
   }
   return result;
@@ -1109,13 +1111,7 @@ assert.equal(
   1,
 );
 assert.equal(all(tree, (n) => n.props.className === "cms-content-start").length, 1);
-assert.equal(
-  all(
-    all(tree, (n) => n.props.className === "cms-content-start")[0],
-    (n) => n.props.className === "cms-news-search-card",
-  ).length,
-  1,
-);
+assert.equal(all(tree, (n) => n.props.className === "cms-admin-search-row").length, 1);
 assert.equal(
   all(
     tree,
@@ -1380,7 +1376,7 @@ assert.equal(members[0].firstName, "First");
 assert.equal(members[1].firstName, "Second");
 assert.equal(
   config.collections.sponsors.fields.find((f) => f.key === "partnerPage").defaultValue,
-  false,
+  true,
 );
 assert.equal(
   config.collections.sponsors.fields.find((f) => f.key === "sliderImageUrl").imagePreset,
@@ -1655,6 +1651,11 @@ assert.equal(config.collections.news.fields.length, 5);
     1,
   );
   assert.equal(all(tree, (n) => n.props.className === "cms-section-help").length, 0);
+  assert.equal(
+    all(tree, (n) => n.type === sliderEditor.PartnerSliderEditor).length,
+    1,
+    "Partners use the same global slider editor as advertising",
+  );
   assert.equal(all(tree, (n) => n.type === editors.PhotoPicker).length, 2);
   assert.equal(all(tree, (n) => n.type === textEditor.NewsDescriptionEditor).length, 1);
   assert.equal(all(tree, (n) => n.props.className === "cms-publishing").length, 0);
@@ -2592,11 +2593,11 @@ assert.equal(config.collections.news.fields.length, 5);
         node.type === textEditor.NewsTitleField ||
         node.type === textEditor.NewsDescriptionEditor,
     ).map((node) => node.props.value);
-    for (const checkbox of all(
+    for (const [checkboxIndex, checkbox] of all(
       fresh,
       (node) => node.type === "input" && node.props.type === "checkbox",
-    ))
-      assert.equal(checkbox.props.checked, false, kind);
+    ).entries())
+      assert.equal(checkbox.props.checked, kind === "sponsors" && checkboxIndex === 1, kind);
     const otherDraft = {
       id: 1234,
       kind: "news",
@@ -3007,6 +3008,41 @@ assert.equal(config.collections.news.fields.length, 5);
   assert.equal(state[0], false);
   console.log(
     "PASS: deletion confirmation, cancellation, retry, duplicate request guard, local preview cleanup and audited slider deletion with origin/role checks.",
+  );
+  state = [];
+  cursor = 0;
+  const publishedSliderTree = sliderEditor.PartnerSliderEditor({
+    records: [
+      ...sliderFixtures,
+      {
+        id: 701,
+        kind: "partner-slider",
+        visible: true,
+        sortOrder: 0,
+        updatedAt: "",
+        data: {
+          slotsJson: JSON.stringify(autoSlots),
+          publishedSlotsJson: JSON.stringify(autoSlots),
+          publish: true,
+        },
+      },
+    ],
+    preview: true,
+    startEditing: true,
+    onSaved() {},
+  });
+  assert.equal(
+    all(publishedSliderTree, (node) => node.type === "input" && node.props.type === "checkbox")[0]
+      .props.checked,
+    true,
+  );
+  all(publishedSliderTree, (node) => node.type === editors.PhotoPicker)[0].props.onChange(
+    "/replacement.png",
+  );
+  assert.equal(
+    state[0].drafts["partner-slider:new"].data.publish,
+    true,
+    "Replacing a published banner must retain publication in both admin sections",
   );
 })().catch((error) => {
   console.error(error);

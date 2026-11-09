@@ -3319,3 +3319,75 @@
     transition: none;
   }
 }
+
+/* Keep administrative lists on the page background, matching the team section. */
+.cms .cms-members-card {
+  border-color: transparent;
+  border-style: solid;
+  background: transparent;
+}
+.cms .cms-advertising-list {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.cms .cms-admin-search-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.cms .cms-admin-search {
+  width: min(330px, 100%);
+  min-width: 0;
+  height: 46px;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #443838;
+}
+.cms .cms-admin-search:focus-within {
+  border-bottom-color: #cc0000;
+}
+.cms .cms-admin-search > span {
+  color: #b93535;
+  font-size: 19px;
+}
+.cms .cms-admin-search > input,
+.cms .cms-admin-search > input:not([type="checkbox"]):not([type="range"]):not([type="file"]):focus {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 10px;
+  color: #fff;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 400;
+}
+.cms .cms-admin-search input::placeholder {
+  color: #9d9494;
+  opacity: 1;
+}
+.cms .cms-members-tools > .cms-admin-search {
+  width: 100%;
+}
+.cms .cms-list .cms-partner-status {
+  display: block;
+  margin-top: 10px;
+}
+.cms .cms-content-edit:has(.cms-partner-status) strong {
+  margin-top: 0;
+}
+@media (max-width: 600px) {
+  .cms .cms-admin-search-row > .cms-admin-search {
+    width: 100%;
+  }
+}
+
+.cms-content-start > .cms-slider-editor + .cms-list,
+.cms-content-start > .cms-slider-editor + form {
+  margin-top: 28px;
+}

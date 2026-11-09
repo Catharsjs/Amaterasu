@@ -1,6 +1,9 @@
 "use client";
 
-import { ContentList } from "../lib/cms/content-list";
+import Image from "next/image";
+import { FormattedText } from "../lib/cms/content-views";
+import { localized } from "../lib/cms/content-model";
+import { partnerStatusLabel } from "../lib/cms/partner-status";
 import { usePageCopy, useContent } from "../lib/cms/use-content";
 import { SiteFooter, SiteHeader } from "../site-chrome";
 import { useLanguage } from "../use-language";
@@ -45,6 +48,9 @@ export default function PartnersPage() {
   const { lang } = useLanguage();
   const content = useContent();
   const t = usePageCopy("partners", copy[lang], lang);
+  const partners = content
+    .filter((row) => row.kind === "sponsors" && row.visible && row.data.partnerPage !== false)
+    .sort((a, b) => a.sortOrder - b.sortOrder || Math.abs(a.id) - Math.abs(b.id));
 
   return (
     <>
@@ -56,28 +62,55 @@ export default function PartnersPage() {
           <p>{t.intro}</p>
         </section>
 
-        <section className="partner-slot-section">
-          <div className="partner-slot-copy">
-            <p className="kicker">01 / {t.slot}</p>
-            <h2>{t.yourLogo}</h2>
-            <p>{t.slotText}</p>
-          </div>
-          <div className="partner-placeholder" aria-hidden="true">
-            <span>?</span>
-            <span>?</span>
-            <span>?</span>
-            <b>
-              YOUR
-              <br />
-              LOGO
-            </b>
-          </div>
-        </section>
+        {partners.length ? (
+          partners.map((partner) => (
+            <section className="partner-slot-section partner-published-section" key={partner.id}>
+              <div className="partner-slot-copy">
+                <p className="kicker">{partnerStatusLabel(partner.data.status, lang)}</p>
+                <h2>{String(partner.data.name || "")}</h2>
+                <FormattedText text={localized(partner.data, "description", lang)} />
+              </div>
+              <a
+                className="partner-published-banner"
+                href={String(partner.data.url || "/partners")}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={String(partner.data.name || "")}
+              >
+                <Image
+                  src={String(partner.data.imageUrl || "/assets/amaterasu-logo-vector.svg")}
+                  alt={String(partner.data.name || "")}
+                  width={600}
+                  height={300}
+                  unoptimized
+                />
+              </a>
+            </section>
+          ))
+        ) : (
+          <section className="partner-slot-section">
+            <div className="partner-slot-copy">
+              <p className="kicker">{t.slot}</p>
+              <h2>{t.yourLogo}</h2>
+              <p>{t.slotText}</p>
+            </div>
+            <div className="partner-placeholder" aria-hidden="true">
+              <span>?</span>
+              <span>?</span>
+              <span>?</span>
+              <b>
+                YOUR
+                <br />
+                LOGO
+              </b>
+            </div>
+          </section>
+        )}
 
         <section className="partner-collab">
           <div className="collab-orbit orbit-a" aria-hidden="true" />
           <div className="collab-orbit orbit-b" aria-hidden="true" />
-          <p className="kicker">02 / {t.label}</p>
+          <p className="kicker">{t.label}</p>
           <div className="collab-lockup" aria-label="Amaterasu and future partner">
             <div className="collab-brand">
               <img src="/assets/amaterasu-logo-vector.svg" alt={t.logoAlt} />
@@ -100,7 +133,6 @@ export default function PartnersPage() {
           </a>
           <small>{t.note}</small>
         </section>
-        <ContentList kind="sponsors" />
       </main>
       <SiteFooter />
     </>

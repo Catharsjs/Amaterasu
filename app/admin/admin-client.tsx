@@ -35,6 +35,9 @@ import { NewsTitleField, NewsDescriptionEditor } from "./text-editor";
 import { newsId, newsMatchesQuery } from "../lib/cms/news-localization";
 import { DateField } from "./date-field";
 import { DeleteContentButton } from "./delete-content-button";
+import { AdminSearch } from "./admin-search";
+import { PartnerSliderEditor } from "./partner-slider-editor";
+import { sliderLayoutKind } from "../lib/cms/partner-slider-layout";
 
 type Language = "uk" | "en";
 const pageLabels: Record<string, string> = {
@@ -76,7 +79,7 @@ function emptyRecord(kind: string): ContentRecord {
           ]),
         ),
     ),
-    visible: false,
+    visible: kind === "sponsors",
     sortOrder: 0,
     updatedAt: "",
   };
@@ -193,7 +196,11 @@ export default function AdminClient({
     .filter(
       (item) =>
         item.kind === kind &&
-        (kind !== "news" || newsMatchesQuery({ ...item.data, id: item.id }, newsQuery)),
+        (kind === "news"
+          ? newsMatchesQuery({ ...item.data, id: item.id }, newsQuery)
+          : `${item.id} ${newsId(item.id)} ${Object.values(item.data).join(" ")}`
+              .toLocaleLowerCase()
+              .includes(newsQuery.trim().toLocaleLowerCase())),
     )
     .sort((a, b) =>
       kind === "news"
@@ -317,6 +324,7 @@ export default function AdminClient({
 
   function changeSection(next: string) {
     if (busy) return;
+    setNewsQuery("");
     router.push(adminPath(next), { scroll: false });
   }
   function openRecord(item?: ContentRecord) {
@@ -871,7 +879,33 @@ export default function AdminClient({
                 </button>
               )}
             </div>
+            {!editing && kind !== "settings" && (
+              <div className="cms-admin-search-row">
+                <AdminSearch
+                  value={newsQuery}
+                  onChange={setNewsQuery}
+                  label={t(kind === "news" ? "Пошук новини" : "Пошук контенту")}
+                  placeholder={t("Назва або ID, наприклад #000123")}
+                />
+              </div>
+            )}
             <div className="cms-content-start">
+              {kind === "sponsors" && loaded && (
+                <PartnerSliderEditor
+                  key={editing ? "partner-editor" : "partner-list"}
+                  records={availableRecords}
+                  preview={preview}
+                  startEditing={editing}
+                  externalBusy={busy}
+                  onBusyChange={setBusy}
+                  onSaved={(saved) =>
+                    setRecords((previous) => [
+                      ...previous.filter((row) => row.kind !== sliderLayoutKind),
+                      saved,
+                    ])
+                  }
+                />
+              )}
               {kind === "settings" && route.mode === "list" ? (
                 renderSocialLinks()
               ) : editing && !record ? (
@@ -889,31 +923,13 @@ export default function AdminClient({
                 </div>
               ) : !record ? (
                 <>
-                  {kind === "news" && (
-                    <div className="cms-news-search-card">
-                      <label className="cms-field cms-news-search">
-                        <span>{t("Пошук новини")}</span>
-                        <input
-                          value={newsQuery}
-                          onChange={(event) => setNewsQuery(event.target.value)}
-                          placeholder={t("Назва або ID, наприклад #000123")}
-                        />
-                      </label>
-                    </div>
-                  )}
                   {kind === "news" && items.length > 0 && (
                     <p className="cms-news-count">
                       {items.length}
                       {t(" матеріалів")}
                     </p>
                   )}
-                  <div
-                    className={
-                      kind === "sponsors" && items.length
-                        ? "cms-list cms-partner-list-card"
-                        : "cms-list"
-                    }
-                  >
+                  <div className="cms-list">
                     {items.map((item) => (
                       <div className="cms-content-row" key={item.id}>
                         <button
@@ -926,12 +942,21 @@ export default function AdminClient({
                             {kind === "news" && (
                               <span className="cms-news-id">{newsId(item.id)}</span>
                             )}
-                            <small>{item.visible ? t("ВИДИМИЙ НА САЙТІ") : t("ПРИХОВАНИЙ")}</small>
+                            {kind !== "sponsors" && (
+                              <small>
+                                {item.visible ? t("ВИДИМИЙ НА САЙТІ") : t("ПРИХОВАНИЙ")}
+                              </small>
+                            )}
                             <strong>
                               {item.kind === "team"
                                 ? memberName(item.data as Partial<Member> & { name?: string })
                                 : String(item.data.titleUk || item.data.name || label)}
                             </strong>
+                            {kind === "sponsors" && (
+                              <small className="cms-partner-status">
+                                {t(item.visible ? "Загальнодоступно" : "Прихований")}
+                              </small>
+                            )}
                           </div>
                           <span>{t("Редагувати ↗")}</span>
                         </button>

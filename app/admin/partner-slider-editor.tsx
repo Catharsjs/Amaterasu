@@ -30,6 +30,7 @@ export function PartnerSliderEditor({
   externalBusy = false,
   onSubmitAll,
   hidePublication = false,
+  onBusyChange,
 }: {
   records: ContentRecord[];
   preview: boolean;
@@ -41,6 +42,7 @@ export function PartnerSliderEditor({
   externalBusy?: boolean;
   onSubmitAll?: () => void;
   hidePublication?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const { t } = useAdminTranslation(),
     { workspace, setWorkspace } = useDraftSession();
@@ -49,11 +51,14 @@ export function PartnerSliderEditor({
     [notice, setNotice] = useState(""),
     [editing, setEditing] = useState(startEditing);
   const saving = useRef(false);
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
   const saved = records.find((row) => row.kind === sliderLayoutKind),
     draft = workspace.drafts[draftKey];
   const slots = readSliderSlots((draft || saved)?.data.slotsJson),
     slot = slots[selected],
-    publish = draft?.data.publish === true;
+    publish = (draft || saved)?.data.publish === true;
   const item = resolveSliderItems(slots, records)[selected];
   const serialized = JSON.stringify(slots);
   const changed =

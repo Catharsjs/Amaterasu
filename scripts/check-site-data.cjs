@@ -142,6 +142,56 @@ async function main() {
   assert.ok(html.includes('href="/admin"'));
   assert.ok(html.includes('href="/news/published-story"'));
 
+  const PartnersPage = load("app/partners/page.tsx").default;
+  const renderPartners = (partners) =>
+    renderToString(
+      React.createElement(
+        SiteDataProvider,
+        { initialData: { ...initialData, records: partners } },
+        React.createElement(PartnersPage),
+      ),
+    );
+  const emptyPartners = renderPartners([]);
+  assert.equal((emptyPartners.match(/class="partner-placeholder"/g) || []).length, 1);
+  assert.equal((emptyPartners.match(/class="partner-collab"/g) || []).length, 1);
+  assert.ok(!emptyPartners.includes("01 /"));
+  assert.ok(!emptyPartners.includes("02 /"));
+  const partner = (id, name, overrides = {}) => ({
+    id,
+    kind: "sponsors",
+    visible: true,
+    sortOrder: id,
+    updatedAt: "",
+    data: {
+      name,
+      status: "official",
+      imageUrl: "/assets/test.png",
+      url: "https://example.com",
+      descriptionUk: "About " + name,
+      partnerPage: true,
+    },
+    ...overrides,
+  });
+  const populatedPartners = renderPartners([
+    partner(1, "First partner"),
+    partner(2, "Second partner"),
+    partner(3, "Hidden partner", { visible: false }),
+    partner(4, "Slider only", { data: { name: "Slider only", partnerPage: false } }),
+  ]);
+  assert.equal(
+    (populatedPartners.match(/class="partner-slot-section partner-published-section"/g) || [])
+      .length,
+    2,
+  );
+  assert.ok(!populatedPartners.includes('class="partner-placeholder"'));
+  assert.ok(!populatedPartners.includes("Hidden partner"));
+  assert.ok(!populatedPartners.includes("Slider only"));
+  assert.equal((populatedPartners.match(/class="partner-collab"/g) || []).length, 1);
+  assert.ok(
+    populatedPartners.indexOf("Second partner") <
+      populatedPartners.indexOf('class="partner-collab"'),
+  );
+
   // Navigation and failed revalidation must not clear the already visible snapshot.
   let state,
     effect,

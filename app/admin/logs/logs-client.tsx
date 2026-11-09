@@ -5,6 +5,7 @@ import { useLanguage } from "../../use-language";
 import type { EffectiveRole } from "../../lib/access";
 import { readPreviewAudit, type AuditEntry, type AuditAction } from "../../lib/cms/audit";
 import { AdminSidebar } from "../admin-sidebar";
+import { AdminSearch } from "../admin-search";
 import { memberPages } from "../members/member-list";
 
 export default function LogsClient({
@@ -151,17 +152,15 @@ export default function LogsClient({
               )}
               <div className="cms-members-card cms-audit-card">
                 <div className="cms-members-tools cms-audit-tools">
-                  <label className="cms-field">
-                    <input
-                      value={query}
-                      aria-label={copy("Пошук у логах", "Search logs")}
-                      placeholder={copy("Автор або назва запису", "Author or record name")}
-                      onChange={(event) => {
-                        setQuery(event.target.value);
-                        setPage(1);
-                      }}
-                    />
-                  </label>
+                  <AdminSearch
+                    value={query}
+                    label={copy("Пошук у логах", "Search logs")}
+                    placeholder={copy("Автор або назва запису", "Author or record name")}
+                    onChange={(value) => {
+                      setQuery(value);
+                      setPage(1);
+                    }}
+                  />
                   <select
                     aria-label={copy("Дія", "Action")}
                     value={action}

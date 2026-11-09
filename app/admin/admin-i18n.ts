@@ -4,6 +4,9 @@ import { useLanguage, type Lang } from "../use-language";
 
 // Interface copy only. Never pass record values or editor content to this function.
 const english: Record<string, string> = {
+  "Пошук контенту": "Search content",
+  "Пошук реклами": "Search advertising",
+  "За цим запитом нічого не знайдено": "No results match this search",
   Реклама: "Advertising",
   "Додати рекламу": "Add advertising",
   Чернетка: "Draft",
