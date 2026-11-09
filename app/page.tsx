@@ -21,7 +21,6 @@ type PostItem = {
   excerptEn: string;
   imageUrl: string;
   date: string;
-  replies: number;
   accent: string;
 };
 
@@ -157,7 +156,6 @@ export default function Home() {
     excerptEn: newsText(post, "en").excerpt,
     imageUrl: post.imageUrl,
     slug: post.slug,
-    replies: post.comments,
     accent: "",
     date: post.publishedAt
       ? new Date(post.publishedAt).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", {
@@ -310,7 +308,7 @@ export default function Home() {
           </div>
           <div className="news-grid">
             {posts.length ? (
-              posts.map((p, i) => (
+              posts.map((p) => (
                 <article className="news-card" key={p.slug}>
                   <div className={`news-art ${p.accent}`}>
                     {p.imageUrl ? (
@@ -325,23 +323,16 @@ export default function Home() {
                     ) : (
                       <AtomMark small />
                     )}
-                    <span>0{i + 1}</span>
                   </div>
                   <div className="news-copy">
                     <div>
-                      <b>{p.tag}</b>
+                      {p.tag !== "amaterasu" && <b>{p.tag}</b>}
                       <span>{p.date}</span>
                     </div>
                     <h3>
                       <Link href={`/news/${p.slug}`}>{lang === "uk" ? p.titleUk : p.titleEn}</Link>
                     </h3>
                     <p className="news-card-excerpt">{lang === "uk" ? p.excerptUk : p.excerptEn}</p>
-                    <footer>
-                      <span>AMATERASU TEAM</span>
-                      <span>
-                        ◌ {p.replies} {t.replies}
-                      </span>
-                    </footer>
                   </div>
                 </article>
               ))

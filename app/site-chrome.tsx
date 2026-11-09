@@ -32,7 +32,13 @@ const chromeCopy = {
 
 function Brand() {
   return (
-    <Link className="brand" href="/#top" aria-label="Amaterasu Esports">
+    <Link
+      className="brand"
+      href="/"
+      scroll={false}
+      onNavigate={scrollToPageTop}
+      aria-label="Amaterasu Esports"
+    >
       <span className="atom-mark atom-small" aria-hidden="true">
         <img src="/assets/amaterasu-logo-lockup.svg" alt="" />
       </span>
@@ -131,6 +137,17 @@ function isCompactHeader() {
   return window.matchMedia(compactHeaderQuery).matches;
 }
 
+function scrollToPageTop() {
+  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+}
+
+// The root layout keeps this animation mounted across page navigation.
+export function SitePartnerBar() {
+  const { lang } = useLanguage();
+  const content = useContent();
+  return <PartnerSliderBar records={content} label={chromeCopy[lang].partners} />;
+}
+
 export function SiteHeader({
   previewUser,
 }: { previewUser?: { nickname: string; displayName: string } } = {}) {
@@ -144,8 +161,11 @@ export function SiteHeader({
   const headerRef = useRef<HTMLElement>(null),
     menuButton = useRef<HTMLButtonElement>(null);
   const navigationId = useId();
-  const content = useContent();
   const t = chromeCopy[lang];
+  const navigate = () => {
+    setMenu(false);
+    scrollToPageTop();
+  };
   useEffect(() => {
     const dismiss = (event: PointerEvent) => {
       if (!(event.target instanceof Element)) return;
@@ -180,7 +200,6 @@ export function SiteHeader({
 
   return (
     <>
-      <PartnerSliderBar records={content} label={t.partners} />
       <header ref={headerRef} className={scrolled ? "site-header scrolled" : "site-header"}>
         <Brand />
         <nav
@@ -189,7 +208,7 @@ export function SiteHeader({
           inert={compact && !menu}
           aria-label={t.mobile}
         >
-          <Link href="/#top" onClick={() => setMenu(false)}>
+          <Link href="/" scroll={false} onNavigate={navigate}>
             {lang === "uk" ? "Головна" : "Home"}
           </Link>
           {t.nav.map((item, index) => (
@@ -206,13 +225,14 @@ export function SiteHeader({
                         ? "/partners"
                         : "/about"
               }
-              onClick={() => setMenu(false)}
+              scroll={false}
+              onNavigate={navigate}
             >
               {item}
             </Link>
           ))}
           {consoleAvailable && (
-            <Link href="/admin" onClick={() => setMenu(false)}>
+            <Link href="/admin" scroll={false} onNavigate={navigate}>
               {t.console}
             </Link>
           )}
@@ -220,7 +240,12 @@ export function SiteHeader({
             {lang === "uk" ? "UA / EN" : "EN / UA"}
           </button>
           {!authenticated && !previewUser && (
-            <Link className="mobile-account-link" href={accountHref} onClick={() => setMenu(false)}>
+            <Link
+              className="mobile-account-link"
+              href={accountHref}
+              scroll={false}
+              onNavigate={navigate}
+            >
               <SignInIcon />
               <span>{accountLabel}</span>
             </Link>
@@ -234,7 +259,7 @@ export function SiteHeader({
           {authenticated || previewUser ? (
             <AccountMenu preview={Boolean(previewUser)} lang={lang} />
           ) : (
-            <Link className="login" href={accountHref}>
+            <Link className="login" href={accountHref} scroll={false} onNavigate={navigate}>
               <SignInIcon />
               <span>{accountLabel}</span>
             </Link>

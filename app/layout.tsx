@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { LanguageProvider } from "./use-language";
 import { SiteDataProvider } from "./site-data";
+import { SitePartnerBar } from "./site-chrome";
+import { NavigationScrollReset } from "./navigation-scroll-reset";
 import { readPublicContent, readPublicNews } from "./lib/cms/public-data";
 import { getCurrentUser } from "./lib/auth";
 import { canAccessAdmin, effectiveRole } from "./lib/access";
@@ -54,7 +56,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       </head>
       <body>
         <LanguageProvider initialLanguage={lang}>
-          <SiteDataProvider initialData={initialData}>{children}</SiteDataProvider>
+          <SiteDataProvider initialData={initialData}>
+            <NavigationScrollReset />
+            <SitePartnerBar />
+            {children}
+          </SiteDataProvider>
         </LanguageProvider>
       </body>
     </html>

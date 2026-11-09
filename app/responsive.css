@@ -615,6 +615,9 @@ footer#footer > p {
   .news-page .forum-news-card {
     grid-template-columns: minmax(0, 1fr);
   }
+  .news-page .forum-news-image {
+    --news-image-fade-direction: 180deg;
+  }
   .article-page .article-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;

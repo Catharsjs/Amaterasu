@@ -1,5 +1,3 @@
-import "./brand-wordmark.css";
-
 export function BrandWordmark() {
   return (
     <span className="brand-wordmark" aria-label="Amaterasu Esports">

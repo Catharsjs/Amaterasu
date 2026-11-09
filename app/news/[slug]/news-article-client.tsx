@@ -12,7 +12,6 @@ import Image from "next/image";
 const articleCopy = {
   uk: {
     back: "Усі новини",
-    author: "Автор",
     published: "Опубліковано",
     source: "Джерело",
     notFound: "Новину не знайдено",
@@ -21,7 +20,6 @@ const articleCopy = {
   },
   en: {
     back: "All news",
-    author: "Author",
     published: "Published",
     source: "Source",
     notFound: "Story not found",
@@ -93,7 +91,7 @@ export default function NewsArticleClient({
             </Link>
           )}
           <div className="article-meta">
-            <b>{categoryName(post.category, lang)}</b>
+            {post.category !== "amaterasu" && <b>{categoryName(post.category, lang)}</b>}
             <span>{date}</span>
             {previewPost && <i>{lang === "uk" ? "Попередній перегляд" : "Preview"}</i>}
             {post.sample && <i>{feedLabels.sample}</i>}
@@ -114,19 +112,12 @@ export default function NewsArticleClient({
 
         <section className="article-layout">
           <aside className="article-facts">
-            <span>
-              {t.author}
-              <b>AMATERASU TEAM</b>
-            </span>
             {!previewPost && (
               <span>
                 {t.published}
                 <b>{date}</b>
               </span>
             )}
-            <span className="article-counts">
-              ♥ {post.reactions} · ◌ {post.comments}
-            </span>
           </aside>
           <article className="article-content">
             <FormattedText text={body} />

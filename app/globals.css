@@ -2851,7 +2851,7 @@ footer#footer .socials {
   display: grid;
   grid-template-columns: minmax(290px, 39%) minmax(0, 1fr);
   border: 1px solid #2c2323;
-  background: #0d0909;
+  background: #0c0808;
   overflow: hidden;
   transition: 0.25s;
 }
@@ -2861,6 +2861,7 @@ footer#footer .socials {
   box-shadow: 0 16px 50px #0008;
 }
 .forum-news-image {
+  --news-image-fade-direction: 90deg;
   position: relative;
   min-height: 270px;
   background-position: center;
@@ -2871,16 +2872,16 @@ footer#footer .socials {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, #08050599, transparent 55%);
-}
-.forum-news-image > span {
-  position: absolute;
-  left: 22px;
-  bottom: 19px;
-  z-index: 1;
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  color: #fff;
+  background: linear-gradient(
+    var(--news-image-fade-direction),
+    #0c080800 15%,
+    #0c08080a 30%,
+    #0c080829 45%,
+    #0c080866 62%,
+    #0c0808ad 78%,
+    #0c0808e6 92%,
+    #0c0808 100%
+  );
 }
 .forum-news-body {
   padding: 28px 32px 24px;
@@ -3076,10 +3077,6 @@ footer#footer .socials {
 .news-search input::placeholder {
   color: #9d9494;
   opacity: 1;
-}
-.forum-news-image > span {
-  font-size: 12px;
-  font-weight: 700;
 }
 .forum-news-meta {
   font-size: 11px;

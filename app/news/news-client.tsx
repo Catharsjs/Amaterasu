@@ -39,7 +39,7 @@ export default function NewsClient() {
         <section className="news-feed-shell">
           <div className="news-toolbar">
             <div className="news-filters">
-              {["all", "amaterasu", "tournaments", "community"].map((item) => (
+              {["all", "tournaments", "community"].map((item) => (
                 <button
                   key={item}
                   className={filter === item ? "active" : ""}
@@ -62,7 +62,7 @@ export default function NewsClient() {
 
           <div className="forum-feed">
             {filtered.length ? (
-              filtered.map((post, index) => {
+              filtered.map((post) => {
                 const { title, excerpt } = newsText(post, lang);
                 const date = post.publishedAt
                   ? new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-GB", {
@@ -82,29 +82,20 @@ export default function NewsClient() {
                     <div
                       className="forum-news-image"
                       style={{
-                        backgroundImage: `linear-gradient(90deg, transparent 55%, #0c0808 100%), url(${post.imageUrl || "/assets/japanese-landscape.png"})`,
+                        backgroundImage: `url(${post.imageUrl || "/assets/japanese-landscape.png"})`,
                       }}
-                    >
-                      <span>{String(index + 1).padStart(2, "0")}</span>
-                    </div>
+                    />
                     <div className="forum-news-body">
                       <div className="forum-news-meta">
-                        <b>{categoryName(post.category, lang)}</b>
+                        {post.category !== "amaterasu" && (
+                          <b>{categoryName(post.category, lang)}</b>
+                        )}
                         <span>{date}</span>
                         {post.sample && <i>{t.sample}</i>}
                       </div>
                       <h2>{title}</h2>
                       <p>{excerpt}</p>
                       <footer>
-                        <span>AMATERASU TEAM</span>
-                        <div>
-                          <span>
-                            ♥ {post.reactions} {t.reactions}
-                          </span>
-                          <span>
-                            ◌ {post.comments} {t.comments}
-                          </span>
-                        </div>
                         <strong>
                           {t.read}
                           <span>↗</span>
