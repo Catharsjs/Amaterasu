@@ -59,6 +59,7 @@ const copy = {
     newsEmptySub: "Перші офіційні матеріали Amaterasu з’являться тут після публікації.",
     pantheonKicker: "Зала слави",
     pantheonTitle: "Пантеон",
+    pantheonLink: "Перейти до Пантеону",
     pantheonSub: "Тут назавжди залишаться імена тих, хто підняв перші трофеї Amaterasu.",
     empty: "Перша легенда ще не визначена",
     emptySub: "Можливо, саме твоє ім’я з’явиться тут після наступного фіналу.",
@@ -110,6 +111,7 @@ const copy = {
     newsEmptySub: "The first official Amaterasu stories will appear here once published.",
     pantheonKicker: "Hall of fame",
     pantheonTitle: "Pantheon",
+    pantheonLink: "Go to Pantheon",
     pantheonSub: "The names of those who lift the first Amaterasu trophies will live here forever.",
     empty: "The first legend is yet to be crowned",
     emptySub: "Your name could be here after the next grand final.",
@@ -250,17 +252,18 @@ export default function Home() {
             ))}
           </div>
           <div className="event-list">
-            {visibleEvents.length ? (
-              visibleEvents
-                .slice(0, 2)
-                .map((e) => <EventCard key={e.id} data={e.data} lang={lang} />)
-            ) : (
-              <div className="content-empty">
-                <AtomMark small />
-                <h3>{t.eventsEmpty}</h3>
-                <p>{t.eventsEmptySub}</p>
-              </div>
-            )}
+            {Array.from({ length: 2 }, (_, index) => {
+              const event = visibleEvents[index];
+              return event ? (
+                <EventCard key={event.id} data={event.data} lang={lang} compact />
+              ) : (
+                <div className="content-empty event-placeholder" key={`empty-event-${index}`}>
+                  <AtomMark small />
+                  <h3>{lang === "uk" ? "Подію ще не анонсовано" : "Event yet to be announced"}</h3>
+                  <p>{t.eventsEmptySub}</p>
+                </div>
+              );
+            })}
           </div>
         </section>
 
@@ -354,7 +357,13 @@ export default function Home() {
                 <p className="kicker">03 / {t.pantheonKicker}</p>
                 <h2>{t.pantheonTitle}</h2>
               </div>
-              <p>{t.pantheonSub}</p>
+              <div className="pantheon-heading-actions">
+                <p>{t.pantheonSub}</p>
+                <Link className="text-btn" href="/pantheon">
+                  {t.pantheonLink}
+                  <span>↗</span>
+                </Link>
+              </div>
             </div>
             {content.some((r) => r.kind === "pantheon") ? (
               <ContentList kind="pantheon" />

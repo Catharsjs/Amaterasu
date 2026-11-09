@@ -141,6 +141,48 @@ async function main() {
   assert.ok(!html.includes('href="/login"'));
   assert.ok(html.includes('href="/admin"'));
   assert.ok(html.includes('href="/news/published-story"'));
+  const Home = load("app/page.tsx").default;
+  const renderEvents = (count) =>
+    renderToString(
+      React.createElement(
+        SiteDataProvider,
+        {
+          initialData: {
+            ...initialData,
+            records: Array.from({ length: count }, (_, index) => ({
+              id: index + 1,
+              kind: "events",
+              visible: true,
+              sortOrder: index,
+              updatedAt: "",
+              data: {
+                name: `Tournament ${index + 1}`,
+                status: "upcoming",
+                descriptionUk: "Full event description",
+                prize: "1000",
+              },
+            })),
+          },
+        },
+        React.createElement(Home),
+      ),
+    );
+  for (const count of [0, 1, 2, 3]) {
+    const home = renderEvents(count);
+    assert.equal(
+      (home.match(/class="content-event-card content-event-card-compact"/g) || []).length,
+      Math.min(2, count),
+    );
+    assert.equal(
+      (home.match(/class="content-empty event-placeholder"/g) || []).length,
+      Math.max(0, 2 - count),
+    );
+    if (count)
+      assert.ok(
+        home.includes('class="compact-event-description"'),
+        "Full descriptions remain accessible through the disclosure",
+      );
+  }
 
   const PartnersPage = load("app/partners/page.tsx").default;
   const renderPartners = (partners) =>
@@ -179,8 +221,11 @@ async function main() {
     partner(4, "Slider only", { data: { name: "Slider only", partnerPage: false } }),
   ]);
   assert.equal(
-    (populatedPartners.match(/class="partner-slot-section partner-published-section"/g) || [])
-      .length,
+    (
+      populatedPartners.match(
+        /class="partner-slot-section partner-published-section(?: partner-published-section-reversed)?"/g,
+      ) || []
+    ).length,
     2,
   );
   assert.ok(!populatedPartners.includes('class="partner-placeholder"'));

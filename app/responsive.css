@@ -9,6 +9,19 @@
 html {
   scroll-padding-top: calc(var(--site-chrome-height) + 20px);
 }
+@media (min-width: 901px) {
+  .partners-page .partner-published-section-reversed {
+    grid-template-columns: minmax(420px, 1.15fr) minmax(0, 0.85fr);
+  }
+  .partner-published-section-reversed > .partner-slot-copy {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .partner-published-section-reversed > .partner-published-banner {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
 .site-header {
   top: var(--partner-bar-height);
 }
@@ -745,11 +758,14 @@ footer#footer > p {
   .news-masthead h1,
   .article-hero h1,
   .history-hero h1,
-  .partners-hero h1,
   .about-hero-copy h1,
   .events-hero h1 {
     font-size: clamp(32px, 9vw, 50px);
     line-height: 1.05;
+  }
+  .partners-page .partners-hero {
+    padding: 32px 20px;
+    gap: 20px;
   }
   .news-feed-shell {
     padding: 24px 20px 60px;

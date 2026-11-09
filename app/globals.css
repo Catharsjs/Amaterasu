@@ -468,8 +468,8 @@ button {
   margin-left: 5px;
 }
 .event-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .event-card {
   display: grid;
@@ -588,7 +588,8 @@ button {
 .news-section .kicker {
   color: #7e7474;
 }
-.news-section .section-head > div:last-child {
+.news-section .section-head > div:last-child,
+.pantheon-heading-actions {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -3834,14 +3835,13 @@ footer#footer > p {
   color: #f5f1f1;
 }
 .partners-hero {
-  min-height: 560px;
-  padding: 105px max(7vw, calc((100vw - 1320px) / 2)) 90px;
+  padding: 56px max(7vw, calc((100vw - 1320px) / 2));
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 430px);
-  align-items: end;
-  gap: 55px;
+  align-items: center;
+  gap: 20px 40px;
   background:
-    radial-gradient(circle at 78% 10%, #471010 0, transparent 34%),
+    radial-gradient(circle at 78% 10%, #2a0c0c 0, transparent 34%),
     linear-gradient(180deg, #0d0808, #080505);
   border-bottom: 1px solid #302525;
 }
@@ -3854,15 +3854,15 @@ footer#footer > p {
 .partners-hero h1 {
   max-width: 930px;
   margin: 0;
-  font-size: clamp(52px, 7vw, 108px);
-  line-height: 0.88;
-  letter-spacing: -0.06em;
+  font-size: clamp(32px, 3.5vw, 56px);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
 }
 .partners-hero > p:last-child {
   margin: 0;
   color: #c0b7b7;
-  font-size: 17px;
-  line-height: 1.75;
+  font-size: 15px;
+  line-height: 1.65;
 }
 .partner-slot-section {
   width: min(1220px, 90vw);
@@ -4058,8 +4058,8 @@ footer#footer > p {
   }
   .partners-hero {
     grid-template-columns: 1fr;
-    min-height: 520px;
-    padding-top: 80px;
+    padding-top: 40px;
+    padding-bottom: 40px;
   }
   .partner-slot-section {
     grid-template-columns: 1fr;
@@ -4088,10 +4088,10 @@ footer#footer > p {
 }
 @media (max-width: 600px) {
   .partners-hero {
-    padding: 70px 6vw;
+    padding: 32px 6vw;
   }
   .partners-hero h1 {
-    font-size: 48px;
+    font-size: clamp(28px, 7.5vw, 38px);
   }
   .partners-hero > p:last-child {
     font-size: 15px;

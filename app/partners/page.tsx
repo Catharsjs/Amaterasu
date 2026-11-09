@@ -63,8 +63,11 @@ export default function PartnersPage() {
         </section>
 
         {partners.length ? (
-          partners.map((partner) => (
-            <section className="partner-slot-section partner-published-section" key={partner.id}>
+          partners.map((partner, index) => (
+            <section
+              className={`partner-slot-section partner-published-section${index % 2 === 1 ? " partner-published-section-reversed" : ""}`}
+              key={partner.id}
+            >
               <div className="partner-slot-copy">
                 <p className="kicker">{partnerStatusLabel(partner.data.status, lang)}</p>
                 <h2>{String(partner.data.name || "")}</h2>

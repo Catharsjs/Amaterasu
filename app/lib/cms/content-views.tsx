@@ -186,9 +186,18 @@ export function MemberProfile({
     </article>
   );
 }
-export function EventCard({ data, lang }: { data: ContentData; lang: Language }) {
+export function EventCard({
+  data,
+  lang,
+  compact = false,
+}: {
+  data: ContentData;
+  lang: Language;
+  compact?: boolean;
+}) {
+  const description = localized(data, "description", lang);
   return (
-    <article className="content-event-card">
+    <article className={`content-event-card${compact ? " content-event-card-compact" : ""}`}>
       {data.bannerUrl && (
         <Photo
           className="event-banner"
@@ -212,9 +221,15 @@ export function EventCard({ data, lang }: { data: ContentData; lang: Language })
         {eventSchedule(data, lang)}
         {data.startDate && <small>{lang === "uk" ? "Час за Києвом" : "Kyiv time"}</small>}
       </p>
-      {localized(data, "description", lang) && (
-        <FormattedText text={localized(data, "description", lang)} />
-      )}{" "}
+      {description &&
+        (compact ? (
+          <details className="compact-event-description">
+            <summary>{lang === "uk" ? "Докладніше про подію" : "About this event"}</summary>
+            <FormattedText text={description} />
+          </details>
+        ) : (
+          <FormattedText text={description} />
+        ))}
       {data.prize && (
         <div className="content-event-prize">
           <span>{lang === "uk" ? "Призовий фонд" : "Prize pool"}</span>
@@ -278,16 +293,22 @@ export function PantheonCard({
   const members = achievementPlayers(readRoster(data.rosterJson));
   return (
     <article className="content-pantheon-card">
-      {data.imageUrl && (
-        <Photo
-          className="pantheon-team-logo"
-          src={String(data.imageUrl)}
-          alt={String(data.name || "")}
-        />
-      )}
-      <p className="kicker">{localized(data, "tournament", lang)}</p>
-      <h3>{String(lang === "en" ? data.nameEn || data.name || "" : data.name || "")}</h3>
-      <strong className="pantheon-title">{localized(data, "title", lang)}</strong>
+      <header className="pantheon-achievement-heading">
+        <div className="pantheon-team-lockup">
+          {data.imageUrl && (
+            <Photo
+              className="pantheon-team-logo"
+              src={String(data.imageUrl)}
+              alt={String(data.name || "")}
+            />
+          )}
+          <div className="pantheon-team-copy">
+            <h3>{String(lang === "en" ? data.nameEn || data.name || "" : data.name || "")}</h3>
+            <strong className="pantheon-title">{localized(data, "title", lang)}</strong>
+          </div>
+        </div>
+        <p className="kicker pantheon-tournament-name">{localized(data, "tournament", lang)}</p>
+      </header>
       <div className="pantheon-roster">
         {members.map((member) => (
           <TeamCard

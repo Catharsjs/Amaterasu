@@ -103,7 +103,7 @@ function AccountMenu({ preview, lang }: { preview: boolean; lang: string }) {
           <circle cx="16" cy="10" r="5" />
           <path d="M6 28v-3a10 10 0 0 1 20 0v3" />
         </svg>
-        <span>ACCOUNT</span>
+        <span>{lang === "uk" ? "ПРОФІЛЬ" : "ACCOUNT"}</span>
       </summary>
       <div className="header-account-dropdown">
         <Link
