@@ -10,6 +10,39 @@ import {
   publishedSliderSlots,
 } from "../../../lib/cms/partner-slider-layout";
 import { writeAudit } from "../../../lib/cms/audit-server";
+export async function DELETE(request: Request) {
+  const user = await getCurrentUser();
+  if (!user || !canManageSection(effectiveRole(user.email, user.role), "advertising"))
+    return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+  if (!hasValidRequestOrigin(request))
+    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
+  try {
+    const { id } = await request.json();
+    if (!Number.isSafeInteger(id) || id < 1)
+      return Response.json({ error: "Некоректний запис." }, { status: 400 });
+    return await getDb().transaction(async (db) => {
+      await db.execute(sql`select pg_advisory_xact_lock(hashtext('partner-slider-layout'))`);
+      const [row] = await db
+        .select()
+        .from(siteContent)
+        .where(eq(siteContent.kind, sliderLayoutKind))
+        .for("update");
+      if (!row || row.id !== id)
+        return Response.json({ error: "Запис не знайдено." }, { status: 404 });
+      await db.delete(siteContent).where(eq(siteContent.id, row.id));
+      await writeAudit(db, user, {
+        action: "delete",
+        targetKind: "advertising",
+        targetId: row.id,
+        targetName: "Розподіл слотів слайдера",
+      });
+      return Response.json({ ok: true });
+    });
+  } catch {
+    return Response.json({ error: "Не вдалося видалити запис." }, { status: 400 });
+  }
+}
+
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user || !canManageSection(effectiveRole(user.email, user.role), "advertising"))

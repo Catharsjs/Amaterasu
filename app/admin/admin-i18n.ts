@@ -312,6 +312,10 @@ const english: Record<string, string> = {
     "Allow a new tab to open for the preview.",
   "Не вдалося відкрити перегляд.": "Could not open the preview.",
   "Видалити запис назавжди?": "Permanently delete this item?",
+  "Цю дію неможливо скасувати. Матеріал буде видалено із сайту.":
+    "This action cannot be undone. The item will be removed from the website.",
+  "Видалення…": "Deleting…",
+  "Не вдалося видалити запис.": "Could not delete the item.",
   "Матеріал збережено для поточної сесії.": "Content saved for this session.",
   "Не вдалося зберегти матеріал.": "Could not save the content.",
   "Запис видалено.": "Item deleted.",

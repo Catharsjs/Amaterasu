@@ -34,6 +34,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { NewsTitleField, NewsDescriptionEditor } from "./text-editor";
 import { newsId, newsMatchesQuery } from "../lib/cms/news-localization";
 import { DateField } from "./date-field";
+import { DeleteContentButton } from "./delete-content-button";
 
 type Language = "uk" | "en";
 const pageLabels: Record<string, string> = {
@@ -316,11 +317,11 @@ export default function AdminClient({
 
   function changeSection(next: string) {
     if (busy) return;
-    router.push(adminPath(next));
+    router.push(adminPath(next), { scroll: false });
   }
   function openRecord(item?: ContentRecord) {
     if (busy) return;
-    router.push(adminPath(section, item?.id ?? "new"));
+    router.push(adminPath(section, item?.id ?? "new"), { scroll: false });
   }
   function updateRecord(next: ContentRecord) {
     setDrafts((previous) => ({ ...previous, [draftKey]: next }));
@@ -377,17 +378,21 @@ export default function AdminClient({
     setPreviewMember(null);
     setSaveAttempted(false);
     setNotice("");
-    router.push(adminPath(section));
+    router.push(adminPath(section), { scroll: false });
   }
-  async function save(remove = false) {
-    if (!record || busy || operation.current || (!remove && unchanged)) return;
-    if (remove && !window.confirm(t("Видалити запис назавжди?"))) return;
-    if (!remove) {
-      setSaveAttempted(true);
-      if (issues.length) return;
-    }
+  function handleDeleted(item: ContentRecord, next: DraftWorkspace | undefined) {
+    if (next) setWorkspace(next);
+    setRecords((previous) =>
+      previous.filter((row) => row.kind !== item.kind || row.id !== item.id),
+    );
+    if (editing) closeEditor(true);
+    setNotice("Запис видалено.");
+  }
+  async function save() {
+    if (!record || busy || operation.current || unchanged) return;
+    setSaveAttempted(true);
+    if (issues.length) return;
     if (preview) {
-      if (remove) return;
       operation.current = true;
       setBusy(true);
       setNotice("");
@@ -440,7 +445,7 @@ export default function AdminClient({
         setWorkspace(nextWorkspace);
         for (const entry of auditEntries) appendPreviewAudit(entry);
         window.dispatchEvent(new Event("amaterasu-preview-content"));
-        router.push(adminPath(section));
+        router.push(adminPath(section), { scroll: false });
         setNewsQuery("");
         setShowPreview(false);
         setPreviewMember(null);
@@ -459,17 +464,16 @@ export default function AdminClient({
     setNotice("");
     try {
       // Preserve the existing storage schema while editing page translations together.
-      const pending =
-        remove || !isPage ? [record] : [drafts[`${section}-uk`], drafts[`${section}-en`]];
+      const pending = !isPage ? [record] : [drafts[`${section}-uk`], drafts[`${section}-en`]];
       for (const draft of pending) {
         const response = await fetch("/api/admin/content", {
-          method: remove ? "DELETE" : "POST",
+          method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...draft, id: draft.id || undefined }),
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);
-        if (isPage && !remove) {
+        if (isPage) {
           const refreshed = await fetchRecords();
           setRecords(refreshed);
           const saved = refreshed.find((row) => row.kind === draft.kind);
@@ -478,9 +482,7 @@ export default function AdminClient({
       }
       setRecords(await fetchRecords());
       closeEditor(true);
-      setNotice(
-        remove ? "Запис видалено." : "Збережено. Оновіть сторінку сайту, щоб побачити зміни.",
-      );
+      setNotice("Збережено. Оновіть сторінку сайту, щоб побачити зміни.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Помилка збереження.");
     } finally {
@@ -913,20 +915,40 @@ export default function AdminClient({
                     }
                   >
                     {items.map((item) => (
-                      <button key={item.id} onClick={() => openRecord(item)}>
-                        <div>
-                          {kind === "news" && (
-                            <span className="cms-news-id">{newsId(item.id)}</span>
-                          )}
-                          <small>{item.visible ? t("ВИДИМИЙ НА САЙТІ") : t("ПРИХОВАНИЙ")}</small>
-                          <strong>
-                            {item.kind === "team"
-                              ? memberName(item.data as Partial<Member> & { name?: string })
-                              : String(item.data.titleUk || item.data.name || label)}
-                          </strong>
-                        </div>
-                        <span>{t("Редагувати ↗")}</span>
-                      </button>
+                      <div className="cms-content-row" key={item.id}>
+                        <button
+                          type="button"
+                          className="cms-content-edit"
+                          disabled={busy}
+                          onClick={() => openRecord(item)}
+                        >
+                          <div>
+                            {kind === "news" && (
+                              <span className="cms-news-id">{newsId(item.id)}</span>
+                            )}
+                            <small>{item.visible ? t("ВИДИМИЙ НА САЙТІ") : t("ПРИХОВАНИЙ")}</small>
+                            <strong>
+                              {item.kind === "team"
+                                ? memberName(item.data as Partial<Member> & { name?: string })
+                                : String(item.data.titleUk || item.data.name || label)}
+                            </strong>
+                          </div>
+                          <span>{t("Редагувати ↗")}</span>
+                        </button>
+                        <DeleteContentButton
+                          record={item}
+                          name={
+                            item.kind === "team"
+                              ? memberName(item.data as Partial<Member>)
+                              : String(item.data.titleUk || item.data.name || label)
+                          }
+                          preview={preview}
+                          workspace={workspace}
+                          disabled={busy}
+                          onBusyChange={setBusy}
+                          onDeleted={(next) => handleDeleted(item, next)}
+                        />
+                      </div>
                     ))}
                   </div>
                   {loaded && !items.length && (
@@ -1146,15 +1168,20 @@ export default function AdminClient({
                           ? t("Скасувати")
                           : t("До списку")}
                       </button>
-                      {record.id > 0 && (
-                        <button
-                          className="cms-delete"
-                          type="button"
-                          disabled={preview}
-                          onClick={() => void save(true)}
-                        >
-                          {t("Видалити")}
-                        </button>
+                      {record.id !== 0 && (
+                        <DeleteContentButton
+                          record={record}
+                          name={
+                            record.kind === "team"
+                              ? memberName(record.data as Partial<Member>)
+                              : String(record.data.titleUk || record.data.name || label)
+                          }
+                          preview={preview}
+                          workspace={workspace}
+                          disabled={busy}
+                          onBusyChange={setBusy}
+                          onDeleted={(next) => handleDeleted(record, next)}
+                        />
                       )}
                     </div>
                   </fieldset>

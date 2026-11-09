@@ -45,7 +45,7 @@ export function AdminSidebar({
             onClick={() =>
               !["members", "logs"].includes(item.key) && onNavigate
                 ? onNavigate(item.key)
-                : router.push(item.path)
+                : router.push(item.path, { scroll: false })
             }
           >
             <span>{String(index + 1).padStart(2, "0")}</span>

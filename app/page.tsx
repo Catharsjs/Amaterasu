@@ -148,7 +148,7 @@ export default function Home() {
   const events = content.filter((r) => r.kind === "events");
   const team = content.filter((r) => r.kind === "team");
   const { news } = useSiteData();
-  const posts: (PostItem & { slug: string })[] = news.slice(0, 3).map((post) => ({
+  const posts: (PostItem & { slug: string })[] = news.slice(0, 4).map((post) => ({
     tag: post.category,
     titleUk: post.titleUk,
     titleEn: newsText(post, "en").title,

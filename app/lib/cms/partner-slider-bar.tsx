@@ -41,7 +41,7 @@ export function PartnerSliderBar({ records, label }: { records: ContentRecord[];
             src={item.imageUrl}
             fill
             sizes="(max-width: 600px) calc((100vw - 80px) / 2), (max-width: 900px) calc((100vw - 100px) / 3), 14.2857vw"
-            style={{ objectFit: "cover", objectPosition: "center" }}
+            style={{ objectFit: "contain", objectPosition: "center" }}
             alt={item.name}
             unoptimized
           />

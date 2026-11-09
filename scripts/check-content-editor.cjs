@@ -2835,6 +2835,29 @@ assert.equal(config.collections.news.fields.length, 5);
     adminRequest("partner-slider", "POST", { slots: autoSlots, publish: false }),
   );
   assert.equal(proxySlider.status, 200, JSON.stringify(await proxySlider.json()));
+  const removableSlider = {
+    id: 901,
+    kind: "partner-slider",
+    data: { slotsJson: JSON.stringify(autoSlots), publish: true },
+    visible: true,
+    sortOrder: 0,
+    updatedAt: new Date(),
+  };
+  sliderDbRecords.push(removableSlider);
+  const deletionRequest = (id) => adminRequest("partner-slider", "DELETE", { id });
+  const beforeDeletion = writes.length;
+  for (const id of [0, -1, "901", 1.5, Number.MAX_SAFE_INTEGER + 1])
+    assert.equal((await sliderApi.DELETE(deletionRequest(id))).status, 400);
+  assert.equal((await sliderApi.DELETE(deletionRequest(902))).status, 404);
+  assert.equal(writes.length, beforeDeletion, "Invalid and stale IDs cannot delete another slider");
+  failAudit = true;
+  assert.equal((await sliderApi.DELETE(deletionRequest(901))).status, 400);
+  assert.equal(writes.length, beforeDeletion, "A failed audit rolls deletion back");
+  failAudit = false;
+  assert.equal((await sliderApi.DELETE(deletionRequest(901))).status, 200);
+  assert.ok(writes.at(-1).deleted);
+  assert.equal(auditWrites.at(-1).values.action, "delete");
+  assert.equal(auditWrites.at(-1).values.targetId, 901);
   assert.equal(
     (await usersApi.PATCH(adminRequest("users", "PATCH", { email: "", role: "admin" }))).status,
     400,
@@ -2844,6 +2867,7 @@ assert.equal(config.collections.news.fields.length, 5);
     [api.DELETE, "content", "DELETE"],
     [mediaApi.POST, "media", "POST"],
     [sliderApi.POST, "partner-slider", "POST"],
+    [sliderApi.DELETE, "partner-slider", "DELETE"],
     [usersApi.PATCH, "users", "PATCH"],
   ];
   const beforeRejectedWrites = writes.length,
@@ -2869,6 +2893,10 @@ assert.equal(config.collections.news.fields.length, 5);
       );
   }
   authIdentity = previousIdentity;
+  const deletionIdentity = authIdentity;
+  authIdentity = { email: "editor@example.com", role: "editor" };
+  assert.equal((await sliderApi.DELETE(deletionRequest(901))).status, 403);
+  authIdentity = deletionIdentity;
   sliderDbRecords = null;
   testEnvironment.OWNER_EMAIL = previousOwnerEmail;
   delete testEnvironment.PUBLIC_SITE_URL;
@@ -2889,6 +2917,96 @@ assert.equal(config.collections.news.fields.length, 5);
   );
   console.log(
     "PASS: role boundaries, owner-only grants, member pagination, session drafts and content editors.",
+  );
+  const removal = load("app/admin/delete-content.ts");
+  const deleteUi = load("app/admin/delete-content-button.tsx");
+  const deleteCandidate = {
+    id: -501,
+    kind: "news",
+    data: { titleUk: "Remove me" },
+    visible: true,
+    sortOrder: 0,
+    updatedAt: "",
+  };
+  const retainedCandidate = { ...deleteCandidate, id: -502 };
+  const deletionWorkspace = {
+    section: "news",
+    language: "uk",
+    drafts: { "news:-501": deleteCandidate, "news:-502": retainedCandidate },
+    active: { news: "news:-501", team: "news:-502" },
+    savedRecords: [deleteCandidate, retainedCandidate],
+  };
+  let removalRequests = 0;
+  testFetch = async () => {
+    removalRequests++;
+    throw new Error("Preview must stay local");
+  };
+  const cleaned = await removal.deleteContentRecord(deleteCandidate, true, deletionWorkspace);
+  assert.equal(removalRequests, 0);
+  assert.equal(cleaned.savedRecords.length, 1);
+  assert.equal(cleaned.savedRecords[0].id, -502);
+  assert.equal(cleaned.drafts["news:-501"], undefined);
+  assert.equal(cleaned.active.news, undefined);
+  assert.equal(
+    deletionWorkspace.savedRecords.length,
+    2,
+    "Deleting must not mutate the old snapshot",
+  );
+
+  state = [];
+  cursor = 0;
+  let deletionCallbacks = 0;
+  const deleteProps = {
+    record: { ...deleteCandidate, id: 501 },
+    name: "Remove me",
+    preview: false,
+    workspace: deletionWorkspace,
+    onDeleted: () => deletionCallbacks++,
+  };
+  const renderDelete = () => {
+    cursor = 0;
+    return deleteUi.DeleteContentButton(deleteProps);
+  };
+  let deleteTree = renderDelete();
+  all(deleteTree, (node) =>
+    node.props.className?.includes("cms-delete-trigger"),
+  )[0].props.onClick();
+  deleteTree = renderDelete();
+  all(deleteTree, (node) => node.type === "dialog")[0].props.onCancel({ preventDefault() {} });
+  assert.equal(state[0], false);
+  assert.equal(removalRequests, 0, "Opening and cancelling cannot issue a deletion request");
+  all(deleteTree, (node) =>
+    node.props.className?.includes("cms-delete-trigger"),
+  )[0].props.onClick();
+  testFetch = async () => {
+    removalRequests++;
+    return Response.json({ error: "Denied" }, { status: 403 });
+  };
+  deleteTree = renderDelete();
+  const confirmRemoval = all(
+    deleteTree,
+    (node) => node.type === "button" && node.props.className === "cms-primary",
+  )[0];
+  await Promise.all([confirmRemoval.props.onClick(), confirmRemoval.props.onClick()]);
+  assert.equal(removalRequests, 1, "Repeated confirmation must not send duplicate requests");
+  assert.equal(deletionCallbacks, 0);
+  assert.equal(state[0], true, "A failed deletion keeps the dialog open");
+  assert.ok(state[2], "A failed deletion shows an error inside the modal");
+  testFetch = async (url, options) => {
+    assert.equal(url, "/api/admin/content");
+    assert.equal(options.method, "DELETE");
+    assert.equal(JSON.parse(options.body).id, 501);
+    return Response.json({ ok: true });
+  };
+  deleteTree = renderDelete();
+  await all(
+    deleteTree,
+    (node) => node.type === "button" && node.props.className === "cms-primary",
+  )[0].props.onClick();
+  assert.equal(deletionCallbacks, 1);
+  assert.equal(state[0], false);
+  console.log(
+    "PASS: deletion confirmation, cancellation, retry, duplicate request guard, local preview cleanup and audited slider deletion with origin/role checks.",
   );
 })().catch((error) => {
   console.error(error);

@@ -14,6 +14,8 @@ import { PartnerSliderEditor } from "./partner-slider-editor";
 import { useDraftSession } from "./draft-session";
 import type { EditorActions } from "./editor-actions";
 import { adminPath, type AdminRoute } from "./routes";
+import { DeleteContentButton } from "./delete-content-button";
+import type { DraftWorkspace } from "./draft-session";
 export default function AdvertisingClient({
   role,
   preview = false,
@@ -50,7 +52,7 @@ export default function AdvertisingClient({
       const social = await socialActions.current?.save();
       if (social && !social.ok) return;
       const slider = await sliderActions.current.save(social?.workspace);
-      if (slider.ok) router.push(adminPath("advertising"));
+      if (slider.ok) router.push(adminPath("advertising"), { scroll: false });
     } finally {
       saving.current = false;
       setBusy(false);
@@ -60,7 +62,7 @@ export default function AdvertisingClient({
     if (saving.current) return;
     socialActions.current?.cancel();
     sliderActions.current?.cancel();
-    router.push(adminPath("advertising"));
+    router.push(adminPath("advertising"), { scroll: false });
   }
   useEffect(() => {
     if (preview) return;
@@ -107,6 +109,16 @@ export default function AdvertisingClient({
   const entries = available.filter((row) => row.kind === sliderLayoutKind),
     editing = route.mode !== "list";
   const missing = route.mode === "edit" && loaded && !entries.some((row) => row.id === route.id);
+  const editingEntry =
+    route.mode === "edit" ? entries.find((row) => row.id === route.id) : undefined;
+  function handleDeleted(row: ContentRecord, next: DraftWorkspace | undefined) {
+    if (next) setWorkspace(next);
+    setRecords((previous) =>
+      previous.filter((item) => item.id !== row.id || item.kind !== row.kind),
+    );
+    setNotice("Запис видалено.");
+    router.push(adminPath("advertising"), { scroll: false });
+  }
   function updatePublicity(value: boolean) {
     setWorkspace((previous) => {
       const key = "partner-slider:new",
@@ -167,7 +179,7 @@ export default function AdvertisingClient({
                   type="button"
                   className="cms-primary"
                   disabled={!ready || !loaded}
-                  onClick={() => router.push(adminPath("advertising", "new"))}
+                  onClick={() => router.push(adminPath("advertising", "new"), { scroll: false })}
                 >
                   <span className="cms-add-plus" aria-hidden="true">
                     +
@@ -224,6 +236,17 @@ export default function AdvertisingClient({
                     </div>
                   </div>
                   <div className="cms-actions cms-advertising-actions">
+                    {editingEntry && (
+                      <DeleteContentButton
+                        record={editingEntry}
+                        name={t("Слайдер хедера")}
+                        preview={preview}
+                        workspace={workspace}
+                        disabled={busy}
+                        onBusyChange={setBusy}
+                        onDeleted={(next) => handleDeleted(editingEntry, next)}
+                      />
+                    )}
                     <button type="button" disabled={busy} onClick={cancelAll}>
                       {t("Скасувати")}
                     </button>
@@ -242,18 +265,33 @@ export default function AdvertisingClient({
                   {entries.length ? (
                     <div className="cms-list cms-advertising-list">
                       {entries.map((row) => (
-                        <button
-                          key={row.id}
-                          onClick={() => router.push(adminPath("advertising", row.id))}
-                        >
-                          <div>
-                            <small>
-                              {t(row.data.publish === true ? "Загальнодоступно" : "Чернетка")}
-                            </small>
-                            <strong>{t("Слайдер хедера")}</strong>
-                          </div>
-                          <span>{t("Редагувати ↗")}</span>
-                        </button>
+                        <div className="cms-content-row" key={row.id}>
+                          <button
+                            type="button"
+                            className="cms-content-edit"
+                            disabled={busy}
+                            onClick={() =>
+                              router.push(adminPath("advertising", row.id), { scroll: false })
+                            }
+                          >
+                            <div>
+                              <small>
+                                {t(row.data.publish === true ? "Загальнодоступно" : "Чернетка")}
+                              </small>
+                              <strong>{t("Слайдер хедера")}</strong>
+                            </div>
+                            <span>{t("Редагувати ↗")}</span>
+                          </button>
+                          <DeleteContentButton
+                            record={row}
+                            name={t("Слайдер хедера")}
+                            preview={preview}
+                            workspace={workspace}
+                            disabled={busy}
+                            onBusyChange={setBusy}
+                            onDeleted={(next) => handleDeleted(row, next)}
+                          />
+                        </div>
                       ))}
                     </div>
                   ) : (
