@@ -407,6 +407,9 @@ button {
   margin: auto;
   padding: 120px 5vw;
 }
+.section.events-section {
+  max-width: 1600px;
+}
 .section-head {
   display: flex;
   justify-content: space-between;

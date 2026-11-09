@@ -4,6 +4,7 @@ import { LanguageProvider } from "./use-language";
 import { SiteDataProvider } from "./site-data";
 import { SitePartnerBar } from "./site-chrome";
 import { NavigationScrollReset } from "./navigation-scroll-reset";
+import { CopyAttribution } from "./copy-attribution";
 import { readPublicContent, readPublicNews } from "./lib/cms/public-data";
 import { getCurrentUser } from "./lib/auth";
 import { canAccessAdmin, effectiveRole } from "./lib/access";
@@ -58,6 +59,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <LanguageProvider initialLanguage={lang}>
           <SiteDataProvider initialData={initialData}>
             <NavigationScrollReset />
+            <CopyAttribution />
             <SitePartnerBar />
             {children}
           </SiteDataProvider>

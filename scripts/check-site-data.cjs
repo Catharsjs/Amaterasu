@@ -160,6 +160,12 @@ async function main() {
                 status: "upcoming",
                 descriptionUk: "Full event description",
                 prize: "1000",
+                currency: "EUR",
+                bannerUrl: "/assets/test.png",
+                startDate: "2027-01-01",
+                startTime: "11:00",
+                endDate: "2027-01-02",
+                endTime: "11:00",
               },
             })),
           },
@@ -177,11 +183,15 @@ async function main() {
       (home.match(/class="content-empty event-placeholder"/g) || []).length,
       Math.max(0, 2 - count),
     );
-    if (count)
+    if (count) {
+      assert.ok(home.includes("1000 EUR"));
+      assert.ok(!home.includes("Kyiv time"));
+      assert.ok(home.includes('class="event-banner-frame"'));
       assert.ok(
         home.includes('class="compact-event-description"'),
         "Full descriptions remain accessible through the disclosure",
       );
+    }
   }
 
   const PartnersPage = load("app/partners/page.tsx").default;
@@ -235,6 +245,87 @@ async function main() {
   assert.ok(
     populatedPartners.indexOf("Second partner") <
       populatedPartners.indexOf('class="partner-collab"'),
+  );
+
+  let copyHandler, copyCleanup;
+  let selectionText = "Selected <text>\nOnly this paragraph";
+  const clipboard = new Map();
+  const copyLocation = {
+    pathname: "/news/story",
+    href: "https://example.com/news/story?tracking=1",
+  };
+  class CopyTarget {
+    constructor(editable = false) {
+      this.editable = editable;
+    }
+    closest() {
+      return this.editable ? this : null;
+    }
+  }
+  const copyModule = loader(
+    {
+      ...React,
+      useEffect: (callback) => {
+        copyCleanup = callback();
+      },
+    },
+    {
+      Element: CopyTarget,
+      URL,
+      window: { location: copyLocation, getSelection: () => ({ toString: () => selectionText }) },
+      document: {
+        activeElement: null,
+        addEventListener: (name, handler) => {
+          assert.equal(name, "copy");
+          copyHandler = handler;
+        },
+        removeEventListener: (name, handler) => {
+          assert.equal(name, "copy");
+          assert.equal(handler, copyHandler);
+        },
+      },
+    },
+  )("app/copy-attribution.tsx");
+  copyModule.CopyAttribution();
+  let prevented = false;
+  const copyEvent = {
+    target: new CopyTarget(),
+    defaultPrevented: false,
+    clipboardData: { setData: (type, value) => clipboard.set(type, value) },
+    preventDefault: () => {
+      prevented = true;
+    },
+  };
+  copyHandler(copyEvent);
+  assert.equal(
+    clipboard.get("text/plain"),
+    `${selectionText}\n\nhttps://example.com/news/story\n© Amaterasu Esports. All rights reserved.`,
+  );
+  assert.ok(clipboard.get("text/html").includes("Selected &lt;text&gt;<br>Only this paragraph"));
+  assert.ok(!clipboard.get("text/html").includes("tracking=1"));
+  assert.equal(prevented, true);
+  for (const context of ["editable", "admin", "empty", "handled"]) {
+    clipboard.clear();
+    prevented = false;
+    selectionText = context === "empty" ? "" : "Selected text";
+    copyLocation.pathname = context === "admin" ? "/admin/news" : "/news/story";
+    copyHandler({
+      ...copyEvent,
+      target: new CopyTarget(context === "editable"),
+      defaultPrevented: context === "handled",
+    });
+    assert.equal(clipboard.size, 0, `${context}: preserve the normal clipboard behavior`);
+    assert.equal(prevented, false);
+  }
+  copyCleanup();
+  const localizedCopy = load("app/lib/copy-attribution.ts").attributedCopy(
+    "Виділений текст",
+    "https://example.com/",
+    "uk",
+  );
+  assert.equal(
+    localizedCopy.text,
+    "Виділений текст\n\nhttps://example.com/\n© Amaterasu Esports. Всі права захищені.",
   );
 
   // Navigation and failed revalidation must not clear the already visible snapshot.

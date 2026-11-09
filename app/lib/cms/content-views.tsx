@@ -196,14 +196,66 @@ export function EventCard({
   compact?: boolean;
 }) {
   const description = localized(data, "description", lang);
+  const prize = String(data.prize || "");
+  const prizeLabel = /\b(?:USD|UAH|EUR)\b|[$€₴]/i.test(prize)
+    ? prize
+    : `${prize} ${String(data.currency || "USD")}`;
+  if (compact) {
+    return (
+      <article className="content-event-card content-event-card-compact">
+        {data.bannerUrl && (
+          <div className="event-banner-frame">
+            <Photo
+              className="event-banner"
+              src={String(data.bannerUrl)}
+              alt={String(data.name || "")}
+            />
+          </div>
+        )}
+        <div className="compact-event-body">
+          <header className="compact-event-identity">
+            {data.gameLogoUrl && (
+              <Photo
+                className="event-game-logo"
+                src={String(data.gameLogoUrl)}
+                alt={lang === "uk" ? "Логотип гри" : "Game logo"}
+              />
+            )}
+            <div>
+              <div className="content-event-status">
+                <i />
+                {eventStatus(data, lang)}
+              </div>
+              <h3>{String(lang === "en" ? data.nameEn || data.name || "" : data.name || "")}</h3>
+            </div>
+          </header>
+          {data.prize && (
+            <div className="content-event-prize">
+              <span>{lang === "uk" ? "Призовий фонд" : "Prize pool"}</span>
+              <b>{prizeLabel}</b>
+            </div>
+          )}
+          <p className="content-event-dates">{eventSchedule(data, lang)}</p>
+          {description && (
+            <details className="compact-event-description">
+              <summary>{lang === "uk" ? "Докладніше про подію" : "About this event"}</summary>
+              <FormattedText text={description} />
+            </details>
+          )}
+        </div>
+      </article>
+    );
+  }
   return (
-    <article className={`content-event-card${compact ? " content-event-card-compact" : ""}`}>
+    <article className="content-event-card">
       {data.bannerUrl && (
-        <Photo
-          className="event-banner"
-          src={String(data.bannerUrl)}
-          alt={String(data.name || "")}
-        />
+        <div className="event-banner-frame">
+          <Photo
+            className="event-banner"
+            src={String(data.bannerUrl)}
+            alt={String(data.name || "")}
+          />
+        </div>
       )}
       <div className="content-event-status">
         <i />
@@ -217,23 +269,12 @@ export function EventCard({
         />
       )}
       <h3>{String(lang === "en" ? data.nameEn || data.name || "" : data.name || "")}</h3>
-      <p className="content-event-dates">
-        {eventSchedule(data, lang)}
-        {data.startDate && <small>{lang === "uk" ? "Час за Києвом" : "Kyiv time"}</small>}
-      </p>
-      {description &&
-        (compact ? (
-          <details className="compact-event-description">
-            <summary>{lang === "uk" ? "Докладніше про подію" : "About this event"}</summary>
-            <FormattedText text={description} />
-          </details>
-        ) : (
-          <FormattedText text={description} />
-        ))}
+      <p className="content-event-dates">{eventSchedule(data, lang)}</p>
+      {description && <FormattedText text={description} />}
       {data.prize && (
         <div className="content-event-prize">
           <span>{lang === "uk" ? "Призовий фонд" : "Prize pool"}</span>
-          <b>{String(data.prize)}</b>
+          <b>{prizeLabel}</b>
         </div>
       )}
     </article>
