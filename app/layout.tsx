@@ -10,9 +10,20 @@ import "./responsive.css";
 import "./brand-wordmark.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.PUBLIC_SITE_URL ?? "https://amaterasu-esports.pp.ua"),
   title: "Amaterasu Esports",
   description:
     "Ukrainian esports tournaments, news and hall of fame for Dota 2 and Counter-Strike 2.",
+  applicationName: "Amaterasu Esports",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" },
+      { url: "/favicon.svg", sizes: "any", type: "image/svg+xml" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  manifest: "/site.webmanifest",
+  twitter: { card: "summary_large_image" },
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
