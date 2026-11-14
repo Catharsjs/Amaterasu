@@ -239,12 +239,14 @@ export function eventStatus(data: ContentData, lang: "uk" | "en") {
 }
 export function eventSchedule(data: ContentData, lang: string) {
   if (!validDate(String(data.startDate ?? ""))) return String(data.date || "");
-  const format = (date: string, time: string) =>
-    new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-GB", {
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(date + "T00:00:00Z")) + (time ? ` · ${time}` : "");
-  return format(String(data.startDate), String(data.startTime || ""));
+  return new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-GB", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  })
+    .formatToParts(new Date(String(data.startDate) + "T00:00:00Z"))
+    .filter((part) => ["day", "month", "year"].includes(part.type))
+    .map((part) => (part.type === "month" ? `${part.value},` : part.value))
+    .join(" ");
 }

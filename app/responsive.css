@@ -193,6 +193,11 @@ main:not(.cms) :where(.primary-btn, .text-btn, .account-primary, .article-back, 
   flex-wrap: wrap;
 }
 @media (min-width: 901px) {
+  .events-section > .section-head > p {
+    max-width: none;
+    white-space: nowrap;
+    font-size: min(13px, 1.15vw);
+  }
   .hero-lead {
     max-width: none;
     white-space: nowrap;

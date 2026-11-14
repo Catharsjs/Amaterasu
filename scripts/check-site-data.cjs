@@ -102,6 +102,31 @@ async function main() {
     session: { authenticated: true, canAccessAdmin: true },
   };
   const load = loader();
+  const localEvent = {
+    id: -101,
+    kind: "events",
+    data: { name: "Local Dota 2 Cup", status: "upcoming", bannerUrl: "data:image/png;base64,test" },
+    visible: true,
+    sortOrder: 0,
+    updatedAt: "",
+  };
+  const localWorkspace = {
+    savedRecords: [
+      localEvent,
+      { ...localEvent, id: -102, visible: false },
+      { ...localEvent, id: -103, kind: "news" },
+    ],
+  };
+  const localDrafts = loader(React, {
+    sessionStorage: {
+      getItem: (key) =>
+        key === "amaterasu-admin-session-v1" ? "local-session" : JSON.stringify(localWorkspace),
+    },
+  })("app/admin/draft-session.ts");
+  const localRecords = await localDrafts.readPreviewPublishedRecords();
+  assert.equal(localRecords.length, 1, "Only visible local events reach the public preview");
+  assert.equal(localRecords[0].id, localEvent.id);
+  assert.equal(localRecords[0].data.bannerUrl, localEvent.data.bannerUrl);
   const { SiteDataProvider, useSiteData } = load("app/site-data.tsx");
   const { usePageCopy, useContent } = load("app/lib/cms/use-content.ts");
   const { SiteHeader } = load("app/site-chrome.tsx");
@@ -180,9 +205,15 @@ async function main() {
       Math.min(2, count),
     );
     assert.equal(
-      (home.match(/class="content-empty event-placeholder"/g) || []).length,
-      Math.max(0, 2 - count),
+      (home.match(/class="content-empty event-placeholder(?: event-placeholder-wide)?"/g) || [])
+        .length,
+      count < 2 ? 1 : 0,
     );
+    if (count === 0) {
+      assert.ok(home.includes('class="content-empty event-placeholder event-placeholder-wide"'));
+      assert.ok(home.includes("No current events yet"));
+    }
+    if (count === 1) assert.ok(home.includes("We’re working on new tournaments"));
     if (count) {
       assert.ok(home.includes("1000 EUR"));
       assert.ok(!home.includes("Kyiv time"));

@@ -219,16 +219,21 @@ export function EventCard({
                 <i />
                 {eventStatus(data, lang)}
               </div>
-              <h3>{String(lang === "en" ? data.nameEn || data.name || "" : data.name || "")}</h3>
+              <div className="compact-event-title">
+                {data.gameLogoUrl && (
+                  <Photo
+                    className="event-game-logo"
+                    src={String(data.gameLogoUrl)}
+                    alt={lang === "uk" ? "Логотип гри" : "Game logo"}
+                  />
+                )}
+                <h3>{String(lang === "en" ? data.nameEn || data.name || "" : data.name || "")}</h3>
+              </div>
             </div>
           </header>
-          {data.prize && (
-            <div className="content-event-prize">
-              <span>{lang === "uk" ? "Призовий фонд" : "Prize pool"}</span>
-              <b>{prizeLabel}</b>
-            </div>
-          )}
-          <p className="content-event-dates">{eventSchedule(data, lang)}</p>
+          <div className="compact-event-meta">
+            <p className="content-event-dates">{eventSchedule(data, lang)}</p>
+          </div>
           <div className="compact-event-footer">
             {description && (
               <details className="compact-event-description">
@@ -236,12 +241,14 @@ export function EventCard({
                 <FormattedText text={description} />
               </details>
             )}
-            {data.gameLogoUrl && (
-              <Photo
-                className="event-game-logo"
-                src={String(data.gameLogoUrl)}
-                alt={lang === "uk" ? "Логотип гри" : "Game logo"}
-              />
+            {data.prize && (
+              <div
+                className="content-event-prize"
+                aria-label={lang === "uk" ? "Призовий фонд" : "Prize pool"}
+              >
+                <span className="event-prize-icon" aria-hidden="true" />
+                <b>{prizeLabel}</b>
+              </div>
             )}
           </div>
         </div>
@@ -274,8 +281,11 @@ export function EventCard({
       <p className="content-event-dates">{eventSchedule(data, lang)}</p>
       {description && <FormattedText text={description} />}
       {data.prize && (
-        <div className="content-event-prize">
-          <span>{lang === "uk" ? "Призовий фонд" : "Prize pool"}</span>
+        <div
+          className="content-event-prize"
+          aria-label={lang === "uk" ? "Призовий фонд" : "Prize pool"}
+        >
+          <span className="event-prize-icon" aria-hidden="true" />
           <b>{prizeLabel}</b>
         </div>
       )}

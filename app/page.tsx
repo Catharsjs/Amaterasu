@@ -156,6 +156,7 @@ function AtomMark({ small = false }: { small?: boolean }) {
 
 export default function Home() {
   const heroRef = useRef<HTMLElement>(null);
+  const eventsListRef = useRef<HTMLDivElement>(null);
   const { lang } = useLanguage();
   const [filter, setFilter] = useState(0);
   const [scrollY, setScrollY] = useState(0);
@@ -179,6 +180,18 @@ export default function Home() {
       : "",
   }));
   const t = usePageCopy("home", copy[lang], lang);
+
+  useLayoutEffect(() => {
+    const list = eventsListRef.current;
+    if (filter !== 0 || !list) return;
+    const rememberHeight = () => {
+      list.style.setProperty("--current-events-height", `${list.getBoundingClientRect().height}px`);
+    };
+    rememberHeight();
+    const observer = new ResizeObserver(rememberHeight);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [filter, content]);
 
   useLayoutEffect(() => {
     const hero = heroRef.current;
@@ -290,19 +303,45 @@ export default function Home() {
               </button>
             ))}
           </div>
-          <div className="event-list">
-            {Array.from({ length: 2 }, (_, index) => {
-              const event = visibleEvents[index];
-              return event ? (
-                <EventCard key={event.id} data={event.data} lang={lang} compact />
-              ) : (
-                <div className="content-empty event-placeholder" key={`empty-event-${index}`}>
-                  <AtomMark small />
-                  <h3>{lang === "uk" ? "Подію ще не анонсовано" : "Event yet to be announced"}</h3>
-                  <p>{t.eventsEmptySub}</p>
-                </div>
-              );
-            })}
+          <div className="event-list" ref={eventsListRef}>
+            {visibleEvents.length === 0 ? (
+              <div className="content-empty event-placeholder event-placeholder-wide">
+                <AtomMark small />
+                <h3>
+                  {filter === 1
+                    ? lang === "uk"
+                      ? "Завершених подій ще немає"
+                      : "No completed events yet"
+                    : lang === "uk"
+                      ? "Актуальних подій ще немає"
+                      : "No current events yet"}
+                </h3>
+                <p>
+                  {filter === 0
+                    ? t.eventsEmptySub
+                    : lang === "uk"
+                      ? "Тут з’являтимуться завершені події."
+                      : "Completed events will appear here."}
+                </p>
+              </div>
+            ) : (
+              Array.from({ length: filter === 1 ? visibleEvents.length : 2 }, (_, index) => {
+                const event = visibleEvents[index];
+                return event ? (
+                  <EventCard key={event.id} data={event.data} lang={lang} compact />
+                ) : (
+                  <div className="content-empty event-placeholder" key={`empty-event-${index}`}>
+                    <AtomMark small />
+                    <h3>
+                      {lang === "uk"
+                        ? "Працюємо над новими турнірами"
+                        : "We’re working on new tournaments"}
+                    </h3>
+                    <p>{t.eventsEmptySub}</p>
+                  </div>
+                );
+              })
+            )}
           </div>
         </section>
 
