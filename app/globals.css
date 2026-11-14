@@ -1156,7 +1156,7 @@ footer#footer > p {
   color: #080505;
   overflow: hidden;
   display: grid;
-  align-items: end;
+  place-items: center;
 }
 .landscape-image {
   position: absolute;

@@ -1,0 +1,32 @@
+.profile-event-history {
+  margin-top: 40px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+.profile-event-history > p,
+.profile-event-history article > p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.profile-event-history article {
+  border: 1px solid var(--line);
+  padding: 20px;
+  margin-top: 16px;
+}
+.profile-event-history article > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.profile-event-history h3 {
+  margin: 12px 0;
+  font-size: 20px;
+  line-height: 1.3;
+}
+.profile-event-history time {
+  font-size: 11px;
+  color: var(--muted);
+}

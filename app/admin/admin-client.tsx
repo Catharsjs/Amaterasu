@@ -25,6 +25,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { NewsTitleField, NewsDescriptionEditor } from "./text-editor";
 import { newsId, newsMatchesQuery } from "../lib/cms/news-localization";
 import { DateField } from "./date-field";
+import { EventRegistrationsAdmin } from "./event-registrations";
 import { DeleteContentButton } from "./delete-content-button";
 import { AdminSearch } from "./admin-search";
 
@@ -90,6 +91,8 @@ function normalizeRecord(source: ContentRecord): ContentRecord {
   if (record.kind === "news" && !record.data.bodyUk)
     record.data.bodyUk = record.data.excerptUk || "";
   if (record.kind === "events" && !record.data.currency) record.data.currency = "USD";
+  if (record.kind === "events" && record.data.eventType === "event")
+    record.data.eventType = "pubstomp";
   if (record.kind === "sponsors") {
     record.data.status = record.data.status || "official";
     record.data.header = record.visible && record.data.header === true;
@@ -197,7 +200,11 @@ export default function AdminClient({
         : 0,
     );
   const fields = collections[kind].fields.filter(
-    (f) => isPage || !fieldLanguage(f, section) || fieldLanguage(f, section) === language,
+    (f) =>
+      isPage ||
+      kind === "events" ||
+      !fieldLanguage(f, section) ||
+      fieldLanguage(f, section) === language,
   );
   const socialRows = items
     .filter((item) => item.data.name !== "Contact")
@@ -848,6 +855,11 @@ export default function AdminClient({
                 </div>
               ) : !record ? (
                 <>
+                  {kind === "events" && (
+                    <Link className="cms-event-history-link" href="/admin/event-history">
+                      {t("Історія реєстрацій")} ↗
+                    </Link>
+                  )}
                   <div className="cms-list">
                     {items.map((item) => (
                       <div className="cms-content-row" key={item.id}>
@@ -1016,24 +1028,99 @@ export default function AdminClient({
                         <div className="cms-event-editor-card cms-field-wide">
                           <div className="cms-event-field-section">
                             <div className="cms-event-basics">
-                              {["name", "status", "prize", "currency"]
+                              {[
+                                "name",
+                                "nameEn",
+                                "eventType",
+                                "showTypeTag",
+                                "status",
+                                "prize",
+                                "currency",
+                                ...(record.data.eventType === "pubstomp"
+                                  ? []
+                                  : [
+                                      "discipline",
+                                      "tournamentFormat",
+                                      "bracketFormat",
+                                      "registrationMode",
+                                      "teamSize",
+                                      "maxParticipants",
+                                    ]),
+                              ]
                                 .map((key) => fields.find((field) => field.key === key))
                                 .filter((field): field is Field => Boolean(field))
                                 .map(renderField)}
                             </div>
                           </div>
                           <div className="cms-event-field-section">
-                            <div className="cms-event-dates">
-                              {["startDate", "startTime", "endDate", "endTime"]
-                                .map((key) => fields.find((field) => field.key === key))
-                                .filter((field): field is Field => Boolean(field))
-                                .map(renderField)}
+                            <div className="cms-event-date-mode">
+                              {fields.filter((field) => field.key === "dateMode").map(renderField)}
                             </div>
+                            {record.data.dateMode !== "soon" && (
+                              <div className="cms-event-dates">
+                                {["startDate", "startTime", "endDate", "endTime"]
+                                  .map((key) => fields.find((field) => field.key === key))
+                                  .filter((field): field is Field => Boolean(field))
+                                  .map(renderField)}
+                              </div>
+                            )}
                           </div>
                           <div className="cms-event-field-section">
                             {fields
                               .filter((field) => field.key.startsWith("description"))
                               .map(renderField)}
+                          </div>
+                          <div className="cms-event-field-section">
+                            {fields
+                              .filter((field) => field.key.startsWith("roadmap"))
+                              .map(renderField)}
+                          </div>
+                          {record.data.eventType !== "event" &&
+                            record.data.eventType !== "pubstomp" && (
+                              <div className="cms-event-field-section">
+                                {fields
+                                  .filter(
+                                    (field) =>
+                                      field.key.startsWith("regulations") ||
+                                      field.key.startsWith("conditions"),
+                                  )
+                                  .map(renderField)}
+                              </div>
+                            )}
+                          <div className="cms-event-field-section">
+                            <h3>{t("Партнери події")}</h3>
+                            {availableRecords
+                              .filter((row) => row.kind === "sponsors" && row.visible)
+                              .map((partner) => {
+                                const selected = String(record.data.partnerIds || "")
+                                  .split(",")
+                                  .map(Number)
+                                  .filter(Boolean);
+                                return (
+                                  <label className="cms-news-visibility" key={partner.id}>
+                                    <input
+                                      type="checkbox"
+                                      checked={selected.includes(partner.id)}
+                                      onChange={(event) =>
+                                        updateRecord({
+                                          ...record,
+                                          data: {
+                                            ...record.data,
+                                            partnerIds: (event.target.checked
+                                              ? [...selected, partner.id]
+                                              : selected.filter((id) => id !== partner.id)
+                                            ).join(","),
+                                          },
+                                        })
+                                      }
+                                    />
+                                    <span>{String(partner.data.name || partner.id)}</span>
+                                  </label>
+                                );
+                              })}
+                            {!availableRecords.some(
+                              (row) => row.kind === "sponsors" && row.visible,
+                            ) && <p>{t("Партнерів поки немає")}</p>}
                           </div>
                           {fields
                             .filter((field) => field.type === "image")
@@ -1043,6 +1130,13 @@ export default function AdminClient({
                               </div>
                             ))}
                           <div className="cms-event-field-section">{renderPublishing()}</div>
+                          {record.id !== 0 && (
+                            <EventRegistrationsAdmin
+                              key={record.id}
+                              eventId={record.id}
+                              preview={preview}
+                            />
+                          )}
                         </div>
                       ) : kind === "pantheon" ? (
                         <div className="cms-achievement-editor-card cms-field-wide">
@@ -1052,10 +1146,15 @@ export default function AdminClient({
                               .map(renderField)}
                           </div>
                           <div className="cms-achievement-section">
-                            {fields.filter((field) => field.type === "image").map(renderField)}
+                            {fields.filter((field) => field.key === "imageUrl").map(renderField)}
                           </div>
                           <div className="cms-achievement-section">
                             {fields.filter((field) => field.type === "roster").map(renderField)}
+                          </div>
+                          <div className="cms-achievement-section">
+                            {fields
+                              .filter((field) => field.key === "groupPhotoUrl")
+                              .map(renderField)}
                           </div>
                           <div className="cms-achievement-publicity">{renderPublishing()}</div>
                         </div>

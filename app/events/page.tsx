@@ -213,7 +213,7 @@ export default function EventsPage() {
 
         <section className="featured-tournament">
           <div className="featured-tournament-head">
-            <p className="kicker">01 / {t.tournament}</p>
+            <p className="kicker">{t.tournament}</p>
             <span className="event-announcement">
               <i />
               {t.eventStatus}
@@ -252,19 +252,18 @@ export default function EventsPage() {
         <section className="events-tournaments">
           <header>
             <div>
-              <p className="kicker">02 / {t.tournaments}</p>
+              <p className="kicker">{t.tournaments}</p>
               <h2>{t.tournamentsTitle}</h2>
             </div>
             <p>{t.tournamentsText}</p>
           </header>
           <div className="tournament-types">
             {[
-              ["01", t.openCup, t.openCupText],
-              ["02", t.qualifiers, t.qualifiersText],
-              ["03", t.broadcasts, t.broadcastsText],
-            ].map(([number, title, text]) => (
-              <article key={number}>
-                <b>{number}</b>
+              [t.openCup, t.openCupText],
+              [t.qualifiers, t.qualifiersText],
+              [t.broadcasts, t.broadcastsText],
+            ].map(([title, text]) => (
+              <article key={title}>
                 <h3>{title}</h3>
                 <p>{text}</p>
               </article>
@@ -274,7 +273,7 @@ export default function EventsPage() {
 
         <section className="tournament-regulations" id="regulations">
           <header>
-            <p className="kicker">03 / {t.regulations}</p>
+            <p className="kicker">{t.regulations}</p>
             <h2>{t.regulationsTitle}</h2>
             <p>{t.regulationsIntro}</p>
           </header>
@@ -293,14 +292,13 @@ export default function EventsPage() {
 
         <section className="tournament-rules" id="rules">
           <header>
-            <p className="kicker">04 / {t.rules}</p>
+            <p className="kicker">{t.rules}</p>
             <h2>{t.rulesTitle}</h2>
             <p>{t.rulesIntro}</p>
           </header>
           <div className="rules-grid">
-            {t.ruleItems.map(([title, text], index) => (
+            {t.ruleItems.map(([title, text]) => (
               <article key={title}>
-                <span>{String(index + 1).padStart(2, "0")}</span>
                 <h3>{title}</h3>
                 <p>{text}</p>
               </article>

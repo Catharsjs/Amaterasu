@@ -62,7 +62,7 @@ export default function PantheonPage() {
           </div>
           <article className="history-entry">
             <div className="history-entry-copy">
-              <p className="kicker">01 / {t.chapter}</p>
+              <p className="kicker">{t.chapter}</p>
               <h2>AMATERASU ESPORTS</h2>
               <p>{t.body}</p>
             </div>

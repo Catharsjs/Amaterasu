@@ -23,6 +23,7 @@ let sliderDbRecords = null;
 let nicknameConflict = false;
 const navigations = [];
 const mediaWrites = [];
+const fakeEventRegistrations = { id: "id", eventKey: "eventKey" };
 let adminUrl = "/admin/news";
 const adminHistory = [adminUrl];
 const pushAdmin = (url) => {
@@ -89,6 +90,7 @@ const fakeDb = {
   }),
   select: (fields) => ({
     from: (table) => {
+      if (table === fakeEventRegistrations) return { where: () => ({ limit: async () => [] }) };
       if (table === "content" && sliderDbRecords) {
         let rows = sliderDbRecords;
         const findValues = (node) =>
@@ -284,6 +286,7 @@ function load(file) {
       return {
         newsPosts: "news",
         siteContent: "content",
+        eventRegistrations: fakeEventRegistrations,
         users: fakeUsers,
         adminAuditLogs: "audit",
       };
@@ -1223,8 +1226,40 @@ tree = render();
 all(tree, (n) => n.type === "button" && n.props.className === "cms-primary")[0].props.onClick();
 tree = render();
 assert.equal(all(tree, (n) => n.type === dates.DateField).length, 2);
+const eventDateMode = all(tree, (node) => node.type === "label" && node.key === "dateMode")[0];
+all(eventDateMode, (node) => node.type === "select")[0].props.onChange({
+  target: { value: "soon" },
+});
+tree = render();
+assert.equal(
+  all(tree, (node) => node.type === dates.DateField).length,
+  0,
+  "Coming soon hides the calendar fields",
+);
+assert.equal(all(tree, (node) => node.type === "input" && node.props.type === "time").length, 0);
+all(
+  all(tree, (node) => node.type === "label" && node.key === "dateMode")[0],
+  (node) => node.type === "select",
+)[0].props.onChange({ target: { value: "scheduled" } });
+tree = render();
 assert.equal(all(tree, (n) => n.type === "input" && n.props.type === "time").length, 2);
-assert.equal(all(tree, (n) => n.type === "option").length, 7);
+const eventTypeField = all(tree, (n) => n.type === "label" && n.key === "eventType")[0];
+assert.deepEqual(
+  all(eventTypeField, (n) => n.type === "option").map((node) => node.props.value),
+  ["tournament", "pubstomp"],
+);
+assert.equal(all(tree, (n) => n.type === "label" && n.key === "roadmapUk").length, 1);
+assert.equal(all(tree, (n) => n.type === "label" && n.key === "regulationsUk").length, 1);
+all(eventTypeField, (n) => n.type === "select")[0].props.onChange({
+  target: { value: "pubstomp" },
+});
+tree = render();
+assert.equal(all(tree, (n) => n.type === "label" && n.key === "regulationsUk").length, 0);
+all(
+  all(tree, (n) => n.type === "label" && n.key === "eventType")[0],
+  (n) => n.type === "select",
+)[0].props.onChange({ target: { value: "tournament" } });
+tree = render();
 const currencyField = all(tree, (n) => n.type === "label" && n.key === "currency")[0];
 assert.ok(currencyField);
 assert.equal(all(currencyField, (n) => n.type === "select")[0].props.value, "USD");
@@ -2592,10 +2627,20 @@ assert.equal(config.collections.news.fields.length, 5);
         node.type === textEditor.NewsTitleField ||
         node.type === textEditor.NewsDescriptionEditor,
     ).map((node) => node.props.value);
+    const typeTagLabel = all(
+      fresh,
+      (node) => node.type === "label" && node.key === "showTypeTag",
+    )[0];
+    const typeTagCheckbox = typeTagLabel
+      ? all(typeTagLabel, (node) => node.type === "input")[0]
+      : undefined;
+    if (kind === "events") assert.equal(typeTagCheckbox.props.checked, true);
     for (const [checkboxIndex, checkbox] of all(
       fresh,
       (node) => node.type === "input" && node.props.type === "checkbox",
-    ).entries())
+    )
+      .filter((checkbox) => checkbox !== typeTagCheckbox)
+      .entries())
       assert.equal(checkbox.props.checked, kind === "sponsors" && checkboxIndex === 0, kind);
     const otherDraft = {
       id: 1234,

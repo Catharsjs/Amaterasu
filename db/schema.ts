@@ -184,3 +184,69 @@ export const siteContent = pgTable(
       .where(sql`${table.kind} = 'partner-slider'`),
   ],
 );
+
+// Event and player snapshots preserve the submitted history after content/profile changes.
+export const eventTeams = pgTable(
+  "event_teams",
+  {
+    id: serial("id").primaryKey(),
+    eventKey: integer("event_key").notNull(),
+    eventId: integer("event_id").references(() => siteContent.id, { onDelete: "set null" }),
+    captainId: integer("captain_id").references(() => users.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    rosterSize: integer("roster_size").notNull(),
+    eventSnapshot: jsonb("event_snapshot")
+      .$type<Record<string, string | number | boolean>>()
+      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("event_teams_name_unique").on(table.eventKey, sql`lower(btrim(${table.name}))`),
+    index("event_teams_event_idx").on(table.eventKey),
+    check("event_teams_roster_size", sql`${table.rosterSize} between 1 and 10`),
+  ],
+);
+
+export type EventPlayerSnapshot = {
+  firstName: string;
+  lastName: string;
+  nickname: string;
+  email: string;
+  discord: string;
+  playerRole: string;
+  game: string;
+  externalId: string;
+  gameNickname: string;
+  submittedBy: string;
+};
+export const eventRegistrations = pgTable(
+  "event_registrations",
+  {
+    id: serial("id").primaryKey(),
+    eventKey: integer("event_key").notNull(),
+    eventId: integer("event_id").references(() => siteContent.id, { onDelete: "set null" }),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    submittedById: integer("submitted_by_id").references(() => users.id, { onDelete: "set null" }),
+    teamId: integer("team_id").references(() => eventTeams.id, { onDelete: "restrict" }),
+    mode: text("mode").$type<"solo" | "team">().notNull(),
+    game: text("game").notNull(),
+    externalId: text("external_id"),
+    playerSnapshot: jsonb("player_snapshot").$type<EventPlayerSnapshot>().notNull(),
+    eventSnapshot: jsonb("event_snapshot")
+      .$type<Record<string, string | number | boolean>>()
+      .notNull(),
+    rulesHash: text("rules_hash").notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("event_registrations_user_unique").on(table.eventKey, table.userId),
+    uniqueIndex("event_registrations_game_unique").on(table.eventKey, table.game, table.externalId),
+    index("event_registrations_team_idx").on(table.teamId),
+    index("event_registrations_history_idx").on(table.eventKey, table.acceptedAt),
+    index("event_registrations_user_history_idx").on(table.userId, table.acceptedAt),
+    check(
+      "event_registrations_mode",
+      sql`(${table.mode} = 'solo' and ${table.teamId} is null) or (${table.mode} = 'team' and ${table.teamId} is not null)`,
+    ),
+  ],
+);

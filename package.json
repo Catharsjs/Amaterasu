@@ -12,7 +12,7 @@
     "lint": "eslint . --ignore-pattern .next",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node scripts/check-auth-security.cjs && node scripts/check-passwords.cjs && node scripts/check-content-editor.cjs && node scripts/check-email.cjs && node scripts/check-site-data.cjs",
+    "test": "node scripts/check-auth-security.cjs && node scripts/check-passwords.cjs && node scripts/check-content-editor.cjs && node scripts/check-email.cjs && node scripts/check-site-data.cjs && node scripts/check-event-registration.cjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrate.mjs",
     "dev:services": "docker compose -f docker-compose.dev.yml up -d",
@@ -31,6 +31,7 @@
     "react-dom": "19.2.6"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
     "@tailwindcss/postcss": "4.2.1",
     "@types/node": "22.19.19",
     "@types/nodemailer": "8.0.2",

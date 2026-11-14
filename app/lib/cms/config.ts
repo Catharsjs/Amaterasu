@@ -7,7 +7,7 @@ export type Field = {
   options?: string[];
   optionLabels?: Record<string, string>;
   defaultValue?: string | number | boolean;
-  imagePreset?: "news" | "portrait" | "logo" | "partner" | "slider" | "banner" | "social";
+  imagePreset?: "news" | "portrait" | "logo" | "partner" | "slider" | "banner" | "social" | "group";
 };
 const f = (key: string, label: string, type: Field["type"] = "text", required = false): Field => ({
   key,
@@ -82,6 +82,49 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
       f("name", "Назва події UA", "text", true),
       f("nameEn", "Назва події EN"),
       {
+        key: "eventType",
+        label: "Тип події",
+        options: ["tournament", "pubstomp"],
+        optionLabels: { tournament: "Турнір", pubstomp: "Пабстомп" },
+        defaultValue: "tournament",
+      },
+      {
+        key: "showTypeTag",
+        label: "Показувати тег типу події на картці",
+        type: "checkbox",
+        defaultValue: true,
+      },
+      {
+        key: "discipline",
+        label: "Дисципліна",
+        options: ["dota2", "cs2"],
+        optionLabels: { dota2: "Dota 2", cs2: "Counter-Strike 2" },
+        defaultValue: "dota2",
+      },
+      f("tournamentFormat", "Формат турніру"),
+      {
+        key: "bracketFormat",
+        label: "Формат сітки",
+        options: ["single", "double", "round-robin", "swiss"],
+        optionLabels: {
+          single: "Single elimination",
+          double: "Double elimination",
+          "round-robin": "Round robin",
+          swiss: "Swiss",
+        },
+        defaultValue: "single",
+      },
+      {
+        key: "registrationMode",
+        label: "Формат реєстрації",
+        options: ["both", "solo", "team"],
+        optionLabels: { both: "Соло та команди", solo: "Лише соло", team: "Лише команди" },
+        defaultValue: "both",
+      },
+      { ...f("teamSize", "Гравців у команді", "number"), defaultValue: 5 },
+      { ...f("maxParticipants", "Максимум учасників", "number"), defaultValue: 640 },
+      f("partnerIds", "ID партнерів події (через кому)"),
+      {
         key: "status",
         required: true,
         label: "Статус",
@@ -100,12 +143,33 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
         defaultValue: "USD",
       },
       f("prize", "Призовий фонд (для турнірів)"),
+      {
+        key: "dateMode",
+        label: "Дата події",
+        options: ["scheduled", "soon"],
+        optionLabels: { scheduled: "Конкретна дата", soon: "Незабаром" },
+        defaultValue: "scheduled",
+      },
       f("startDate", "Дата початку", "date", true),
       f("startTime", "Час початку", "time", true),
       f("endDate", "Дата завершення", "date", true),
       f("endTime", "Час завершення", "time", true),
       f("descriptionUk", "Опис", "textarea", true),
       f("descriptionEn", "Опис події EN", "textarea"),
+      f(
+        "roadmapUk",
+        "Етапи події UA (до 8, кожен з нового рядка; етап | дата або підпис)",
+        "textarea",
+      ),
+      f(
+        "roadmapEn",
+        "Етапи події EN (до 8, кожен з нового рядка; етап | дата або підпис)",
+        "textarea",
+      ),
+      f("regulationsUk", "Регламент турніру UA", "textarea"),
+      f("regulationsEn", "Регламент турніру EN", "textarea"),
+      f("conditionsUk", "Умови участі UA", "textarea"),
+      f("conditionsEn", "Умови участі EN", "textarea"),
       photo("bannerUrl", "Банер", "banner"),
       photo("gameLogoUrl", "Логотип гри (для турнірів)", "logo"),
     ],
@@ -127,6 +191,7 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
         required: true,
         defaultValue: "[]",
       },
+      photo("groupPhotoUrl", "Спільне фото переможців (необов’язково)", "group"),
     ],
   },
   settings: {

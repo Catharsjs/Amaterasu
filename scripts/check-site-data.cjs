@@ -167,7 +167,7 @@ async function main() {
   assert.ok(html.includes('href="/admin"'));
   assert.ok(html.includes('href="/news/published-story"'));
   const Home = load("app/page.tsx").default;
-  const renderEvents = (count) =>
+  const renderEvents = (count, statuses = []) =>
     renderToString(
       React.createElement(
         SiteDataProvider,
@@ -182,7 +182,7 @@ async function main() {
               updatedAt: "",
               data: {
                 name: `Tournament ${index + 1}`,
-                status: "upcoming",
+                status: statuses[index] || "upcoming",
                 descriptionUk: "Full event description",
                 prize: "1000",
                 currency: "EUR",
@@ -200,6 +200,12 @@ async function main() {
     );
   for (const count of [0, 1, 2, 3]) {
     const home = renderEvents(count);
+    assert.ok(!home.includes("01 / "), "Section headings have no decorative numbering");
+    assert.ok(!home.includes('id="about"'), "Organization information belongs on the About page");
+    assert.ok(
+      home.indexOf('id="team"') > home.indexOf('id="pantheon"'),
+      "The team remains at the bottom of the homepage",
+    );
     assert.equal(
       (home.match(/class="content-event-card content-event-card-compact"/g) || []).length,
       Math.min(2, count),
@@ -211,20 +217,165 @@ async function main() {
     );
     if (count === 0) {
       assert.ok(home.includes('class="content-empty event-placeholder event-placeholder-wide"'));
-      assert.ok(home.includes("No current events yet"));
+      assert.ok(home.includes("No events yet"));
     }
-    if (count === 1) assert.ok(home.includes("We’re working on new tournaments"));
+    if (count === 1) assert.ok(home.includes("We’re working on new events"));
     if (count) {
       assert.ok(home.includes("1000 EUR"));
       assert.ok(!home.includes("Kyiv time"));
       assert.ok(!home.includes("02 January 2027"), "Cards show the start date only");
       assert.ok(home.includes('class="event-banner-frame"'));
+      assert.ok(home.includes('class="primary-btn event-details-link"'));
       assert.ok(
-        home.includes('class="compact-event-description"'),
-        "Full descriptions remain accessible through the disclosure",
+        home.includes(`href="/events/${count}"`),
+        "The event button opens a dedicated page",
+      );
+      assert.ok(
+        !home.includes("Full event description"),
+        "The description belongs on the event page",
       );
     }
   }
+
+  const latestEvents = renderEvents(4, ["live", "registration", "finished", "upcoming"]);
+  assert.ok(latestEvents.includes('href="/events/4"'));
+  assert.ok(latestEvents.includes('href="/events/3"'), "All includes completed events");
+  assert.ok(!latestEvents.includes('href="/events/2"'), "All shows only the two newest events");
+  assert.ok(!latestEvents.includes('href="/events/1"'));
+  assert.ok(latestEvents.indexOf('href="/events/4"') < latestEvents.indexOf('href="/events/3"'));
+  assert.match(latestEvents, /<button class="active">All/);
+
+  const { EventCard } = load("app/lib/cms/content-views.tsx");
+  const cardData = {
+    name: "Test event",
+    eventType: "pubstomp",
+    status: "registration",
+    startDate: "2027-01-01",
+    startTime: "11:00",
+    bannerUrl: "/assets/test.png",
+  };
+  const taggedCard = renderToString(
+    React.createElement(EventCard, { id: 1, data: cardData, lang: "en", compact: true }),
+  );
+  assert.ok(taggedCard.includes("Pubstomp"), "The card tag uses the event type from the editor");
+  assert.ok(taggedCard.includes("left to register"), "Registration countdown follows the date");
+  const untaggedCard = renderToString(
+    React.createElement(EventCard, {
+      id: 1,
+      data: { ...cardData, showTypeTag: false },
+      lang: "en",
+      compact: true,
+    }),
+  );
+  assert.ok(!untaggedCard.includes("Pubstomp"), "The event editor can hide the type tag");
+  const undatedCard = renderToString(
+    React.createElement(EventCard, {
+      id: 1,
+      data: { ...cardData, dateMode: "soon" },
+      lang: "en",
+      compact: true,
+    }),
+  );
+  assert.ok(undatedCard.includes("Coming soon"));
+  assert.ok(
+    !undatedCard.includes("left to register"),
+    "Undated events have no fabricated deadline",
+  );
+
+  const detailRecord = {
+    ...localEvent,
+    id: 8,
+    data: {
+      ...localEvent.data,
+      eventType: "tournament",
+      bannerUrl: "/assets/test.png",
+      descriptionUk: "Event description <script>unsafe()</script>",
+      roadmapUk: "Реєстрація | 20 листопада\nФінал | 21 листопада",
+      regulationsUk: "**Чесна гра**\n\nПовний регламент турніру.",
+    },
+  };
+  const { EventDetailContent } = load("app/events/event-detail-client.tsx");
+  const detail = renderToString(
+    React.createElement(EventDetailContent, { record: detailRecord, lang: "uk" }),
+  );
+  assert.ok(detail.includes("Реєстрація"));
+  assert.ok(detail.includes("20 листопада"));
+  assert.ok(detail.includes('src="/assets/test.png"'));
+  assert.ok(detail.includes("event-tab-participants"));
+  assert.ok(detail.includes("event-tab-bracket"));
+  const rulePage = renderToString(
+    React.createElement(EventDetailContent, { record: detailRecord, lang: "uk", rulesOnly: true }),
+  );
+  assert.ok(rulePage.includes("Повний регламент турніру."));
+  assert.ok(!detail.includes("<script>"), "Event text must not execute HTML");
+  const regularEvent = renderToString(
+    React.createElement(EventDetailContent, {
+      record: { ...detailRecord, data: { ...detailRecord.data, eventType: "pubstomp" } },
+      lang: "uk",
+    }),
+  );
+  assert.ok(
+    !regularEvent.includes('id="event-regulations"'),
+    "Regular events have no tournament rules section",
+  );
+  assert.ok(!regularEvent.includes("event-tab-bracket"), "Pubstomps have no tournament bracket");
+  const { eventRoadmap } = load("app/events/event-detail-model.ts");
+  const fallbackRoadmap = eventRoadmap(
+    { startDate: "2027-01-01", endDate: "2027-01-02", status: "live" },
+    "en",
+  );
+  assert.equal(fallbackRoadmap[1].caption, "01 January, 2027");
+  assert.equal(fallbackRoadmap[1].current, true);
+  const { recordIssues } = load("app/lib/cms/content-model.ts");
+  assert.ok(
+    recordIssues({
+      ...detailRecord,
+      data: { ...detailRecord.data, roadmapUk: Array(9).fill("Stage").join("\n") },
+    }).includes("У roadmap може бути до 8 етапів."),
+  );
+
+  const eventEnvironment = { NODE_ENV: "production", ADMIN_PREVIEW: "true" };
+  let publishedLookups = 0;
+  const eventRoute = loader(
+    React,
+    { process: { env: eventEnvironment } },
+    {
+      "next/navigation": {
+        notFound: () => {
+          throw new Error("EVENT_NOT_FOUND");
+        },
+      },
+      "../../lib/cms/published-record": {
+        publishedRecord: async (kind, id) => {
+          publishedLookups++;
+          return kind === "events" && id === "8"
+            ? { ...detailRecord, updatedAt: new Date("2026-11-14T00:00:00Z") }
+            : null;
+        },
+      },
+    },
+  )("app/events/[id]/page.tsx").default;
+  const publicDetail = await eventRoute({ params: Promise.resolve({ id: "8" }) });
+  assert.equal(publicDetail.props.initialRecord.id, 8);
+  assert.equal(
+    publicDetail.props.localPreview,
+    undefined,
+    "Production never enables local preview",
+  );
+  await assert.rejects(
+    () => eventRoute({ params: Promise.resolve({ id: "9" }) }),
+    /EVENT_NOT_FOUND/,
+  );
+  await assert.rejects(
+    () => eventRoute({ params: Promise.resolve({ id: "invalid" }) }),
+    /EVENT_NOT_FOUND/,
+  );
+  eventEnvironment.NODE_ENV = "development";
+  const beforeLocalLookup = publishedLookups;
+  const localDetail = await eventRoute({ params: Promise.resolve({ id: "-101" }) });
+  assert.equal(localDetail.props.localPreview, true);
+  assert.equal(localDetail.props.id, -101);
+  assert.equal(publishedLookups, beforeLocalLookup, "Local event pages work without a database");
 
   const PartnersPage = load("app/partners/page.tsx").default;
   const renderPartners = (partners) =>

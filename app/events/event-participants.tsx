@@ -1,0 +1,103 @@
+"use client";
+import { useEffect, useState } from "react";
+import type { PublicEventRegistrations } from "../lib/events/registration-types";
+export function EventParticipants({ id, lang }: { id: number; lang: "uk" | "en" }) {
+  const [data, setData] = useState<PublicEventRegistrations | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const uk = lang === "uk";
+  useEffect(() => {
+    if (id < 0) return;
+    const controller = new AbortController();
+    fetch(`/api/events/${id}/registrations`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
+      .then(setData)
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [id, retry]);
+  if (failed)
+    return (
+      <div className="event-tab-empty">
+        <p>{uk ? "Не вдалося завантажити учасників." : "Could not load participants."}</p>
+        <button
+          className="text-btn"
+          onClick={() => {
+            setFailed(false);
+            setRetry(retry + 1);
+          }}
+        >
+          {uk ? "Спробувати ще раз" : "Try again"}
+        </button>
+      </div>
+    );
+  if (!data && id > 0) return <p role="status">{uk ? "Завантаження…" : "Loading…"}</p>;
+  if (!data || (!data.solo.length && !data.teams.length))
+    return (
+      <div className="event-tab-empty">
+        <h2>{uk ? "Учасників поки немає" : "No participants yet"}</h2>
+        <p>
+          {uk
+            ? "Після реєстрації тут з’являться гравці та склади команд."
+            : "Registered players and team rosters will appear here."}
+        </p>
+      </div>
+    );
+  return (
+    <div className="event-participants">
+      {data.teams.length > 0 && (
+        <section>
+          <h2>
+            {uk ? "Команди" : "Teams"} <small>{data.teams.length}</small>
+          </h2>
+          <div className="event-teams-grid">
+            {data.teams.map((team) => (
+              <article key={team.id}>
+                <header>
+                  <h3>{team.name}</h3>
+                  <span>
+                    {team.members.length}/{team.rosterSize} ·{" "}
+                    {team.members.length === team.rosterSize
+                      ? uk
+                        ? "Склад зібрано"
+                        : "Roster complete"
+                      : uk
+                        ? "Набір складу"
+                        : "Forming roster"}
+                  </span>
+                </header>
+                <ul>
+                  {team.members.map((player) => (
+                    <li key={player.id}>
+                      <strong>{player.nickname}</strong>
+                      <span>{player.playerRole || player.gameNickname}</span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+      {data.solo.length > 0 && (
+        <section>
+          <h2>
+            {uk ? "Соло-гравці" : "Solo players"} <small>{data.solo.length}</small>
+          </h2>
+          <div className="event-solo-list">
+            {data.solo.map((player) => (
+              <article key={player.id}>
+                <strong>{player.nickname}</strong>
+                <span>{player.playerRole || player.gameNickname}</span>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

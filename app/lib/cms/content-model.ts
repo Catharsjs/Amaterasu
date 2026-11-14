@@ -125,7 +125,40 @@ export function recordIssues(
   const issues: string[] = [];
   for (const field of collections[record.kind]?.fields || []) {
     if (fieldKey && field.key !== fieldKey) continue;
+    if (
+      record.kind === "events" &&
+      record.data.dateMode === "soon" &&
+      ["startDate", "startTime", "endDate", "endTime"].includes(field.key)
+    )
+      continue;
     const value = record.data[field.key];
+    if (
+      record.kind === "events" &&
+      ["teamSize", "maxParticipants"].includes(field.key) &&
+      value !== undefined &&
+      (!Number.isInteger(value) ||
+        Number(value) < 1 ||
+        Number(value) > (field.key === "teamSize" ? 10 : 10000))
+    )
+      issues.push(
+        field.key === "teamSize"
+          ? "У команді може бути від 1 до 10 гравців."
+          : "Ліміт учасників: від 1 до 10000.",
+      );
+    if (
+      record.kind === "events" &&
+      field.key === "maxParticipants" &&
+      Number(value) < Number(record.data.teamSize || 5)
+    )
+      issues.push("Ліміт учасників не може бути меншим за склад команди.");
+    if (
+      record.kind === "events" &&
+      field.key.startsWith("roadmap") &&
+      String(value || "")
+        .split(/\r?\n/)
+        .filter((line) => line.trim()).length > 8
+    )
+      issues.push("У roadmap може бути до 8 етапів.");
     const maxLength = profileLimits[field.key as keyof typeof profileLimits];
     if (maxLength && String(value || "").length > maxLength)
       issues.push(`${field.label}: максимум ${maxLength} символів.`);
@@ -203,6 +236,7 @@ export function eventDateRange(now = new Date()) {
   return { min: "2020-01-01", max: `${currentYear + 1}-12-31` };
 }
 export function validateEventDates(data: ContentData, now = new Date()) {
+  if (data.dateMode === "soon") return;
   for (const key of ["startDate", "endDate"])
     if (!validDate(String(data[key] ?? ""))) throw new Error("Оберіть коректні дати події.");
   const range = eventDateRange(now);
@@ -238,6 +272,7 @@ export function eventStatus(data: ContentData, lang: "uk" | "en") {
   return eventStatuses[lang][String(data.status) as keyof typeof eventStatuses.uk] || "";
 }
 export function eventSchedule(data: ContentData, lang: string) {
+  if (data.dateMode === "soon") return lang === "uk" ? "Незабаром" : "Coming soon";
   if (!validDate(String(data.startDate ?? ""))) return String(data.date || "");
   return new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-GB", {
     day: "2-digit",

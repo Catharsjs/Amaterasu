@@ -585,3 +585,114 @@
     width: 0;
   }
 }
+.cms-event-history-link {
+  display: inline-block;
+  margin-bottom: 20px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cms-event-registrations {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.cms-event-registrations > header {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.cms-event-registrations h2 {
+  margin: 0 0 12px;
+  font-size: 24px;
+}
+.cms-event-registrations h3 {
+  margin-block: 24px 16px;
+  font-size: 18px;
+}
+.cms-event-registrations p,
+.cms-event-registrations small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.cms-registration-tools {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 12px;
+}
+.cms-registration-tools button {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--white);
+  cursor: pointer;
+}
+.cms-registration-empty {
+  padding: 28px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.cms-registration-player {
+  padding: 16px;
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.cms-registration-player summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+.cms-registration-player summary > span {
+  margin-left: 16px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.cms-registration-player dl {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+.cms-registration-player dl > div {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.4fr) minmax(0, 1fr);
+  gap: 12px;
+  font-size: 12px;
+}
+.cms-registration-player dt {
+  color: var(--muted);
+}
+.cms-registration-player dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cms-registration-player > details {
+  margin-top: 20px;
+}
+.cms-registration-team {
+  margin-bottom: 20px;
+  border-left: 1px solid #712727;
+  padding-left: 16px;
+}
+.cms-registration-team > header {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 16px;
+  font-size: 15px;
+}
+.cms-registration-team > header > span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.cms-registration-event + .cms-registration-event {
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.cms-event-date-mode + .cms-event-dates {
+  margin-top: 24px;
+}

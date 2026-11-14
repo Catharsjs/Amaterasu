@@ -17,6 +17,8 @@ import "./content-views.css";
 import { partnerStatusLabel } from "./partner-status";
 import { safeUrl } from "./config";
 import type { ReactNode } from "react";
+import { isTournament } from "../../events/event-detail-model";
+import { EventRegistrationRemaining } from "./event-registration-countdown";
 
 type Language = "uk" | "en";
 type Person = Partial<Member> & { name?: string };
@@ -190,16 +192,32 @@ export function EventCard({
   data,
   lang,
   compact = false,
+  id,
 }: {
   data: ContentData;
   lang: Language;
   compact?: boolean;
+  id?: number;
 }) {
   const description = localized(data, "description", lang);
   const prize = String(data.prize || "");
   const prizeLabel = /\b(?:USD|UAH|EUR)\b|[$€₴]/i.test(prize)
     ? prize
     : `${prize} ${String(data.currency || "USD")}`;
+  const typeTag =
+    data.showTypeTag !== false ? (
+      <div className="event-card-tags">
+        <span>
+          {isTournament(data)
+            ? lang === "uk"
+              ? "Турнір"
+              : "Tournament"
+            : lang === "uk"
+              ? "Пабстомп"
+              : "Pubstomp"}
+        </span>
+      </div>
+    ) : null;
   if (compact) {
     return (
       <article className="content-event-card content-event-card-compact">
@@ -210,8 +228,10 @@ export function EventCard({
               src={String(data.bannerUrl)}
               alt={String(data.name || "")}
             />
+            {typeTag}
           </div>
         )}
+        {!data.bannerUrl && typeTag}
         <div className="compact-event-body">
           <header className="compact-event-identity">
             <div>
@@ -232,14 +252,16 @@ export function EventCard({
             </div>
           </header>
           <div className="compact-event-meta">
-            <p className="content-event-dates">{eventSchedule(data, lang)}</p>
+            <p className="content-event-dates">
+              {eventSchedule(data, lang)}
+              <EventRegistrationRemaining data={data} lang={lang} />
+            </p>
           </div>
           <div className="compact-event-footer">
-            {description && (
-              <details className="compact-event-description">
-                <summary>{lang === "uk" ? "Докладніше про подію" : "About this event"}</summary>
-                <FormattedText text={description} />
-              </details>
+            {id !== undefined && (
+              <Link className="primary-btn event-details-link" href={`/events/${id}`}>
+                {lang === "uk" ? "Докладніше про подію" : "About this event"}
+              </Link>
             )}
             {data.prize && (
               <div
@@ -264,8 +286,10 @@ export function EventCard({
             src={String(data.bannerUrl)}
             alt={String(data.name || "")}
           />
+          {typeTag}
         </div>
       )}
+      {!data.bannerUrl && typeTag}
       <div className="content-event-status">
         <i />
         {eventStatus(data, lang)}
@@ -278,8 +302,16 @@ export function EventCard({
         />
       )}
       <h3>{String(lang === "en" ? data.nameEn || data.name || "" : data.name || "")}</h3>
-      <p className="content-event-dates">{eventSchedule(data, lang)}</p>
+      <p className="content-event-dates">
+        {eventSchedule(data, lang)}
+        <EventRegistrationRemaining data={data} lang={lang} />
+      </p>
       {description && <FormattedText text={description} />}
+      {id !== undefined && (
+        <Link className="primary-btn event-details-link" href={`/events/${id}`}>
+          {lang === "uk" ? "Докладніше про подію" : "About this event"}
+        </Link>
+      )}
       {data.prize && (
         <div
           className="content-event-prize"
@@ -338,15 +370,26 @@ export function PantheonCard({
   data,
   id,
   lang,
+  actionLabel,
 }: {
   data: ContentData;
   id: number;
   lang: Language;
+  actionLabel?: string;
 }) {
   const members = achievementPlayers(readRoster(data.rosterJson));
+  const groupPhoto = imageSource(String(data.groupPhotoUrl || ""));
   return (
     <article className="content-pantheon-card">
-      <header className="pantheon-achievement-heading">
+      <header
+        className={`pantheon-achievement-heading${actionLabel ? " pantheon-heading-with-action" : ""}`}
+      >
+        {actionLabel && (
+          <Link className="primary-btn pantheon-card-action" href="/pantheon">
+            {actionLabel}
+            <span>↗</span>
+          </Link>
+        )}
         <div className="pantheon-team-lockup">
           {data.imageUrl && (
             <Photo
@@ -372,6 +415,17 @@ export function PantheonCard({
           />
         ))}
       </div>
+      {groupPhoto && (
+        <figure className="pantheon-group-photo">
+          <Image
+            src={groupPhoto}
+            alt={`${lang === "uk" ? "Спільне фото переможців" : "Winners’ group photo"} — ${String(lang === "en" ? data.nameEn || data.name || "" : data.name || "")}`}
+            width={1800}
+            height={1200}
+            unoptimized
+          />
+        </figure>
+      )}
     </article>
   );
 }

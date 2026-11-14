@@ -179,6 +179,16 @@ Partners have separate logos and visibility settings for the header slider and p
 
 To test events locally, open `/admin/events`, add an event, enable its public visibility and save. Return to the home page in the same browser tab to see the event, including its uploaded banner. Hidden events remain in the editor only.
 
+Event cards link to `/events/[id]`. In the event editor, choose the event type and optionally add a roadmap (up to eight lines, `stage | date or caption`) and tournament regulations in either language. Without custom stages, the roadmap uses the announcement, start and end dates. Regulations appear only for tournaments; unpublished rules are explicitly marked as pending. Local event detail pages use the same browser tab session as the editor.
+
+Tournament pages have overview, requirements, partners, participants and bracket tabs. Pubstomps have overview and partners. Tournament settings include the game, format, bracket format, solo/team registration, team size and capacity. The register button requires the `registration` status and a future start time; start times use `Europe/Kyiv`. The bracket is a placeholder; FACEIT bracket integration is not enabled.
+
+The event date selector also supports `Coming soon`. This mode needs no date/time, displays an undated announcement and omits countdowns. If registration is open, entries remain available until the organiser changes the status or sets a scheduled start. Scheduled events retain automatic closure at the start time.
+
+Registration requires a verified site account with a complete name and nickname. Solo players submit their own information. A team captain selects all roster members by site profile ID or nickname, supplies their roles/contact information and submits the complete roster. Each player gets an account-linked registration and profile history entry. External game integrations are optional; any connected game identity is checked for duplicates. Event-level row locks, SQL unique indexes and transactions prevent duplicate/partial teams and overbooking. Submitted player/event/rules snapshots remain available in `/admin/event-history` even after profile changes or event deletion. Private contact information is visible only to that player and event administrators; public rosters show nicknames and roles.
+
+Apply database migrations before testing real registrations (`npm.cmd run db:migrate`). Browser-only `ADMIN_PREVIEW=true` events support visual testing; they do not create real registration records. Use `ADMIN_PREVIEW=false` with the local PostgreSQL services for registration flows. `npm.cmd test` also runs the SQL migrations and registration handlers against an isolated in-memory PGlite database, without touching configured databases.
+
 ## Accounts, migrations and audit retention
 
 `/login` and `/register` are separate routes. Successful login and email verification default to the home page; an explicit safe `returnTo` still takes precedence. New passwords and password changes use versioned scrypt hashes; login also accepts legacy bcrypt hashes. Current passwords require 8-64 Unicode code points and at least two character types. Spaces and Unicode are supported without trimming or truncating the password.

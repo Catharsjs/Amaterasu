@@ -246,6 +246,42 @@
   gap: 20px;
   max-width: 100%;
 }
+.pantheon-heading-with-action {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: start;
+}
+.pantheon-heading-with-action > .pantheon-team-lockup {
+  grid-column: 2;
+  grid-row: 1;
+}
+.pantheon-card-action {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  white-space: nowrap;
+  gap: 14px;
+  padding: 14px 16px;
+}
+.pantheon-heading-with-action > .pantheon-tournament-name {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+@media (max-width: 900px) {
+  .pantheon-heading-with-action {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pantheon-card-action {
+    grid-column: 1;
+  }
+  .pantheon-heading-with-action > .pantheon-team-lockup {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .pantheon-heading-with-action > .pantheon-tournament-name {
+    grid-row: 3;
+  }
+}
 .pantheon-team-copy {
   display: grid;
   gap: 10px;
@@ -271,6 +307,15 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 18px;
+}
+.pantheon-group-photo {
+  margin: 28px 0 0;
+  border: 1px solid var(--line);
+}
+.pantheon-group-photo > img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .pantheon-roster .person-photo {
   height: 220px;
@@ -458,6 +503,39 @@
   overflow: hidden;
   margin-bottom: 28px;
 }
+.event-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.event-card-tags > span {
+  padding: 7px 10px;
+  border: 1px solid #713333;
+  background: #080505e6;
+  color: var(--white);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.event-banner-frame > .event-card-tags {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  z-index: 1;
+  margin: 0;
+}
+.content-event-card-compact > .event-card-tags {
+  margin: 20px 28px 0;
+}
+.event-registration-remaining {
+  font: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: tabular-nums;
+}
 .event-banner-frame > .event-banner {
   display: block;
   margin: 0;
@@ -627,43 +705,9 @@
   margin: 0;
   flex-shrink: 0;
 }
-.compact-event-description {
-  flex: 1;
-  min-width: 0;
-}
-.compact-event-description > summary {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: fit-content;
-  padding-bottom: 6px;
-  border-bottom: 1px solid #676060;
-  color: #bdb4b4;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  line-height: 1.6;
-  list-style: none;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.compact-event-description > summary::-webkit-details-marker {
-  display: none;
-}
-.compact-event-description > summary::after {
-  content: "+";
-  color: var(--red);
-  font-size: 16px;
-  line-height: 1;
-}
-.compact-event-description[open] > summary::after {
-  content: "−";
-}
-.compact-event-description > summary:hover {
-  color: var(--white);
-}
-.compact-event-description > .formatted-content {
-  margin-top: 12px;
+.event-details-link {
+  justify-content: center;
+  text-align: center;
 }
 @media (max-width: 600px) {
   .content-event-card-compact > .event-banner-frame {

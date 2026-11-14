@@ -35,23 +35,23 @@ const copy = {
     titleB: "ЗАЛИШИТИ СЛІД.",
     lead: "Турніри, спільнота та історії, які формують майбутнє Dota 2 і Counter-Strike 2 в Україні.",
     eventsBtn: "Дивитися події",
-    joinBtn: "Приєднатися до Discord",
+    joinBtn: "DISCORD спільнота",
     next: "Наступна подія",
     days: "днів",
     hours: "год",
     min: "хв",
     eventsKicker: "Календар сезону",
     eventsTitle: "Події",
-    eventsSub: "Від першої реєстрації до великого фіналу — стежте за кожним матчем Amaterasu.",
+    eventsSub: "Від першої реєстрації до великого фіналу — стежте за подіями Amaterasu Esports.",
     eventsEmpty: "Подій поки немає",
     eventsEmptySub: "Тут з'являтимуться майбутні події",
-    filters: ["Актуальні", "Завершені"],
+    filters: ["Усі", "Актуальні", "Завершені"],
     live: "Зараз",
     upcoming: "Майбутня",
     finished: "Завершена",
     details: "Детальніше",
     newsKicker: "Голос спільноти",
-    newsTitle: "Останні новини",
+    newsTitle: "Новини",
     newsSub: "Офіційні анонси, турнірні історії та обговорення нашої спільноти.",
     forum: "Перейти до форуму",
     replies: "відповідей",
@@ -60,7 +60,7 @@ const copy = {
     pantheonKicker: "Зала слави",
     pantheonTitle: "Пантеон",
     pantheonLink: "Перейти до Пантеону",
-    pantheonSub: "Тут назавжди залишаться імена тих, хто підняв перші трофеї Amaterasu.",
+    pantheonSub: "Тут назавжди залишаться імена тих, хто підняв над головою чемпіонський кубок.",
     empty: "Перша легенда ще не визначена",
     emptySub: "Можливо, саме твоє ім’я з’явиться тут після наступного фіналу.",
     path: "Шлях до Пантеону",
@@ -72,8 +72,8 @@ const copy = {
     rights: "Всі права захищені",
     mobile: "Меню",
     teamKicker: "Люди Amaterasu",
-    teamTitle: "Наша команда",
-    teamSub: "Ті, хто будує турніри, трансляції та спільноту навколо гри.",
+    teamTitle: "Команда",
+    teamSub: "Ті, хто об'єднує нашу спільноту",
     landscape: "Шлях воїна",
     landscapeTitle: "Схід сонця над новою ареною",
   },
@@ -87,23 +87,23 @@ const copy = {
     titleB: "LEAVE A MARK.",
     lead: "Tournaments, community and stories shaping the future of Dota 2 and Counter-Strike 2 in Ukraine.",
     eventsBtn: "Explore events",
-    joinBtn: "Join our Discord",
+    joinBtn: "DISCORD community",
     next: "Next event",
     days: "days",
     hours: "hrs",
     min: "min",
     eventsKicker: "Season calendar",
     eventsTitle: "Events",
-    eventsSub: "From first registration to the grand final — follow every Amaterasu match.",
+    eventsSub: "From first registration to the grand final — follow Amaterasu Esports events.",
     eventsEmpty: "No events yet",
     eventsEmptySub: "Upcoming events will appear here.",
-    filters: ["Current", "Finished"],
+    filters: ["All", "Current", "Finished"],
     live: "Live",
     upcoming: "Upcoming",
     finished: "Finished",
     details: "View details",
     newsKicker: "Community voice",
-    newsTitle: "Latest news",
+    newsTitle: "News",
     newsSub: "Official announcements, tournament stories and conversations from our community.",
     forum: "Open forum",
     replies: "replies",
@@ -112,7 +112,8 @@ const copy = {
     pantheonKicker: "Hall of fame",
     pantheonTitle: "Pantheon",
     pantheonLink: "Go to Pantheon",
-    pantheonSub: "The names of those who lift the first Amaterasu trophies will live here forever.",
+    pantheonSub:
+      "The names of those who raised the championship trophy above their heads will live here forever.",
     empty: "The first legend is yet to be crowned",
     emptySub: "Your name could be here after the next grand final.",
     path: "Path to the Pantheon",
@@ -124,8 +125,8 @@ const copy = {
     rights: "All rights reserved",
     mobile: "Menu",
     teamKicker: "People of Amaterasu",
-    teamTitle: "Our team",
-    teamSub: "The people building tournaments, broadcasts and the community around the game.",
+    teamTitle: "Team",
+    teamSub: "The people who bring our community together",
     landscape: "The warrior’s path",
     landscapeTitle: "Sunrise over a new arena",
   },
@@ -140,6 +141,26 @@ function HeroTitleText({ text }: { text: string }) {
     ) : (
       part
     ),
+  );
+}
+
+function SectionDescription({ text }: { text: string }) {
+  const words = text.trim().split(/\s+/);
+  let split = 1;
+  let difference = Infinity;
+  for (let index = 1; index < words.length; index++) {
+    const next = Math.abs(
+      words.slice(0, index).join(" ").length - words.slice(index).join(" ").length,
+    );
+    if (next < difference) {
+      split = index;
+      difference = next;
+    }
+  }
+  return (
+    <p>
+      <span>{words.slice(0, split).join(" ")}</span> <span>{words.slice(split).join(" ")}</span>
+    </p>
   );
 }
 
@@ -180,10 +201,31 @@ export default function Home() {
       : "",
   }));
   const t = usePageCopy("home", copy[lang], lang);
+  const pantheonIntro = [
+    "Тут назавжди залишаться імена тих, хто підняв перші трофеї Amaterasu.",
+    "The names of those who lift the first Amaterasu trophies will live here forever.",
+  ].includes(t.pantheonSub)
+    ? copy[lang].pantheonSub
+    : t.pantheonSub;
+  const teamIntro = [
+    "Ті, хто будує турніри, трансляції та спільноту навколо гри.",
+    "The people building tournaments, broadcasts and the community around the game.",
+  ].includes(t.teamSub)
+    ? copy[lang].teamSub
+    : t.teamSub;
+  const discordLabel = ["Приєднатися до Discord", "Join our Discord"].includes(t.joinBtn)
+    ? copy[lang].joinBtn
+    : t.joinBtn;
+  const eventsIntro =
+    t.eventsSub === "Від першої реєстрації до великого фіналу — стежте за кожним матчем Amaterasu."
+      ? copy.uk.eventsSub
+      : t.eventsSub === "From first registration to the grand final — follow every Amaterasu match."
+        ? copy.en.eventsSub
+        : t.eventsSub;
 
   useLayoutEffect(() => {
     const list = eventsListRef.current;
-    if (filter !== 0 || !list) return;
+    if (filter === 2 || !list) return;
     const rememberHeight = () => {
       list.style.setProperty("--current-events-height", `${list.getBoundingClientRect().height}px`);
     };
@@ -222,15 +264,16 @@ export default function Home() {
 
   const filterLabels = copy[lang].filters;
   const eventGroups = [
+    [...events].sort((a, b) => Math.abs(b.id) - Math.abs(a.id)),
     events.filter((event) => event.data.status !== "finished"),
     events.filter((event) => event.data.status === "finished"),
   ];
-  const visibleEvents = eventGroups[filter];
+  const visibleEvents = filter === 0 ? eventGroups[0].slice(0, 2) : eventGroups[filter];
 
   return (
     <>
       <SiteHeader />
-      <main>
+      <main className="home-page">
         <section className="hero" id="top" ref={heroRef}>
           <div className="hero-noise" />
           <div
@@ -265,7 +308,7 @@ export default function Home() {
                 <span>↓</span>
               </a>
               <a
-                className="text-btn"
+                className="primary-btn primary-btn-light"
                 href={String(
                   content.find((r) => r.kind === "settings" && r.data.name === "Discord")?.data
                     .url || "https://discord.gg/Xgzv2ChtQt",
@@ -273,7 +316,7 @@ export default function Home() {
                 target="_blank"
                 rel="noreferrer"
               >
-                {t.joinBtn}
+                {discordLabel}
                 <span>↗</span>
               </a>
             </div>
@@ -285,15 +328,11 @@ export default function Home() {
         </section>
 
         <section className="section events-section" id="events">
-          <div className="section-head">
+          <div className="section-head section-head-balanced">
             <div>
-              <p className="kicker">01 / {t.eventsKicker}</p>
-              <h2>
-                {t.eventsTitle}
-                <sup>{String(events.length).padStart(2, "0")}</sup>
-              </h2>
+              <h2>{t.eventsTitle}</h2>
             </div>
-            <p>{t.eventsSub}</p>
+            <SectionDescription text={eventsIntro} />
           </div>
           <div className="filters">
             {filterLabels.map((f, i) => (
@@ -308,16 +347,20 @@ export default function Home() {
               <div className="content-empty event-placeholder event-placeholder-wide">
                 <AtomMark small />
                 <h3>
-                  {filter === 1
+                  {filter === 2
                     ? lang === "uk"
                       ? "Завершених подій ще немає"
                       : "No completed events yet"
-                    : lang === "uk"
-                      ? "Актуальних подій ще немає"
-                      : "No current events yet"}
+                    : filter === 0
+                      ? lang === "uk"
+                        ? "Подій поки немає"
+                        : "No events yet"
+                      : lang === "uk"
+                        ? "Актуальних подій ще немає"
+                        : "No current events yet"}
                 </h3>
                 <p>
-                  {filter === 0
+                  {filter !== 2
                     ? t.eventsEmptySub
                     : lang === "uk"
                       ? "Тут з’являтимуться завершені події."
@@ -325,17 +368,17 @@ export default function Home() {
                 </p>
               </div>
             ) : (
-              Array.from({ length: filter === 1 ? visibleEvents.length : 2 }, (_, index) => {
+              Array.from({ length: filter === 2 ? visibleEvents.length : 2 }, (_, index) => {
                 const event = visibleEvents[index];
                 return event ? (
-                  <EventCard key={event.id} data={event.data} lang={lang} compact />
+                  <EventCard key={event.id} id={event.id} data={event.data} lang={lang} compact />
                 ) : (
                   <div className="content-empty event-placeholder" key={`empty-event-${index}`}>
                     <AtomMark small />
                     <h3>
                       {lang === "uk"
-                        ? "Працюємо над новими турнірами"
-                        : "We’re working on new tournaments"}
+                        ? "Працюємо над новими подіями"
+                        : "We’re working on new events"}
                     </h3>
                     <p>{t.eventsEmptySub}</p>
                   </div>
@@ -353,39 +396,12 @@ export default function Home() {
           <div className="landscape-image" />
         </section>
 
-        <section className="section team-section" id="team">
-          <div className="section-head">
-            <div>
-              <p className="kicker">04 / {t.teamKicker}</p>
-              <h2>{t.teamTitle}</h2>
-            </div>
-            <p>{t.teamSub}</p>
-          </div>
-          <div className="team-grid">
-            {team.map((member) => (
-              <TeamCard
-                key={member.id}
-                member={member.data as Partial<Member>}
-                href={`/team/${member.id}`}
-                lang={lang}
-              />
-            ))}
-          </div>
-        </section>
-
         <section className="section news-section" id="news">
-          <div className="section-head">
+          <div className="section-head section-head-balanced">
             <div>
-              <p className="kicker">02 / {t.newsKicker}</p>
               <h2>{t.newsTitle}</h2>
             </div>
-            <div>
-              <p>{t.newsSub}</p>
-              <Link className="text-btn" href="/news">
-                {t.forum}
-                <span>↗</span>
-              </Link>
-            </div>
+            <SectionDescription text={t.newsSub} />
           </div>
           <div className="news-grid">
             {posts.length ? (
@@ -425,26 +441,27 @@ export default function Home() {
               </div>
             )}
           </div>
+          {posts.length > 0 && (
+            <div className="news-section-actions">
+              <Link className="primary-btn news-forum-action" href="/news">
+                {t.forum}
+                <span>↗</span>
+              </Link>
+            </div>
+          )}
         </section>
 
         <section className="pantheon-section" id="pantheon">
           <div className="pantheon-rays" />
           <div className="section pantheon-inner">
-            <div className="section-head light">
+            <div className="section-head section-head-balanced light">
               <div>
-                <p className="kicker">03 / {t.pantheonKicker}</p>
                 <h2>{t.pantheonTitle}</h2>
               </div>
-              <div className="pantheon-heading-actions">
-                <p>{t.pantheonSub}</p>
-                <Link className="text-btn" href="/pantheon">
-                  {t.pantheonLink}
-                  <span>↗</span>
-                </Link>
-              </div>
+              <SectionDescription text={pantheonIntro} />
             </div>
             {content.some((r) => r.kind === "pantheon") ? (
-              <ContentList kind="pantheon" />
+              <ContentList kind="pantheon" pantheonActionLabel={t.pantheonLink} />
             ) : (
               <div className="empty-throne">
                 <div className="laurel">
@@ -452,31 +469,27 @@ export default function Home() {
                 </div>
                 <h3>{t.empty}</h3>
                 <p>{t.emptySub}</p>
-                <Link className="primary-btn inverse" href="/pantheon">
-                  {t.path}
-                  <span>↗</span>
-                </Link>
               </div>
             )}
           </div>
         </section>
 
-        <section className="section about-section" id="about">
-          <div className="about-mark">
-            <AtomMark />
-          </div>
-          <div>
-            <p className="kicker">05 / {t.aboutKicker}</p>
-            <h2>{t.aboutTitle}</h2>
-            <p className="about-copy">{t.about}</p>
-            <div className="values">
-              {t.values.map((v, i) => (
-                <span key={v}>
-                  <b>0{i + 1}</b>
-                  {v}
-                </span>
-              ))}
+        <section className="section" id="team">
+          <div className="section-head">
+            <div>
+              <h2>{t.teamTitle}</h2>
             </div>
+            <p>{teamIntro}</p>
+          </div>
+          <div className="team-grid">
+            {team.map((member) => (
+              <TeamCard
+                key={member.id}
+                member={member.data as Partial<Member>}
+                href={`/team/${member.id}`}
+                lang={lang}
+              />
+            ))}
           </div>
         </section>
 

@@ -1,0 +1,20 @@
+import { notFound } from "next/navigation";
+import { publishedRecord } from "../../../lib/cms/published-record";
+import EventDetailClient from "../../event-detail-client";
+export const dynamic = "force-dynamic";
+export default async function RegulationsPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^-?[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) notFound();
+  if (process.env.NODE_ENV === "development" && process.env.ADMIN_PREVIEW === "true")
+    return <EventDetailClient key={id} id={Number(id)} localPreview rulesOnly />;
+  const record = await publishedRecord("events", id);
+  if (!record) notFound();
+  return (
+    <EventDetailClient
+      key={id}
+      id={record.id}
+      initialRecord={{ ...record, updatedAt: record.updatedAt.toISOString() }}
+      rulesOnly
+    />
+  );
+}

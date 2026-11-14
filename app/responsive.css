@@ -189,8 +189,68 @@ main:not(.cms) :where(.primary-btn, .text-btn, .account-primary, .article-back, 
   align-self: end;
 }
 .hero-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 400px);
+  max-width: 100%;
+  gap: 12px;
   margin-top: 0;
-  flex-wrap: wrap;
+  align-items: stretch;
+}
+.hero-actions > .primary-btn {
+  white-space: nowrap;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 16px;
+  gap: 14px;
+}
+.hero-actions > .primary-btn-light {
+  color: #080505;
+  background: var(--white);
+}
+.hero-actions > .primary-btn-light:hover {
+  background: #ded8d5;
+}
+.organization-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 6vw;
+}
+.empty-throne {
+  position: relative;
+}
+.news-section-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+.news-forum-action {
+  gap: 14px;
+  padding: 14px 16px;
+}
+.organization-overview .about-mark {
+  height: 320px;
+}
+.organization-overview h2 {
+  margin: 16px 0 24px;
+  font-family: var(--display);
+  font-size: clamp(32px, 4vw, 56px);
+  line-height: 1.05;
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+}
+.organization-team {
+  margin-top: 48px;
+  padding-top: 36px;
+  border-top: 1px solid var(--line);
+}
+.organization-team .section-head {
+  margin-bottom: 32px;
+}
+.organization-team .section-head h2 {
+  font-size: clamp(32px, 4vw, 56px);
 }
 @media (min-width: 901px) {
   .events-section > .section-head > p {
@@ -223,6 +283,52 @@ main:not(.cms) :where(.primary-btn, .text-btn, .account-primary, .article-back, 
 }
 .section-head > * {
   min-width: 0;
+}
+.home-page .section-head {
+  align-items: center;
+  margin-bottom: clamp(24px, 3vw, 36px);
+}
+.home-page .news-section,
+.home-page .pantheon-inner,
+.home-page #team {
+  padding-top: clamp(32px, 4vw, 60px);
+}
+.home-page .section-head h2,
+.home-page .landscape-copy h2 {
+  font-size: clamp(30px, 3.5vw, 52px);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  margin-top: 10px;
+}
+.home-page .section-head-balanced {
+  --section-title-size: clamp(30px, 3.5vw, 52px);
+  align-items: center;
+}
+.home-page .section-head-balanced h2 {
+  margin: 0;
+}
+.home-page .section-head-balanced > p {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin: 0;
+  font-size: clamp(12px, 1.2vw, 16px);
+  line-height: calc(var(--section-title-size) * 0.55);
+  white-space: normal;
+}
+.home-page .section-head-balanced > p > span {
+  display: block;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .home-page .section-head-balanced {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .home-page .section-head-balanced > p {
+    font-size: clamp(10px, 2vw, 14px);
+    line-height: 1.6;
+  }
 }
 .news-grid,
 .team-grid {
@@ -668,6 +774,13 @@ footer#footer > p {
 }
 
 @media (max-width: 900px) {
+  .organization-overview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .organization-overview .about-mark {
+    height: 240px;
+  }
   .pantheon-section .pantheon-roster {
     grid-auto-columns: minmax(140px, 1fr);
     overflow-x: auto;
@@ -760,6 +873,8 @@ footer#footer > p {
     font-size: 15px;
   }
   .hero-actions {
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, 260px);
     align-items: stretch;
     gap: 16px;
   }

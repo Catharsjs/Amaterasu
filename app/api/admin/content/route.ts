@@ -3,7 +3,7 @@ import { asc, desc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { normalizeName } from "../../../lib/auth-validation";
 import { getDb } from "../../../../db";
-import { newsPosts, siteContent } from "../../../../db/schema";
+import { eventRegistrations, newsPosts, siteContent } from "../../../../db/schema";
 import { getCurrentUser } from "../../../lib/auth";
 import { isOwner, effectiveRole, canManageSection } from "../../../lib/access";
 import { canManageContent, safeUrl } from "../../../lib/cms/config";
@@ -109,6 +109,14 @@ async function mutate(request: Request, remove: boolean) {
         throw new Error("Некоректні дані.");
       const data: Record<string, string | number | boolean> = {};
       for (const field of collections[kind].fields) {
+        if (
+          kind === "events" &&
+          body.data.dateMode === "soon" &&
+          ["startDate", "startTime", "endDate", "endTime"].includes(field.key)
+        ) {
+          data[field.key] = "";
+          continue;
+        }
         let value =
           body.data[field.key] ??
           field.defaultValue ??
@@ -193,8 +201,28 @@ async function mutate(request: Request, remove: boolean) {
         }
       } else {
         if (id) {
-          const [row] = await db.select().from(siteContent).where(eq(siteContent.id, id));
+          const [row] = await db
+            .select()
+            .from(siteContent)
+            .where(eq(siteContent.id, id))
+            .for("update");
           if (row?.kind !== kind) throw new Error("Запис не знайдено.");
+          if (kind === "events") {
+            const [entry] = await db
+              .select({ id: eventRegistrations.id })
+              .from(eventRegistrations)
+              .where(eq(eventRegistrations.eventKey, id))
+              .limit(1);
+            if (
+              entry &&
+              ((row.data.eventType || "tournament") !== data.eventType ||
+                row.data.discipline !== data.discipline ||
+                Number(row.data.teamSize || 5) !== Number(data.teamSize))
+            )
+              throw new Error(
+                "Після реєстрації учасників не можна змінювати тип події, дисципліну або склад команди.",
+              );
+          }
         }
         if (kind.startsWith("page-")) {
           const existing = await db.select().from(siteContent).where(eq(siteContent.kind, kind));

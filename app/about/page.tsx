@@ -119,7 +119,7 @@ export default function AboutPage() {
             <figcaption>AMATERASU ESPORTS / 2026</figcaption>
           </figure>
           <div>
-            <p className="kicker">01 / {t.missionLabel}</p>
+            <p className="kicker">{t.missionLabel}</p>
             <h2>{t.missionTitle}</h2>
             <p>{t.missionText}</p>
           </div>
@@ -127,13 +127,12 @@ export default function AboutPage() {
 
         <section className="about-values-block">
           <div className="about-section-heading">
-            <p className="kicker">02 / {t.valuesLabel}</p>
+            <p className="kicker">{t.valuesLabel}</p>
             <h2>{t.valuesTitle}</h2>
           </div>
           <div className="about-values-grid">
             {t.values.map((value) => (
               <article key={value.number}>
-                <b>{value.number}</b>
                 <h3>{value.title}</h3>
                 <p>{value.text}</p>
               </article>
@@ -143,7 +142,7 @@ export default function AboutPage() {
 
         <section className="about-games">
           <div className="about-games-copy">
-            <p className="kicker">03 / {t.gamesLabel}</p>
+            <p className="kicker">{t.gamesLabel}</p>
             <h2>{t.gamesTitle}</h2>
             <p>{t.gamesText}</p>
           </div>
@@ -179,7 +178,7 @@ export default function AboutPage() {
         </section>
 
         <section className="about-cta">
-          <p className="kicker">04 / {t.ctaLabel}</p>
+          <p className="kicker">{t.ctaLabel}</p>
           <h2>{t.ctaTitle}</h2>
           <p>{t.ctaText}</p>
           <a

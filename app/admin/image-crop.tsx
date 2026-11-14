@@ -41,6 +41,13 @@ export const imagePresets = {
     transparent: true,
   },
   banner: { width: 1920, height: 720, ratio: "8:3", label: "Банер події", transparent: false },
+  group: {
+    width: 1800,
+    height: 1200,
+    ratio: "3:2",
+    label: "Спільне фото переможців",
+    transparent: false,
+  },
 };
 export type ImagePreset = keyof typeof imagePresets;
 export function cropArea(
