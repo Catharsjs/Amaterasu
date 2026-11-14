@@ -114,7 +114,13 @@ async function main() {
     savedRecords: [
       localEvent,
       { ...localEvent, id: -102, visible: false },
-      { ...localEvent, id: -103, kind: "news" },
+      {
+        ...localEvent,
+        id: -103,
+        kind: "news",
+        data: { titleUk: "Local news", bodyUk: "Local story", imageUrl: "/assets/test.png" },
+      },
+      { ...localEvent, id: -104, kind: "news", visible: false },
     ],
   };
   const localDrafts = loader(React, {
@@ -124,9 +130,20 @@ async function main() {
     },
   })("app/admin/draft-session.ts");
   const localRecords = await localDrafts.readPreviewPublishedRecords();
-  assert.equal(localRecords.length, 1, "Only visible local events reach the public preview");
+  assert.equal(
+    localRecords.length,
+    2,
+    "Only visible local events and news reach the public preview",
+  );
   assert.equal(localRecords[0].id, localEvent.id);
   assert.equal(localRecords[0].data.bannerUrl, localEvent.data.bannerUrl);
+  const { previewNews } = load("app/lib/cms/preview-news.ts");
+  const localNews = previewNews(localWorkspace.savedRecords);
+  assert.equal(localNews.length, 1, "Unpublished local stories stay hidden");
+  assert.equal(localNews[0].titleUk, "Local news");
+  assert.equal(localNews[0].excerptUk, "Local story");
+  assert.equal(localNews[0].imageUrl, "/assets/test.png");
+  assert.equal(localNews[0].slug, "local-news--103");
   const { SiteDataProvider, useSiteData } = load("app/site-data.tsx");
   const { usePageCopy, useContent } = load("app/lib/cms/use-content.ts");
   const { SiteHeader } = load("app/site-chrome.tsx");
@@ -562,6 +579,41 @@ async function main() {
   pending[3].resolve({ ok: true, json: async () => ({ posts: [] }) });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(state, initialData, "Late responses cannot erase content after navigation");
+  let previewEnabled = true;
+  let previewRecords = localRecords;
+  const previewProvider = loader(
+    mockReact,
+    {
+      fetch: async (url) => ({
+        ok: true,
+        json: async () =>
+          url === "/api/content"
+            ? { records: [], preview: previewEnabled }
+            : { posts: [], preview: previewEnabled },
+      }),
+      window: {
+        addEventListener: (name, listener) => listeners.set(name, listener),
+        removeEventListener: (name) => listeners.delete(name),
+      },
+    },
+    {
+      "./admin/draft-session": { readPreviewPublishedRecords: async () => previewRecords },
+    },
+  )("app/site-data.tsx").SiteDataProvider;
+  previewProvider({ initialData, children: null });
+  const previewCleanup = effect();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state.news[0].titleUk, "Local news", "Shared preview loads saved local news");
+  previewRecords = [];
+  listeners.get("amaterasu-preview-content")();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state.news.length, 0, "Deleting or hiding a local story refreshes the news feed");
+  previewEnabled = false;
+  previewRecords = localRecords;
+  listeners.get("amaterasu-preview-content")();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state.news.length, 0, "Production responses never expose browser-only news");
+  previewCleanup();
   console.log(
     "PASS: published copy, news and account state in initial server HTML; shared snapshot, failed refresh retention and navigation cleanup.",
   );

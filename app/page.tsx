@@ -12,6 +12,7 @@ import { EventCard, TeamCard } from "./lib/cms/content-views";
 import type { Member } from "./lib/cms/content-model";
 import Image from "next/image";
 import { newsText } from "./lib/cms/news-localization";
+import { newsExcerpt } from "./lib/cms/news-excerpt";
 
 type PostItem = {
   tag: string;
@@ -185,12 +186,12 @@ export default function Home() {
   const events = content.filter((r) => r.kind === "events");
   const team = content.filter((r) => r.kind === "team");
   const { news } = useSiteData();
-  const posts: (PostItem & { slug: string })[] = news.slice(0, 4).map((post) => ({
+  const posts: (PostItem & { slug: string })[] = news.slice(0, 3).map((post) => ({
     tag: post.category,
     titleUk: post.titleUk,
     titleEn: newsText(post, "en").title,
-    excerptUk: post.excerptUk,
-    excerptEn: newsText(post, "en").excerpt,
+    excerptUk: newsExcerpt(post.bodyUk || post.excerptUk),
+    excerptEn: newsExcerpt(newsText(post, "en").body || newsText(post, "en").excerpt),
     imageUrl: post.imageUrl,
     slug: post.slug,
     accent: "",
@@ -403,10 +404,15 @@ export default function Home() {
             </div>
             <SectionDescription text={t.newsSub} />
           </div>
-          <div className="news-grid">
+          <div className="news-grid home-news-list">
             {posts.length ? (
-              posts.map((p) => (
-                <article className="news-card" key={p.slug}>
+              posts.map((p, index) => (
+                <article
+                  className={`news-card${index === 2 ? " news-card-teaser" : ""}`}
+                  key={p.slug}
+                  aria-hidden={index === 2 ? true : undefined}
+                  inert={index === 2 ? true : undefined}
+                >
                   <div className={`news-art ${p.accent}`}>
                     {p.imageUrl ? (
                       <Image
@@ -422,14 +428,16 @@ export default function Home() {
                     )}
                   </div>
                   <div className="news-copy">
-                    <div>
-                      {p.tag !== "amaterasu" && <b>{p.tag}</b>}
-                      <span>{p.date}</span>
-                    </div>
+                    {p.tag && p.tag !== "amaterasu" && (
+                      <div>
+                        <b>{p.tag}</b>
+                      </div>
+                    )}
                     <h3>
                       <Link href={`/news/${p.slug}`}>{lang === "uk" ? p.titleUk : p.titleEn}</Link>
                     </h3>
                     <p className="news-card-excerpt">{lang === "uk" ? p.excerptUk : p.excerptEn}</p>
+                    <span className="news-card-date">{p.date}</span>
                   </div>
                 </article>
               ))
@@ -443,7 +451,12 @@ export default function Home() {
           </div>
           {posts.length > 0 && (
             <div className="news-section-actions">
-              <Link className="primary-btn news-forum-action" href="/news">
+              <Link
+                className="primary-btn news-forum-action"
+                href="/news"
+                scroll={false}
+                onNavigate={() => window.scrollTo({ top: 0, left: 0, behavior: "instant" })}
+              >
                 {t.forum}
                 <span>↗</span>
               </Link>

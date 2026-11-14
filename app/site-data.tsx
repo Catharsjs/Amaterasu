@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { usePathname } from "next/navigation";
 import type { ContentRecord } from "./lib/cms/config";
 import type { NewsPost } from "./news/news-data";
+import { previewNews } from "./lib/cms/preview-news";
 
 export type SiteSession = { authenticated: boolean; canAccessAdmin: boolean };
 export type SiteData = { records: ContentRecord[]; news: NewsPost[]; session: SiteSession };
@@ -53,18 +54,34 @@ export function SiteDataProvider({
         const response = await fetch("/api/news", { cache: "no-store", signal: controller.signal });
         if (!response.ok) return;
         const payload = await response.json();
-        if (!controller.signal.aborted && Array.isArray(payload.posts))
-          setData((current) => ({ ...current, news: payload.posts }));
+        if (!Array.isArray(payload.posts)) return;
+        const saved = payload.preview
+          ? previewNews(await (await import("./admin/draft-session")).readPreviewPublishedRecords())
+          : [];
+        if (!controller.signal.aborted)
+          setData((current) => ({
+            ...current,
+            news: [
+              ...saved,
+              ...payload.posts.filter(
+                (post: NewsPost) => !saved.some((item) => item.id === post.id),
+              ),
+            ],
+          }));
       } catch {
         /* Keep the existing snapshot on network errors. */
       }
     };
     void loadContent();
     void loadNews();
-    window.addEventListener("amaterasu-preview-content", loadContent);
+    const refreshPreview = () => {
+      void loadContent();
+      void loadNews();
+    };
+    window.addEventListener("amaterasu-preview-content", refreshPreview);
     return () => {
       controller.abort();
-      window.removeEventListener("amaterasu-preview-content", loadContent);
+      window.removeEventListener("amaterasu-preview-content", refreshPreview);
     };
   }, [pathname]);
   return <SiteDataContext.Provider value={data}>{children}</SiteDataContext.Provider>;
