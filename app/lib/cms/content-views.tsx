@@ -129,7 +129,6 @@ export function TeamCard({
         ) : (
           <span>{memberInitials(member) || "A"}</span>
         )}
-        <b>↗</b>
       </div>
       <h3>{name}</h3>
       <p>{lang === "en" ? member.roleEn || member.roleUk : member.roleUk}</p>

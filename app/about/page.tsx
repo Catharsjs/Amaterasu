@@ -10,7 +10,7 @@ import { PageMasthead } from "../page-masthead";
 const copy = {
   uk: {
     eyebrow: "AMATERASU / ПРО НАС",
-    title: "МИ БУДУЄМО АРЕНУ, ДЕ КОЖЕН МАТЧ МАЄ ЗНАЧЕННЯ",
+    title: "ПРО ОРГАНІЗАЦІЮ",
     intro:
       "Amaterasu Esports — українська кіберспортивна організація, що об’єднує гравців, команди та фанатів навколо чесної конкуренції, сильних історій і живої спільноти.",
     missionLabel: "Наша місія",
@@ -51,7 +51,7 @@ const copy = {
   },
   en: {
     eyebrow: "AMATERASU / ABOUT US",
-    title: "WE ARE BUILDING AN ARENA WHERE EVERY MATCH MATTERS",
+    title: "ABOUT THE ORGANISATION",
     intro:
       "Amaterasu Esports is a Ukrainian esports organisation bringing players, teams and fans together through fair competition, powerful stories and a living community.",
     missionLabel: "Our mission",
