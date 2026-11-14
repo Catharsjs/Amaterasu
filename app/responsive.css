@@ -148,15 +148,70 @@ main:not(.cms) :where(.primary-btn, .text-btn, .account-primary, .article-back, 
   overflow-x: auto;
 }
 .hero {
+  --hero-text-guide-left: calc(7vw - 20px);
+  display: grid;
+  grid-template-rows: 1fr auto;
+  row-gap: clamp(16px, 3svh, 28px);
   height: auto;
-  min-height: calc(100svh - var(--partner-bar-height));
+  min-height: 100svh;
+  padding-top: calc(var(--site-chrome-height) + clamp(20px, 4svh, 48px));
+  padding-bottom: clamp(20px, 4svh, 48px);
 }
 .hero-content {
+  container-type: inline-size;
+  width: 100%;
   min-width: 0;
-  max-width: min(790px, 100%);
+  max-width: min(1100px, 100%);
+}
+.hero h1.hero-title {
+  font-size: min(9cqw, 15svh, 118px);
+  letter-spacing: -0.065em;
+  margin-block: clamp(16px, 3svh, 28px);
+}
+.hero-content > .eyebrow,
+.hero-content > .hero-lead {
+  margin-block: 0;
+}
+.hero-lead {
+  padding-inline-start: 6px;
+}
+.hero-title-letter-l {
+  padding-inline-start: 0.05em;
+}
+.hero-title > span,
+.hero-title > strong {
+  display: block;
+  white-space: nowrap;
+}
+.hero-bottom {
+  position: relative;
+  z-index: 2;
+  align-self: end;
 }
 .hero-actions {
+  margin-top: 0;
   flex-wrap: wrap;
+}
+@media (min-width: 901px) {
+  .hero-lead {
+    max-width: none;
+    white-space: nowrap;
+    font-size: min(15px, 1.15vw);
+  }
+}
+@media (min-width: 1440px) and (min-height: 760px) {
+  .hero {
+    min-height: min(88svh, 900px);
+  }
+  .hero-content {
+    max-width: min(1440px, 100%);
+  }
+  .hero h1.hero-title {
+    font-size: min(9cqw, 14svh, 144px);
+  }
+  .hero-lead {
+    font-size: clamp(15px, 1vw, 18px);
+  }
 }
 .section-head {
   gap: 24px;
@@ -615,8 +670,8 @@ footer#footer > p {
     overscroll-behavior-x: contain;
   }
   .hero {
-    padding-top: 150px;
-    padding-bottom: 100px;
+    --hero-text-guide-left: calc(6vw - 20px);
+    padding-inline: 6vw;
   }
   .hero-content {
     max-width: 100%;
@@ -689,8 +744,8 @@ footer#footer > p {
     padding: 60px 20px;
   }
   .hero {
-    min-height: calc(100svh - var(--partner-bar-height));
-    padding: 140px 20px 72px;
+    --hero-text-guide-left: 10px;
+    padding-inline: 20px;
   }
   .hero h1 {
     font-size: clamp(38px, 9vw, 54px);

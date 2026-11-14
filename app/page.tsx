@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSiteData } from "./site-data";
 import { useLanguage } from "./use-language";
 import { ContentList } from "./lib/cms/content-list";
@@ -31,7 +31,7 @@ const copy = {
     profile: "Профіль",
     partners: "Наші партнери",
     eyebrow: "Нова ера українського кіберспорту",
-    titleA: "ГРАЄМО, ЩОБ",
+    titleA: "МИ ГРАЄМО, ЩОБ",
     titleB: "ЗАЛИШИТИ СЛІД.",
     lead: "Турніри, спільнота та історії, які формують майбутнє Dota 2 і Counter-Strike 2 в Україні.",
     eventsBtn: "Дивитися події",
@@ -45,7 +45,7 @@ const copy = {
     eventsSub: "Від першої реєстрації до великого фіналу — стежте за кожним матчем Amaterasu.",
     eventsEmpty: "Подій поки немає",
     eventsEmptySub: "Тут з'являтимуться майбутні події",
-    filters: ["Усі", "Зараз", "Майбутні", "Завершені"],
+    filters: ["Актуальні", "Завершені"],
     live: "Зараз",
     upcoming: "Майбутня",
     finished: "Завершена",
@@ -97,7 +97,7 @@ const copy = {
     eventsSub: "From first registration to the grand final — follow every Amaterasu match.",
     eventsEmpty: "No events yet",
     eventsEmptySub: "Upcoming events will appear here.",
-    filters: ["All", "Live", "Upcoming", "Finished"],
+    filters: ["Current", "Finished"],
     live: "Live",
     upcoming: "Upcoming",
     finished: "Finished",
@@ -131,6 +131,18 @@ const copy = {
   },
 };
 
+function HeroTitleText({ text }: { text: string }) {
+  return text.split(/(Л)/).map((part, index) =>
+    part === "Л" ? (
+      <span className="hero-title-letter-l" key={index}>
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
 function AtomMark({ small = false }: { small?: boolean }) {
   return (
     <span className={`atom-mark ${small ? "atom-small" : ""}`} aria-hidden="true">
@@ -143,6 +155,7 @@ function AtomMark({ small = false }: { small?: boolean }) {
 }
 
 export default function Home() {
+  const heroRef = useRef<HTMLElement>(null);
   const { lang } = useLanguage();
   const [filter, setFilter] = useState(0);
   const [scrollY, setScrollY] = useState(0);
@@ -167,6 +180,26 @@ export default function Home() {
   }));
   const t = usePageCopy("home", copy[lang], lang);
 
+  useLayoutEffect(() => {
+    const hero = heroRef.current;
+    const title = hero?.querySelector<HTMLElement>(".hero-title");
+    const lead = hero?.querySelector<HTMLElement>(".hero-lead");
+    if (!hero || !title || !lead) return;
+
+    const alignAxis = () => {
+      const axis =
+        (title.getBoundingClientRect().bottom + lead.getBoundingClientRect().top) / 2 -
+        hero.getBoundingClientRect().top;
+      hero.style.setProperty("--hero-axis-y", `${axis}px`);
+    };
+    alignAxis();
+    const observer = new ResizeObserver(alignAxis);
+    observer.observe(hero);
+    observer.observe(title);
+    observer.observe(lead);
+    return () => observer.disconnect();
+  }, [t.titleA, t.titleB, t.lead]);
+
   useEffect(() => {
     const onScroll = () => setScrollY(window.scrollY);
     onScroll();
@@ -174,24 +207,27 @@ export default function Home() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const filterStatuses = ["", "live", "upcoming", "finished", "registration"];
-  const filterLabels = [...t.filters, lang === "uk" ? "Реєстрація триває" : "Registration open"];
-  const visibleEvents = events.filter(
-    (e) => filter === 0 || e.data.status === filterStatuses[filter],
-  );
+  const filterLabels = copy[lang].filters;
+  const eventGroups = [
+    events.filter((event) => event.data.status !== "finished"),
+    events.filter((event) => event.data.status === "finished"),
+  ];
+  const visibleEvents = eventGroups[filter];
 
   return (
     <>
       <SiteHeader />
       <main>
-        <section className="hero" id="top">
+        <section className="hero" id="top" ref={heroRef}>
           <div className="hero-noise" />
-          <div className="sun-orbit orbit-one" />
-          <div className="sun-orbit orbit-two" />
           <div
             className="hero-emblem"
             style={{ transform: `translateY(-50%) rotate(${scrollY * -0.035}deg)` }}
           >
+            <div className="sun-orbit orbit-one" aria-hidden="true" />
+            <div className="sun-orbit orbit-two" aria-hidden="true" />
+            <div className="sun-orbit orbit-three" aria-hidden="true" />
+            <div className="hero-axis-ring" aria-hidden="true" />
             <AtomMark />
           </div>
           <div className="hero-content">
@@ -199,12 +235,17 @@ export default function Home() {
               <span />
               {t.eyebrow}
             </p>
-            <h1>
-              {t.titleA}
-              <br />
-              <strong>{t.titleB}</strong>
+            <h1 className="hero-title">
+              <span>
+                <HeroTitleText text={t.titleA} />
+              </span>
+              <strong>
+                <HeroTitleText text={t.titleB} />
+              </strong>
             </h1>
             <p className="hero-lead">{t.lead}</p>
+          </div>
+          <div className="hero-bottom">
             <div className="hero-actions">
               <a className="primary-btn" href="#events">
                 {t.eventsBtn}
@@ -245,9 +286,7 @@ export default function Home() {
             {filterLabels.map((f, i) => (
               <button className={filter === i ? "active" : ""} onClick={() => setFilter(i)} key={f}>
                 {f}
-                {i > 0 && (
-                  <span>{events.filter((e) => e.data.status === filterStatuses[i]).length}</span>
-                )}
+                <span>{eventGroups[i].length}</span>
               </button>
             ))}
           </div>

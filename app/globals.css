@@ -228,22 +228,14 @@ button {
   overflow: hidden;
   background: radial-gradient(circle at 74% 47%, #310909 0, #120606 29%, #080505 61%);
 }
-.hero:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(90deg, transparent 49.8%, rgba(255, 255, 255, 0.04) 50%, transparent 50.2%),
-    linear-gradient(0deg, transparent 49.8%, rgba(255, 255, 255, 0.03) 50%, transparent 50.2%);
-  background-size:
-    100% 100%,
-    100% 100%;
-}
 .hero-noise {
   position: absolute;
   inset: 0;
-  opacity: 0.13;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg width='200' height='200' viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeGaussianBlur stdDeviation='.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  background-size: 128px 128px;
+  background-repeat: repeat;
+  pointer-events: none;
 }
 .sun-orbit {
   position: absolute;
@@ -1422,12 +1414,70 @@ footer#footer > p {
   padding-top: 180px;
 }
 .hero-emblem {
-  right: calc(5vw - 462px);
-  top: 68%;
+  --hero-emblem-size: 90vw;
+  width: var(--hero-emblem-size);
+  height: var(--hero-emblem-size);
+  right: -31.5vw;
+  top: var(--hero-axis-y, 68%);
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(180, 180, 180, 0.18), rgba(180, 180, 180, 0.18)) 0
+      var(--hero-axis-y, 68%) / 100% 1px no-repeat,
+    linear-gradient(rgba(180, 180, 180, 0.18), rgba(180, 180, 180, 0.18))
+      var(--hero-text-guide-left) 0 / 1px 100% no-repeat;
+  pointer-events: none;
 }
 .hero-emblem .atom-mark {
-  width: 1134px;
-  height: 1134px;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.hero-emblem .sun-orbit {
+  border-width: 3px;
+  left: 50%;
+  right: auto;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.hero-emblem .orbit-one {
+  width: 90%;
+  height: 90%;
+}
+.hero-emblem .orbit-two {
+  width: 68%;
+  height: 68%;
+}
+.hero-emblem .orbit-three {
+  width: 79%;
+  height: 79%;
+}
+.hero-axis-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8%;
+  height: 8%;
+  border: 1px solid rgba(180, 180, 180, 0.36);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    transparent 48%,
+    rgba(30, 0, 0, 0.22) 68%,
+    rgba(8, 0, 0, 0.8) 100%
+  );
 }
 footer#footer {
   position: relative;
@@ -1457,8 +1507,14 @@ footer#footer .socials {
     padding-top: 170px;
   }
   .hero-emblem {
+    --hero-emblem-size: 1134px;
     right: -712px;
-    top: 60%;
+    top: var(--hero-axis-y, 60%);
+  }
+  .hero::before {
+    background-position:
+      0 var(--hero-axis-y, 60%),
+      var(--hero-text-guide-left) 0;
   }
 }
 @media (max-width: 600px) {
@@ -1472,11 +1528,12 @@ footer#footer .socials {
   display: block;
 }
 .hero-emblem {
-  filter: none;
+  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 18px rgba(204, 0, 0, 0.12));
   backface-visibility: hidden;
 }
 .hero-emblem img {
-  transform: translateZ(0);
+  /* The SVG opening is centered at 255.5 within its 512-unit viewBox. */
+  transform: translate(0.09765625%, 0.09765625%) translateZ(0);
   backface-visibility: hidden;
 }
 

@@ -186,6 +186,7 @@ async function main() {
     if (count) {
       assert.ok(home.includes("1000 EUR"));
       assert.ok(!home.includes("Kyiv time"));
+      assert.ok(!home.includes("02 January 2027"), "Cards show the start date only");
       assert.ok(home.includes('class="event-banner-frame"'));
       assert.ok(
         home.includes('class="compact-event-description"'),

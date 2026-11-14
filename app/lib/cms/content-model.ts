@@ -246,8 +246,5 @@ export function eventSchedule(data: ContentData, lang: string) {
       year: "numeric",
       timeZone: "UTC",
     }).format(new Date(date + "T00:00:00Z")) + (time ? ` · ${time}` : "");
-  const start = format(String(data.startDate), String(data.startTime || ""));
-  return validDate(String(data.endDate ?? ""))
-    ? start + " — " + format(String(data.endDate), String(data.endTime || ""))
-    : start;
+  return format(String(data.startDate), String(data.startTime || ""));
 }

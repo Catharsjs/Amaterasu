@@ -101,6 +101,16 @@
   padding: 0 22px;
   border: 0;
 }
+.cms .cms-logs-workspace .cms-audit-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .cms .cms-members-workspace .cms-member-row,
 .cms .cms-logs-workspace .cms-audit-row {
   min-height: 104px;

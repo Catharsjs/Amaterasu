@@ -214,13 +214,6 @@ export function EventCard({
         )}
         <div className="compact-event-body">
           <header className="compact-event-identity">
-            {data.gameLogoUrl && (
-              <Photo
-                className="event-game-logo"
-                src={String(data.gameLogoUrl)}
-                alt={lang === "uk" ? "Логотип гри" : "Game logo"}
-              />
-            )}
             <div>
               <div className="content-event-status">
                 <i />
@@ -236,12 +229,21 @@ export function EventCard({
             </div>
           )}
           <p className="content-event-dates">{eventSchedule(data, lang)}</p>
-          {description && (
-            <details className="compact-event-description">
-              <summary>{lang === "uk" ? "Докладніше про подію" : "About this event"}</summary>
-              <FormattedText text={description} />
-            </details>
-          )}
+          <div className="compact-event-footer">
+            {description && (
+              <details className="compact-event-description">
+                <summary>{lang === "uk" ? "Докладніше про подію" : "About this event"}</summary>
+                <FormattedText text={description} />
+              </details>
+            )}
+            {data.gameLogoUrl && (
+              <Photo
+                className="event-game-logo"
+                src={String(data.gameLogoUrl)}
+                alt={lang === "uk" ? "Логотип гри" : "Game logo"}
+              />
+            )}
+          </div>
         </div>
       </article>
     );
