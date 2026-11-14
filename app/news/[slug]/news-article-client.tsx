@@ -3,8 +3,7 @@
 import { useSiteData } from "../../site-data";
 import { SiteFooter, SiteHeader } from "../../site-chrome";
 import { useLanguage } from "../../use-language";
-import { categoryName, newsLabels } from "../news-data";
-import { FormattedText } from "../../lib/cms/content-views";
+import { NewsBody } from "../news-body";
 import { newsText } from "../../lib/cms/news-localization";
 import Link from "next/link";
 import Image from "next/image";
@@ -31,7 +30,6 @@ const articleCopy = {
 export default function NewsArticleClient({ slug }: { slug: string }) {
   const { lang } = useLanguage();
   const t = articleCopy[lang];
-  const feedLabels = newsLabels[lang];
   const { news } = useSiteData();
   const post = news.find((item) => item.slug === slug) || null;
 
@@ -69,39 +67,35 @@ export default function NewsArticleClient({ slug }: { slug: string }) {
     <>
       <SiteHeader />
       <main className="article-page">
-        <header className="article-hero">
-          <Link className="article-back" href="/news">
-            <span>←</span>
-            {t.back}
-          </Link>
-          <div className="article-meta">
-            {post.category !== "amaterasu" && <b>{categoryName(post.category, lang)}</b>}
-            <span>{date}</span>
-            {post.sample && <i>{feedLabels.sample}</i>}
-          </div>
-          <h1>{title}</h1>
-          <p>{excerpt}</p>
-        </header>
-
-        <figure className="article-cover">
-          <Image
-            src={post.imageUrl || "/assets/japanese-landscape.png"}
-            alt=""
-            width={1200}
-            height={630}
-            unoptimized
-          />
-        </figure>
-
         <section className="article-layout">
           <aside className="article-facts">
+            <Link
+              className="article-back"
+              href="/news"
+              scroll={false}
+              onNavigate={() => window.scrollTo({ top: 0, left: 0, behavior: "instant" })}
+            >
+              <span>←</span>
+              {t.back}
+            </Link>
             <span>
               {t.published}
               <b>{date}</b>
             </span>
           </aside>
           <article className="article-content">
-            <FormattedText text={body} />
+            <h1 className="article-title">{title}</h1>
+            <p className="article-lead">{excerpt}</p>
+            <figure className="article-cover">
+              <Image
+                src={post.imageUrl || "/assets/japanese-landscape.png"}
+                alt=""
+                width={1200}
+                height={630}
+                unoptimized
+              />
+            </figure>
+            <NewsBody value={body} />
             {post.sourceUrl && (
               <div className="article-source">
                 <span>{t.source}</span>

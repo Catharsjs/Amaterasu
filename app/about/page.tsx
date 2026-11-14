@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePageCopy, useContent } from "../lib/cms/use-content";
 import { SiteFooter, SiteHeader } from "../site-chrome";
 import { useLanguage } from "../use-language";
+import { PageMasthead } from "../page-masthead";
 
 const copy = {
   uk: {
@@ -100,18 +101,7 @@ export default function AboutPage() {
     <>
       <SiteHeader />
       <main className="about-page">
-        <section className="about-page-hero">
-          <div className="about-hero-copy">
-            <p className="kicker">{t.eyebrow}</p>
-            <h1>{t.title}</h1>
-            <p>{t.intro}</p>
-          </div>
-          <div className="about-hero-art" aria-hidden="true">
-            <span className="about-orbit about-orbit-a" />
-            <span className="about-orbit about-orbit-b" />
-            <img src="/assets/amaterasu-logo-vector.svg" alt="" />
-          </div>
-        </section>
+        <PageMasthead eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 
         <section className="about-mission">
           <figure>

@@ -1,4 +1,5 @@
-import { collections, safeUrl, type ContentRecord } from "./config";
+import { collections, safeUrl, eventFieldAvailable, type ContentRecord } from "./config";
+import { newsDocumentIssues } from "./news-blocks";
 import { achievementRosterIssues } from "./achievement-roster";
 import { socialSvgSource } from "./social-svg";
 import { profileLimits, namePattern, normalizeName } from "../auth-validation";
@@ -123,7 +124,15 @@ export function recordIssues(
   fieldKey?: string,
 ): string[] {
   const issues: string[] = [];
+  if (
+    record.kind === "events" &&
+    record.data.status === "finished" &&
+    record.data.dateMode === "soon" &&
+    (!fieldKey || ["status", "dateMode"].includes(fieldKey))
+  )
+    issues.push("Щоб завершити подію, виберіть конкретну дату початку замість «Незабаром».");
   for (const field of collections[record.kind]?.fields || []) {
+    if (record.kind === "events" && !eventFieldAvailable(field.key, record.data)) continue;
     if (fieldKey && field.key !== fieldKey) continue;
     if (
       record.kind === "events" &&
@@ -132,6 +141,10 @@ export function recordIssues(
     )
       continue;
     const value = record.data[field.key];
+    if (field.maxLength && String(value || "").length > field.maxLength)
+      issues.push(`${field.label}: максимум ${field.maxLength} символів.`);
+    if (record.kind === "news" && field.key.startsWith("body"))
+      issues.push(...newsDocumentIssues(String(value || ""), allowPreviewImages));
     if (
       record.kind === "events" &&
       ["teamSize", "maxParticipants"].includes(field.key) &&
@@ -236,6 +249,8 @@ export function eventDateRange(now = new Date()) {
   return { min: "2020-01-01", max: `${currentYear + 1}-12-31` };
 }
 export function validateEventDates(data: ContentData, now = new Date()) {
+  if (data.dateMode === "soon" && data.status === "finished")
+    throw new Error("Щоб завершити подію, виберіть конкретну дату початку замість «Незабаром».");
   if (data.dateMode === "soon") return;
   for (const key of ["startDate", "endDate"])
     if (!validDate(String(data[key] ?? ""))) throw new Error("Оберіть коректні дати події.");

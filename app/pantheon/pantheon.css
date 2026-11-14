@@ -1,0 +1,21 @@
+.history-page .history-timeline.history-timeline-empty {
+  padding: 0 0 48px;
+  margin-top: 32px;
+}
+.history-page .history-timeline-empty .history-line {
+  position: relative;
+  display: block;
+  left: 50%;
+  top: auto;
+  bottom: auto;
+  height: clamp(180px, 30vh, 360px);
+  transform: translateX(-50%);
+}
+.history-page .history-timeline-empty .history-future {
+  display: block;
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: 32px 20px;
+  border: 0;
+  text-align: center;
+}

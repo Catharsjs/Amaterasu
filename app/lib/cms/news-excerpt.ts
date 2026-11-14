@@ -1,5 +1,7 @@
+import { newsDocumentText } from "./news-blocks";
+
 export function newsExcerpt(text: string) {
-  const plain = text
+  const plain = newsDocumentText(text)
     .replace(/\[([^\]]+)\]\([^\s()]+\)/g, "$1")
     .replace(/^(#{1,3}\s+|>\s+|[-*]\s+|\d+\.\s+)/gm, "")
     .replace(/\*{1,3}/g, "")

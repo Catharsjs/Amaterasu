@@ -13,6 +13,7 @@ import type { Member } from "./lib/cms/content-model";
 import Image from "next/image";
 import { newsText } from "./lib/cms/news-localization";
 import { newsExcerpt } from "./lib/cms/news-excerpt";
+import { categoryName } from "./news/news-data";
 
 type PostItem = {
   tag: string;
@@ -190,8 +191,8 @@ export default function Home() {
     tag: post.category,
     titleUk: post.titleUk,
     titleEn: newsText(post, "en").title,
-    excerptUk: newsExcerpt(post.bodyUk || post.excerptUk),
-    excerptEn: newsExcerpt(newsText(post, "en").body || newsText(post, "en").excerpt),
+    excerptUk: post.excerptUk || newsExcerpt(post.bodyUk),
+    excerptEn: newsText(post, "en").excerpt,
     imageUrl: post.imageUrl,
     slug: post.slug,
     accent: "",
@@ -202,6 +203,7 @@ export default function Home() {
       : "",
   }));
   const t = usePageCopy("home", copy[lang], lang);
+  const landscapeWords = t.landscapeTitle.trim().split(/\s+/);
   const pantheonIntro = [
     "Тут назавжди залишаться імена тих, хто підняв перші трофеї Amaterasu.",
     "The names of those who lift the first Amaterasu trophies will live here forever.",
@@ -360,39 +362,46 @@ export default function Home() {
                         ? "Актуальних подій ще немає"
                         : "No current events yet"}
                 </h3>
-                <p>
-                  {filter !== 2
-                    ? t.eventsEmptySub
-                    : lang === "uk"
-                      ? "Тут з’являтимуться завершені події."
-                      : "Completed events will appear here."}
-                </p>
               </div>
             ) : (
-              Array.from({ length: filter === 2 ? visibleEvents.length : 2 }, (_, index) => {
-                const event = visibleEvents[index];
-                return event ? (
-                  <EventCard key={event.id} id={event.id} data={event.data} lang={lang} compact />
-                ) : (
-                  <div className="content-empty event-placeholder" key={`empty-event-${index}`}>
-                    <AtomMark small />
-                    <h3>
-                      {lang === "uk"
-                        ? "Працюємо над новими подіями"
-                        : "We’re working on new events"}
-                    </h3>
-                    <p>{t.eventsEmptySub}</p>
-                  </div>
-                );
-              })
+              Array.from(
+                { length: filter === 2 ? Math.max(2, visibleEvents.length) : 2 },
+                (_, index) => {
+                  const event = visibleEvents[index];
+                  return event ? (
+                    <EventCard key={event.id} id={event.id} data={event.data} lang={lang} compact />
+                  ) : (
+                    <div className="content-empty event-placeholder" key={`empty-event-${index}`}>
+                      <AtomMark small />
+                      <h3>
+                        {lang === "uk"
+                          ? "Працюємо над новими подіями"
+                          : "We’re working on new events"}
+                      </h3>
+                    </div>
+                  );
+                },
+              )
             )}
           </div>
         </section>
 
         <section className="landscape-section" aria-label={t.landscape}>
           <div className="landscape-copy">
-            <p className="kicker">{t.landscape}</p>
-            <h2>{t.landscapeTitle}</h2>
+            <h2>
+              <span>{landscapeWords.slice(0, 2).join(" ")}</span>{" "}
+              <strong>
+                {lang === "en" ? (
+                  landscapeWords.slice(2).join(" ")
+                ) : (
+                  <>
+                    {landscapeWords.slice(2, 4).join(" ")}
+                    <br />
+                    {landscapeWords.slice(4).join(" ")}
+                  </>
+                )}
+              </strong>
+            </h2>
           </div>
           <div className="landscape-image" />
         </section>
@@ -407,9 +416,12 @@ export default function Home() {
           <div className="news-grid home-news-list">
             {posts.length ? (
               posts.map((p, index) => (
-                <article
+                <Link
                   className={`news-card${index === 2 ? " news-card-teaser" : ""}`}
                   key={p.slug}
+                  href={`/news/${p.slug}`}
+                  scroll={false}
+                  onNavigate={() => window.scrollTo({ top: 0, left: 0, behavior: "instant" })}
                   aria-hidden={index === 2 ? true : undefined}
                   inert={index === 2 ? true : undefined}
                 >
@@ -430,16 +442,14 @@ export default function Home() {
                   <div className="news-copy">
                     {p.tag && p.tag !== "amaterasu" && (
                       <div>
-                        <b>{p.tag}</b>
+                        <b>{categoryName(p.tag, lang)}</b>
                       </div>
                     )}
-                    <h3>
-                      <Link href={`/news/${p.slug}`}>{lang === "uk" ? p.titleUk : p.titleEn}</Link>
-                    </h3>
+                    <h3>{lang === "uk" ? p.titleUk : p.titleEn}</h3>
                     <p className="news-card-excerpt">{lang === "uk" ? p.excerptUk : p.excerptEn}</p>
                     <span className="news-card-date">{p.date}</span>
                   </div>
-                </article>
+                </Link>
               ))
             ) : (
               <div className="content-empty news-empty">

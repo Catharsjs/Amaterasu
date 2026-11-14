@@ -107,7 +107,9 @@ async function main() {
       nameEn: "Original tournament EN",
       eventType: "tournament",
       discipline: "dota2",
-      tournamentFormat: "5v5 / BO3",
+      tournamentFormat: "Online",
+      prize: "1000",
+      bannerUrl: "/assets/test.png",
       bracketFormat: "double",
       status: "registration",
       registrationMode: "both",
@@ -178,6 +180,8 @@ async function main() {
       discipline: "dota2",
       dateMode: "soon",
       descriptionUk: "The date will be announced later",
+      prize: "1000",
+      bannerUrl: "/assets/test.png",
       startDate: "stale-date",
       startTime: "stale-time",
     };
@@ -204,6 +208,41 @@ async function main() {
       (row) => row.data.name === "Soon tournament",
     );
     assert.ok(soonEvent);
+    const finishUndated = await saveEvent({ ...soonData, status: "finished" });
+    assert.equal(finishUndated.status, 400, "An event without a date cannot be marked finished");
+    assert.match((await finishUndated.json()).error, /конкретну дату початку/);
+    assert.equal(soonEvent.data.teamSize, 5, "Team rosters are fixed at five players");
+    const pubstompResponse = await saveEvent({
+      name: "Local pubstomp",
+      eventType: "pubstomp",
+      status: "upcoming",
+      dateMode: "soon",
+      descriptionUk: "Watch the finals together",
+      bannerUrl: "/assets/test.png",
+      location: "Kyiv, gaming club",
+      discipline: "invalid-hidden-value",
+      participantCount: "invalid-hidden-value",
+      prize: "9999",
+    });
+    assert.equal(pubstompResponse.status, 200, "Pubstomps need no tournament settings");
+    const pubstomp = (await database.select().from(schema.siteContent)).find(
+      (row) => row.data.name === "Local pubstomp",
+    );
+    assert.equal(pubstomp.data.location, "Kyiv, gaming club");
+    assert.equal(pubstomp.data.prize, undefined);
+    assert.equal(pubstomp.data.participantCount, undefined);
+    assert.equal(pubstomp.data.showTypeTag, true);
+    assert.equal(
+      model.registrationSettings({ participantCount: "4", registrationMode: "team" })
+        .maxParticipants,
+      20,
+    );
+    assert.equal(
+      model.registrationSettings({ participantCount: "4", registrationMode: "solo" })
+        .maxParticipants,
+      4,
+    );
+    assert.equal(model.registrationSettings({ teamSize: 1 }).teamSize, 5);
     assert.ok(
       ["startDate", "startTime", "endDate", "endTime"].every((key) => soonEvent.data[key] === ""),
       "Discard stale dates when saving Coming soon",
@@ -373,7 +412,7 @@ async function main() {
       .where(
         and(eq(schema.gameProfiles.userId, people[2].id), eq(schema.gameProfiles.game, "dota2")),
       );
-    const capacityEvent = await createEvent({ maxParticipants: 1, teamSize: 1 });
+    const capacityEvent = await createEvent({ maxParticipants: 1, registrationMode: "solo" });
     const concurrent = await Promise.allSettled([
       service.submitRegistration(capacityEvent.id, people[7], model.registrationInput(solo)),
       service.submitRegistration(capacityEvent.id, people[8], model.registrationInput(solo)),

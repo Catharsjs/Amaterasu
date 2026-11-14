@@ -13,7 +13,7 @@ export function previewNews(records: ContentRecord[]): NewsPost[] {
       titleEn: String(data.titleEn || ""),
       bodyUk: String(data.bodyUk || ""),
       bodyEn: String(data.bodyEn || ""),
-      excerptUk: newsExcerpt(String(data.bodyUk || "")),
+      excerptUk: String(data.excerptUk || newsExcerpt(String(data.bodyUk || ""))).slice(0, 220),
       excerptEn: newsExcerpt(String(data.bodyEn || "")),
       imageUrl: String(data.imageUrl || ""),
       reactions: 0,

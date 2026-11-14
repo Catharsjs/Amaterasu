@@ -1,0 +1,189 @@
+.event-calendar {
+  padding-top: var(--site-chrome-height);
+}
+.event-calendar-content {
+  max-width: 1200px;
+  width: 92%;
+  margin: 0 auto;
+  padding: 18px clamp(20px, 3vw, 40px) 80px;
+}
+.event-calendar-track {
+  position: relative;
+  isolation: isolate;
+}
+.event-calendar-track:has(.event-calendar-entry) {
+  padding-top: 24px;
+}
+.event-calendar-track:has(.event-calendar-entry)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 15px;
+  height: 18px;
+  background: var(--red);
+  clip-path: polygon(50% 0, 100% 100%, 50% 73%, 0 100%);
+  transform: translateX(-50%);
+}
+.event-calendar-track:has(.event-calendar-entry)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+  transform: translateX(-50%);
+}
+.event-calendar-timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.event-calendar-timeline:has(.event-calendar-entry)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--red);
+  border-radius: 50%;
+  background: var(--black);
+  transform: translateX(-50%);
+}
+.event-calendar-entry {
+  --timeline-branch: clamp(50px, 6vw, 90px);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: calc(var(--timeline-branch) * 2);
+  padding-bottom: 32px;
+}
+.event-calendar-entry::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc((100% - 32px) / 2);
+  width: var(--timeline-branch);
+  height: 1px;
+  background: var(--line);
+}
+.event-calendar-entry-left::before {
+  transform: translateX(-100%);
+}
+.event-calendar-entry::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc((100% - 32px) / 2);
+  width: 9px;
+  height: 9px;
+  background: var(--red);
+  box-shadow: 0 0 0 5px var(--black);
+  transform: translate(-50%, -50%);
+}
+.event-calendar-entry > .content-event-card-compact {
+  grid-column: 1;
+  min-width: 0;
+  width: 100%;
+}
+.event-calendar-entry-right > .content-event-card-compact {
+  grid-column: 2;
+}
+.event-calendar-entry-paired::before {
+  left: calc(50% - var(--timeline-branch));
+  width: calc(var(--timeline-branch) * 2);
+}
+.event-calendar-entry-paired > .content-event-card-compact {
+  grid-row: 1;
+}
+.event-calendar-entry-paired > .content-event-card-compact:first-child {
+  grid-column: 2;
+}
+.event-calendar-entry .content-event-card-compact > .event-banner-frame {
+  height: auto;
+}
+.event-calendar-entry .content-event-card-compact > .event-banner-frame > .event-banner {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+.event-calendar-entry .compact-event-body {
+  padding: 14px 16px 16px;
+  gap: 12px;
+}
+.event-calendar-entry .compact-event-title {
+  margin-top: 8px;
+  gap: 10px;
+  font-size: clamp(18px, 1.6vw, 22px);
+}
+.event-calendar-entry .compact-event-meta {
+  padding-top: 10px;
+}
+.event-calendar-entry .event-details-link {
+  min-height: 40px;
+  padding: 10px 12px;
+  font-size: 10px;
+}
+.event-calendar-entry .compact-event-footer {
+  gap: 10px;
+}
+.event-calendar-entry .compact-event-footer > .content-event-prize {
+  font-size: clamp(20px, 1.6vw, 24px);
+}
+.event-calendar-empty {
+  background: #100909;
+  border-style: dashed;
+  gap: 20px;
+}
+.event-calendar-empty h2 {
+  font-family: var(--display);
+  font-size: var(--empty-title-size, 22px);
+  text-transform: uppercase;
+  margin: 0;
+}
+@media (max-width: 800px) {
+  .event-calendar-track:has(.event-calendar-entry)::before,
+  .event-calendar-track:has(.event-calendar-entry)::after,
+  .event-calendar-timeline:has(.event-calendar-entry)::after {
+    left: 5px;
+  }
+  .event-calendar-entry {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 28px;
+    padding-bottom: 24px;
+  }
+  .event-calendar-entry::before,
+  .event-calendar-entry::after {
+    top: calc((100% - 24px) / 2);
+  }
+  .event-calendar-entry > .content-event-card-compact,
+  .event-calendar-entry-paired > .content-event-card-compact:first-child {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .event-calendar-entry-paired {
+    row-gap: 24px;
+  }
+  .event-calendar-entry::before {
+    left: 5px;
+    width: 23px;
+    transform: none;
+  }
+  .event-calendar-entry::after {
+    left: 5px;
+  }
+}
+@media (max-width: 600px) {
+  .event-calendar-content {
+    width: 100%;
+    padding-inline: 20px;
+  }
+  .event-calendar-entry .compact-event-body {
+    padding: 16px;
+  }
+}

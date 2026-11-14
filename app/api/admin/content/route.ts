@@ -6,7 +6,7 @@ import { getDb } from "../../../../db";
 import { eventRegistrations, newsPosts, siteContent } from "../../../../db/schema";
 import { getCurrentUser } from "../../../lib/auth";
 import { isOwner, effectiveRole, canManageSection } from "../../../lib/access";
-import { canManageContent, safeUrl } from "../../../lib/cms/config";
+import { canManageContent, safeUrl, eventFieldAvailable } from "../../../lib/cms/config";
 import { collections } from "../../../lib/cms/pages";
 import {
   memberName,
@@ -109,6 +109,7 @@ async function mutate(request: Request, remove: boolean) {
         throw new Error("Некоректні дані.");
       const data: Record<string, string | number | boolean> = {};
       for (const field of collections[kind].fields) {
+        if (kind === "events" && !eventFieldAvailable(field.key, body.data)) continue;
         if (
           kind === "events" &&
           body.data.dateMode === "soon" &&
@@ -136,7 +137,7 @@ async function mutate(request: Request, remove: boolean) {
             ? typeof value !== "boolean"
             : field.type === "number"
               ? !Number.isInteger(value) || value < 0 || value > 1000000
-              : typeof value !== "string" || value.length > 50000
+              : typeof value !== "string" || value.length > (field.maxLength || 50000)
         )
           throw new Error(`Некоректне поле: ${field.label}`);
         if (field.required && !String(value).trim()) throw new Error(`Заповніть: ${field.label}`);
@@ -149,6 +150,10 @@ async function mutate(request: Request, remove: boolean) {
         if (field.type === "time" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
           throw new Error(`Некоректний час: ${field.label}`);
         data[field.key] = value;
+      }
+      if (kind === "events") {
+        data.teamSize = 5;
+        data.showTypeTag = true;
       }
       if (
         typeof body.visible !== "boolean" ||
@@ -181,8 +186,8 @@ async function mutate(request: Request, remove: boolean) {
         const values = {
           ...data,
           slug: previous?.slug || `news-${randomUUID()}`,
-          category: previous?.category || "amaterasu",
-          excerptUk: excerpt(String(data.bodyUk || "")),
+          category: String(data.category || previous?.category || "amaterasu"),
+          excerptUk: String(data.excerptUk || excerpt(String(data.bodyUk || ""))).slice(0, 220),
           excerptEn: excerpt(String(data.bodyEn || "")),
           status,
           publishWebsite: body.visible,

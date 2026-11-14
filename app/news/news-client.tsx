@@ -7,6 +7,8 @@ import { useLanguage } from "../use-language";
 import { SiteFooter, SiteHeader } from "../site-chrome";
 import { categoryName, newsLabels } from "./news-data";
 import { newsText, newsId } from "../lib/cms/news-localization";
+import { memberPages } from "../admin/members/member-list";
+import { PageMasthead } from "../page-masthead";
 
 export default function NewsClient() {
   const { lang } = useLanguage();
@@ -14,6 +16,7 @@ export default function NewsClient() {
   const { news: posts } = useSiteData();
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
 
   const filtered = useMemo(
     () =>
@@ -25,25 +28,31 @@ export default function NewsClient() {
       }),
     [posts, filter, query, lang],
   );
+  const pages = Math.max(1, Math.ceil(filtered.length / 20));
+  const currentPage = Math.min(page, pages);
+  const visiblePosts = filtered.slice((currentPage - 1) * 20, currentPage * 20);
+  const changePage = (next: number) => {
+    setPage(Math.max(1, Math.min(next, pages)));
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  };
 
   return (
     <>
       <SiteHeader />
       <main className="news-page">
-        <section className="news-masthead">
-          <p className="kicker">{t.eyebrow}</p>
-          <h1>{t.title}</h1>
-          <p>{t.intro}</p>
-        </section>
+        <PageMasthead eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 
         <section className="news-feed-shell">
           <div className="news-toolbar">
             <div className="news-filters">
-              {["all", "tournaments", "community"].map((item) => (
+              {["all", "dota2", "cs2"].map((item) => (
                 <button
                   key={item}
                   className={filter === item ? "active" : ""}
-                  onClick={() => setFilter(item)}
+                  onClick={() => {
+                    setFilter(item);
+                    setPage(1);
+                  }}
                 >
                   {(t as Record<string, string>)[item]}
                 </button>
@@ -53,7 +62,10 @@ export default function NewsClient() {
               <span aria-hidden="true">⌕</span>
               <input
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setPage(1);
+                }}
                 placeholder={t.search}
                 aria-label={t.search}
               />
@@ -62,7 +74,7 @@ export default function NewsClient() {
 
           <div className="forum-feed">
             {filtered.length ? (
-              filtered.map((post) => {
+              visiblePosts.map((post) => {
                 const { title, excerpt } = newsText(post, lang);
                 const date = post.publishedAt
                   ? new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-GB", {
@@ -70,12 +82,16 @@ export default function NewsClient() {
                       month: "long",
                       year: "numeric",
                       timeZone: "Europe/Kyiv",
-                    }).format(new Date(post.publishedAt))
+                    })
+                      .format(new Date(post.publishedAt))
+                      .replace(/\s*р\.$/u, "")
                   : "";
                 return (
                   <Link
                     className="forum-news-card"
                     href={`/news/${post.slug}`}
+                    scroll={false}
+                    onNavigate={() => window.scrollTo({ top: 0, left: 0, behavior: "instant" })}
                     key={post.id}
                     aria-label={`${t.read}: ${title}`}
                   >
@@ -90,12 +106,12 @@ export default function NewsClient() {
                         {post.category !== "amaterasu" && (
                           <b>{categoryName(post.category, lang)}</b>
                         )}
-                        <span>{date}</span>
                         {post.sample && <i>{t.sample}</i>}
                       </div>
                       <h2>{title}</h2>
                       <p>{excerpt}</p>
                       <footer>
+                        <span className="forum-news-date">{date}</span>
                         <strong>
                           {t.read}
                           <span>↗</span>
@@ -112,6 +128,50 @@ export default function NewsClient() {
               </div>
             )}
           </div>
+          {pages > 1 && (
+            <div className="news-pagination-footer">
+              <span>
+                {(currentPage - 1) * 20 + 1}–{Math.min(currentPage * 20, filtered.length)} /{" "}
+                {filtered.length}
+              </span>
+              <nav
+                className="news-pagination"
+                aria-label={lang === "uk" ? "Сторінки новин" : "News pages"}
+              >
+                <button
+                  type="button"
+                  disabled={currentPage === 1}
+                  onClick={() => changePage(currentPage - 1)}
+                  aria-label={lang === "uk" ? "Попередня сторінка" : "Previous page"}
+                >
+                  ‹
+                </button>
+                {memberPages(currentPage, pages).map((value, index) =>
+                  value === "…" ? (
+                    <span key={`gap-${index}`}>…</span>
+                  ) : (
+                    <button
+                      type="button"
+                      key={value}
+                      aria-current={currentPage === value ? "page" : undefined}
+                      className={currentPage === value ? "active" : ""}
+                      onClick={() => changePage(value)}
+                    >
+                      {value}
+                    </button>
+                  ),
+                )}
+                <button
+                  type="button"
+                  disabled={currentPage === pages}
+                  onClick={() => changePage(currentPage + 1)}
+                  aria-label={lang === "uk" ? "Наступна сторінка" : "Next page"}
+                >
+                  ›
+                </button>
+              </nav>
+            </div>
+          )}
         </section>
       </main>
       <SiteFooter />

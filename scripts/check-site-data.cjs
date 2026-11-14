@@ -138,6 +138,121 @@ async function main() {
   assert.equal(localRecords[0].id, localEvent.id);
   assert.equal(localRecords[0].data.bannerUrl, localEvent.data.bannerUrl);
   const { previewNews } = load("app/lib/cms/preview-news.ts");
+  const newsBlocks = load("app/lib/cms/news-blocks.ts");
+  const articleDocument = {
+    intro: "Original description",
+    blocks: [
+      {
+        id: "a",
+        type: "image",
+        text: "",
+        imageUrl: "/assets/test.png",
+        alt: "Final match",
+        width: 900,
+        height: 600,
+      },
+      {
+        id: "b",
+        type: "image-text-right",
+        text: "Text on right",
+        imageUrl: "/assets/right.png",
+        alt: "",
+        width: 600,
+        height: 900,
+      },
+      {
+        id: "c",
+        type: "image-text-left",
+        text: "Text on left",
+        imageUrl: "/assets/left.png",
+        alt: "",
+        width: 900,
+        height: 600,
+      },
+      {
+        id: "d",
+        type: "text",
+        text: "Last paragraph <script>unsafe()</script>",
+        imageUrl: "",
+        alt: "",
+        width: 0,
+        height: 0,
+      },
+    ],
+  };
+  const articleValue = newsBlocks.writeNewsDocument(articleDocument);
+  assert.equal(newsBlocks.newsDocumentIssues(articleValue).length, 0);
+  assert.equal(newsBlocks.readNewsDocument(articleValue).blocks.length, 4);
+  assert.equal(newsBlocks.readNewsDocument("Old article").intro, "Old article");
+  const articleHtml = renderToString(
+    React.createElement(load("app/news/news-body.tsx").NewsBody, { value: articleValue }),
+  );
+  assert.ok(articleHtml.includes('src="/assets/test.png"'));
+  assert.ok(articleHtml.includes("news-article-block-image-text-right"));
+  assert.ok(articleHtml.includes("news-article-block-image-text-left"));
+  assert.ok(articleHtml.includes("Last paragraph"));
+  assert.ok(!articleHtml.includes("<script>"));
+  assert.ok(!articleHtml.includes("amaterasu-news:v1"));
+  const blockExcerpt = load("app/lib/cms/news-excerpt.ts").newsExcerpt(articleValue);
+  assert.ok(blockExcerpt.startsWith("Original description"));
+  assert.ok(!blockExcerpt.includes("imageUrl"));
+  assert.ok(!blockExcerpt.includes("/assets/"));
+  assert.equal(newsBlocks.validNewsImageSize(100, 2000), false);
+  assert.equal(newsBlocks.validNewsImageSize(2000, 100), false);
+  assert.equal(newsBlocks.validNewsImageSize(1200, 800), true);
+  const badDocument = structuredClone(articleDocument);
+  badDocument.blocks[0].imageUrl = "javascript:alert(1)";
+  assert.ok(newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(badDocument)).length);
+  badDocument.blocks[0].imageUrl = "data:image/png;base64,iVBORw0KGgo=";
+  assert.ok(newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(badDocument)).length);
+  assert.equal(
+    newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(badDocument), true).length,
+    0,
+  );
+  const { chronologicalEvents } = load("app/events/timeline-model.ts");
+  const calendarRecord = (id, data, visible = true) => ({
+    ...localEvent,
+    id,
+    visible,
+    data: { name: `Calendar ${id}`, startDate: "2027-01-02", startTime: "12:00", ...data },
+  });
+  const calendar = chronologicalEvents([
+    calendarRecord(3, { startTime: "18:00" }),
+    calendarRecord(4, { dateMode: "soon" }),
+    calendarRecord(2, { startTime: "10:00", status: "finished" }),
+    calendarRecord(1, { startDate: "2026-12-31" }),
+    calendarRecord(5, {}, false),
+    calendarRecord(6, { startDate: "invalid" }),
+  ]);
+  assert.deepEqual(
+    Array.from(calendar.scheduled, (row) => row.id),
+    [3, 2, 1],
+  );
+  assert.deepEqual(
+    Array.from(calendar.undated, (row) => row.id),
+    [6, 4],
+  );
+  assert.deepEqual(
+    Array.from(calendar.entries, (entry) => Array.from(entry.records, (row) => row.id)),
+    [[6], [4], [3, 2], [1]],
+    "Only events with the same known start date share a timeline row",
+  );
+  const priorities = chronologicalEvents([
+    calendarRecord(1, { status: "finished", startDate: "2026-01-01" }),
+    calendarRecord(2, { status: "upcoming", dateMode: "soon" }),
+    calendarRecord(3, { status: "registration" }),
+    calendarRecord(4, { status: "live", startDate: "2027-02-01" }),
+  ]);
+  assert.deepEqual(
+    Array.from(priorities.groups).flatMap((group) => Array.from(group.records, (row) => row.id)),
+    [2, 4, 3, 1],
+    "Calendar includes all statuses newest first, with coming-soon events above dated events",
+  );
+  assert.deepEqual(
+    Array.from(priorities.groups, (group) => group.year),
+    [null, "2027", "2026"],
+    "Calendar groups events by year rather than status or month",
+  );
   const localNews = previewNews(localWorkspace.savedRecords);
   assert.equal(localNews.length, 1, "Unpublished local stories stay hidden");
   assert.equal(localNews[0].titleUk, "Local news");
@@ -148,6 +263,31 @@ async function main() {
   const { usePageCopy, useContent } = load("app/lib/cms/use-content.ts");
   const { SiteHeader } = load("app/site-chrome.tsx");
   const NewsClient = load("app/news/news-client.tsx").default;
+  for (const count of [0, 20, 21, 45]) {
+    const forum = renderToString(
+      React.createElement(
+        SiteDataProvider,
+        {
+          initialData: {
+            ...initialData,
+            news: Array.from({ length: count }, (_, index) => ({
+              ...initialData.news[0],
+              id: index + 1,
+              slug: `page-story-${index + 1}`,
+            })),
+          },
+        },
+        React.createElement(NewsClient),
+      ),
+    );
+    assert.equal((forum.match(/class="forum-news-card"/g) || []).length, Math.min(20, count));
+    assert.equal(forum.includes('class="news-pagination"'), count > 20);
+    assert.ok(
+      !forum.includes('href="/news/page-story-21"'),
+      "Later stories belong on the next page",
+    );
+    if (count > 20) assert.ok(forum.replace(/<!--.*?-->/g, "").includes("1–20 / " + count));
+  }
   function Probe() {
     const copy = usePageCopy("home", { title: "Fallback heading" }, "en");
     const data = useSiteData();
@@ -284,7 +424,7 @@ async function main() {
       compact: true,
     }),
   );
-  assert.ok(!untaggedCard.includes("Pubstomp"), "The event editor can hide the type tag");
+  assert.ok(untaggedCard.includes("Pubstomp"), "The type tag is always visible");
   const undatedCard = renderToString(
     React.createElement(EventCard, {
       id: 1,
@@ -336,7 +476,16 @@ async function main() {
     "Regular events have no tournament rules section",
   );
   assert.ok(!regularEvent.includes("event-tab-bracket"), "Pubstomps have no tournament bracket");
-  const { eventRoadmap } = load("app/events/event-detail-model.ts");
+  const { eventRoadmap, eventGameLogo } = load("app/events/event-detail-model.ts");
+  assert.equal(
+    eventGameLogo({ eventType: "tournament", discipline: "dota2" }),
+    "/assets/games/dota2.svg",
+  );
+  assert.equal(
+    eventGameLogo({ eventType: "tournament", discipline: "cs2", gameLogoUrl: "/old.png" }),
+    "/assets/games/cs2.svg",
+  );
+  assert.equal(eventGameLogo({ eventType: "pubstomp", discipline: "dota2" }), "");
   const fallbackRoadmap = eventRoadmap(
     { startDate: "2027-01-01", endDate: "2027-01-02", status: "live" },
     "en",
@@ -348,7 +497,7 @@ async function main() {
     recordIssues({
       ...detailRecord,
       data: { ...detailRecord.data, roadmapUk: Array(9).fill("Stage").join("\n") },
-    }).includes("У roadmap може бути до 8 етапів."),
+    }).every((issue) => issue !== "У roadmap може бути до 8 етапів."),
   );
 
   const eventEnvironment = { NODE_ENV: "production", ADMIN_PREVIEW: "true" };

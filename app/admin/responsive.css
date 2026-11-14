@@ -1,5 +1,7 @@
 /* The editor responds to its column, including the width occupied by the sidebar. */
 .cms {
+  --cms-control-font-size: 12px;
+  --cms-label-font-size: 12px;
   padding-top: var(--site-chrome-height);
 }
 .cms .cms-layout {
@@ -24,7 +26,7 @@
 /* Reserve identical rows so different empty-state copy cannot shift the frame. */
 .cms .cms-empty:has(> span) {
   display: grid;
-  grid-template-rows: 60px minmax(60px, auto) minmax(64px, auto);
+  grid-template-rows: 60px auto;
   align-content: center;
   justify-items: center;
   gap: 12px;
@@ -45,10 +47,24 @@
   align-self: stretch;
   margin: 0;
   line-height: 1.3;
+  font-size: clamp(11px, 3.5cqw, 22px);
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 .cms .cms-empty:has(> span) > p {
+  display: none;
   margin: 0;
   line-height: 1.7;
+}
+.cms .cms-empty {
+  container-type: inline-size;
+}
+.cms .cms-empty > h2 {
+  font-size: clamp(11px, 3.5cqw, 22px);
+  line-height: 1.3;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 .cms .cms-list button > div {
   min-width: 0;
@@ -137,7 +153,7 @@
 }
 .cms .cms-members-workspace .cms-member-identity small {
   margin: 0;
-  color: #b56161;
+  color: var(--red);
   font-size: 10px;
   letter-spacing: 0.08em;
 }
@@ -695,4 +711,313 @@
 }
 .cms-event-date-mode + .cms-event-dates {
   margin-top: 24px;
+}
+.cms-news-block-builder {
+  margin-top: 24px;
+  min-width: 0;
+}
+.cms-news-block {
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+  margin-bottom: 24px;
+}
+.cms-news-block > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  font-size: 12px;
+}
+.cms-news-block > header > div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cms .cms-news-block > header button {
+  padding: 8px 12px;
+  font-size: 11px;
+}
+.cms-news-block-content {
+  min-width: 0;
+}
+.cms-news-block-image-text-right,
+.cms-news-block-image-text-left {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+  align-items: start;
+}
+.cms-news-block-image-text-right::after,
+.cms-news-block-image-text-left::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+.cms-news-block-image-text-left > .cms-news-block-image {
+  grid-column: 2;
+  grid-row: 1;
+}
+.cms-news-block-image-text-left > .cms-news-block-text {
+  grid-column: 1;
+  grid-row: 1;
+}
+.cms-news-block-image {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.cms-news-block-image-title {
+  color: #c6bbbb;
+  font-size: 12px;
+}
+.cms-news-block-image-title b {
+  color: var(--red);
+  font-weight: 400;
+}
+.cms .cms-news-block-image-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+.cms .cms-news-block-image .cms-image-frame-stage {
+  padding: 0;
+}
+.cms .cms-news-block-image-frame {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: none;
+  height: 200px;
+  color: var(--red);
+}
+.cms .cms-news-block-image-frame > img {
+  max-height: 100%;
+  object-fit: contain;
+}
+.cms-news-block-image-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.cms .cms-news-block-image-source > input {
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.cms .cms-news-block-image-source > button {
+  height: 40px;
+  padding: 10px 12px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.cms-news-block-text {
+  min-width: 0;
+}
+.cms .cms-news-block-text .cms-visual-editor {
+  min-height: 180px;
+}
+.cms-news-block-image:only-child .cms-news-block-image-frame {
+  max-width: none;
+  height: 300px;
+}
+.cms .cms-news-block-content .cms-text-block {
+  min-width: 0;
+}
+.cms .cms-add-news-block {
+  padding: 12px 20px;
+  border-color: #713333;
+}
+.cms-news-block-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  max-width: 650px;
+}
+.cms .cms-news-block-add > select {
+  min-width: 0;
+  height: 44px;
+  padding-block: 0;
+  line-height: normal;
+  font-size: var(--cms-control-font-size);
+}
+.cms .cms-news-block-add > button {
+  height: 44px;
+  white-space: nowrap;
+  font-size: var(--cms-control-font-size);
+}
+@container (max-width: 650px) {
+  .cms-news-block-image-text-right,
+  .cms-news-block-image-text-left {
+    display: flex;
+    flex-direction: column;
+  }
+  .cms-news-block-content > * {
+    width: 100%;
+  }
+  .cms-news-block-image-text-left > .cms-news-block-text {
+    order: -1;
+  }
+  .cms-news-block-image-text-right::after,
+  .cms-news-block-image-text-left::after {
+    display: none;
+  }
+  .cms-news-block-image-text-right > .cms-news-block-text,
+  .cms-news-block-image-text-left > .cms-news-block-image {
+    border-top: 1px solid var(--line);
+    padding-top: 24px;
+  }
+  .cms-news-block > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+.cms .cms-prize-input {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border: 1px solid #3e2929;
+  background: #100909;
+  height: 44px;
+}
+.cms .cms-event-basics .cms-field > input,
+.cms .cms-event-basics .cms-field > select {
+  height: 44px;
+}
+.cms .cms-event-basics .cms-field > label {
+  display: block;
+  margin: 0;
+  color: #c6bbbb;
+}
+.cms .cms-prize-input:focus-within {
+  border-color: var(--red);
+}
+.cms .cms-prize-input > input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  border: 0;
+  background: transparent;
+  height: 100%;
+}
+.cms .cms-prize-input > select {
+  flex: 0 0 92px;
+  width: 92px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background-color: transparent;
+  height: 100%;
+}
+.cms select {
+  color-scheme: dark;
+}
+.cms select option,
+.cms select optgroup {
+  background: #100909;
+  color: var(--white);
+}
+.cms-currency-select {
+  position: relative;
+  flex: 0 0 92px;
+  min-width: 0;
+  border-left: 1px solid var(--line);
+}
+.cms .cms-currency-select > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 0 16px 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--white);
+  font: inherit;
+}
+.cms .cms-currency-select > button:hover:not(:disabled),
+.cms .cms-currency-select > button[aria-expanded="true"] {
+  background: #291010;
+}
+.cms-currency-options {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: -1px;
+  z-index: 30;
+  min-width: calc(100% + 1px);
+  padding: 4px;
+  background: #100909;
+  border: 1px solid #573030;
+  box-shadow: 0 12px 28px #0006;
+}
+.cms .cms-currency-options > button {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  text-align: left;
+  background: transparent;
+  color: var(--white);
+  font: inherit;
+}
+.cms .cms-currency-options > button[aria-selected="true"] {
+  color: var(--red);
+}
+.cms .cms-currency-options > button:hover:not(:disabled),
+.cms .cms-currency-options > button.is-active {
+  background: #3b1111;
+  color: #fff;
+}
+.cms .cms-prize-input > input:focus,
+.cms .cms-prize-input > select:focus {
+  outline: none;
+}
+.cms select,
+.cms .cms-date-month-selectors select,
+.cms .cms-prize-input > select {
+  appearance: none;
+  padding-inline-end: 42px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23c6bbbb' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 12px 8px;
+  background-position: right 16px center;
+}
+@media (max-width: 600px) {
+  .cms .cms-prize-input > input,
+  .cms .cms-prize-input > select {
+    font-size: 16px;
+    padding-block: 10px;
+  }
+}
+.cms .cms-form-grid,
+.cms .cms-news-block-builder {
+  font-size: var(--cms-control-font-size);
+}
+.cms .cms-form-grid :is(input, select, textarea),
+.cms .cms-form-grid button:not(.cms-text-tool) {
+  font-size: var(--cms-control-font-size);
+  line-height: 1.4;
+}
+.cms .cms-form-grid .cms-field,
+.cms .cms-form-grid .cms-text-block-title,
+.cms .cms-form-grid .cms-news-block-image-title,
+.cms .cms-form-grid .cms-news-block > header {
+  font-size: var(--cms-label-font-size);
+  line-height: 1.4;
+}
+.cms .cms-form-grid .cms-visual-editor {
+  font-size: 14px;
+  line-height: 1.6;
+}
+@media (hover: none) and (pointer: coarse) {
+  .cms .cms-form-grid :is(input, select, textarea) {
+    font-size: 16px;
+  }
 }

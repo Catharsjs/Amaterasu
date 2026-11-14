@@ -39,7 +39,7 @@ export async function submitRegistration(
       settings.teamSize < 1 ||
       settings.teamSize > 10 ||
       !Number.isInteger(settings.maxParticipants) ||
-      settings.maxParticipants < settings.teamSize ||
+      settings.maxParticipants < (settings.mode === "solo" ? 1 : settings.teamSize) ||
       settings.maxParticipants > 10000
     )
       throw new RegistrationError("settings", 409);

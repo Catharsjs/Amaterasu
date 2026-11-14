@@ -87,6 +87,8 @@ export const newsLabels = {
     intro:
       "Головні події Dota 2, Counter-Strike 2 та Amaterasu — коротко, перевірено й без інформаційного шуму.",
     all: "Усі",
+    dota2: "Dota 2",
+    cs2: "Counter Strike 2",
     amaterasu: "Amaterasu",
     tournaments: "Турніри",
     community: "Спільнота",
@@ -103,6 +105,8 @@ export const newsLabels = {
     intro:
       "The essential Dota 2, Counter-Strike 2 and Amaterasu stories — concise, verified and free of noise.",
     all: "All",
+    dota2: "Dota 2",
+    cs2: "Counter Strike 2",
     amaterasu: "Amaterasu",
     tournaments: "Tournaments",
     community: "Community",

@@ -4,6 +4,17 @@ import { useLanguage, type Lang } from "../use-language";
 
 // Interface copy only. Never pass record values or editor content to this function.
 const english: Record<string, string> = {
+  "Щоб завершити подію, виберіть конкретну дату початку замість «Незабаром».":
+    "To finish an event, choose a specific start date instead of Coming soon.",
+  "Короткий опис": "Short description",
+  Тематика: "Topic",
+  "Загальні новини": "General news",
+  "Додайте опис новини. Максимум — 20 додаткових блоків.":
+    "Add a news description. Up to 20 additional blocks are allowed.",
+  "Перевірте блоки новини.": "Check the news blocks.",
+  "Заповніть текст у кожному текстовому блоці.": "Fill in every text block.",
+  "Додайте зображення до кожного блоку. Допустимі пропорції — від 1:3 до 3:1.":
+    "Add an image to each image block. Allowed aspect ratios range from 1:3 to 3:1.",
   "Дата події": "Event date",
   "Конкретна дата": "Specific date",
   Незабаром: "Coming soon",
@@ -23,6 +34,13 @@ const english: Record<string, string> = {
   "Лише команди": "Teams only",
   "Гравців у команді": "Players per team",
   "Максимум учасників": "Participant limit",
+  "Кількість учасників": "Number of participants",
+  Локація: "Location",
+  "Вибування після однієї поразки": "Single elimination",
+  "Вибування після двох поразок": "Double elimination",
+  "Кругова система": "Round robin",
+  "Швейцарська система": "Swiss",
+  "Призовий фонд": "Prize pool",
   "ID партнерів події (через кому)": "Event partner IDs (comma separated)",
   "Умови участі UA": "Participation requirements UA",
   "Умови участі EN": "Participation requirements EN",

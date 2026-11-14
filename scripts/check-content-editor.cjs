@@ -726,6 +726,8 @@ assert.equal(
 assert.equal(model.validDate("2026-02-30"), false);
 assert.equal(model.validDate("2028-02-29"), true);
 const event = {
+  prize: "1000",
+  bannerUrl: "/assets/test.png",
   startDate: "2026-10-13",
   startTime: "12:00",
   endDate: "2026-10-13",
@@ -1248,22 +1250,50 @@ assert.deepEqual(
   all(eventTypeField, (n) => n.type === "option").map((node) => node.props.value),
   ["tournament", "pubstomp"],
 );
-assert.equal(all(tree, (n) => n.type === "label" && n.key === "roadmapUk").length, 1);
-assert.equal(all(tree, (n) => n.type === "label" && n.key === "regulationsUk").length, 1);
+assert.equal(all(tree, (n) => n.type === "label" && n.key === "name").length, 1);
+for (const key of [
+  "nameEn",
+  "descriptionEn",
+  "roadmapUk",
+  "regulationsUk",
+  "conditionsUk",
+  "teamSize",
+  "showTypeTag",
+])
+  assert.equal(all(tree, (n) => n.type === "label" && n.key === key).length, 0);
+const participantField = all(tree, (n) => n.type === "label" && n.key === "participantCount")[0];
+assert.deepEqual(
+  all(participantField, (n) => n.type === "option").map((n) => n.props.value),
+  ["4", "8", "12", "16", "32", "64"],
+);
 all(eventTypeField, (n) => n.type === "select")[0].props.onChange({
   target: { value: "pubstomp" },
 });
 tree = render();
 assert.equal(all(tree, (n) => n.type === "label" && n.key === "regulationsUk").length, 0);
+assert.equal(all(tree, (n) => n.type === "label" && n.key === "location").length, 1);
+for (const key of [
+  "prize",
+  "currency",
+  "discipline",
+  "registrationMode",
+  "bracketFormat",
+  "tournamentFormat",
+  "participantCount",
+])
+  assert.equal(all(tree, (n) => n.type === "label" && n.key === key).length, 0);
 all(
   all(tree, (n) => n.type === "label" && n.key === "eventType")[0],
   (n) => n.type === "select",
 )[0].props.onChange({ target: { value: "tournament" } });
 tree = render();
-const currencyField = all(tree, (n) => n.type === "label" && n.key === "currency")[0];
+const currencyField = all(
+  tree,
+  (n) => n.key === "currency" && typeof n.props.onChange === "function",
+)[0];
 assert.ok(currencyField);
-assert.equal(all(currencyField, (n) => n.type === "select")[0].props.value, "USD");
-all(currencyField, (n) => n.type === "select")[0].props.onChange({ target: { value: "EUR" } });
+assert.equal(currencyField.props.value, "USD");
+currencyField.props.onChange("EUR");
 tree = render();
 assert.equal(state[0].drafts["events:new"].data.currency, "EUR");
 button(tree, "news").props.onClick();
@@ -1458,7 +1488,7 @@ for (const key of ["name", "url", "imageUrl", "descriptionUk"]) {
   complete.data[key] = "";
   assert.ok(model.recordIssues(complete).length > 0);
 }
-assert.equal(config.collections.news.fields.length, 5);
+assert.equal(config.collections.news.fields.length, 7);
 
 (async () => {
   const api = load("app/api/admin/content/route.ts");
@@ -1473,6 +1503,8 @@ assert.equal(config.collections.news.fields.length, 5);
     request("news", {
       titleUk: "Новина",
       bodyUk: "Опис новини",
+      excerptUk: "Короткий анонс",
+      category: "dota2",
       titleEn: "",
       bodyEn: "",
       imageUrl: "/assets/test.jpg",
@@ -1481,7 +1513,18 @@ assert.equal(config.collections.news.fields.length, 5);
   assert.equal(response.status, 200);
   assert.equal(writes.length, 1);
   assert.match(writes[0].values.slug, /^news-[a-f0-9-]+$/);
-  assert.equal(writes[0].values.excerptUk, "Опис новини");
+  assert.equal(writes[0].values.excerptUk, "Короткий анонс");
+  assert.equal(writes[0].values.category, "dota2");
+  const longSummary = await api.POST(
+    request("news", {
+      titleUk: "News",
+      bodyUk: "Full story",
+      imageUrl: "/assets/test.jpg",
+      excerptUk: "x".repeat(221),
+    }),
+  );
+  assert.equal(longSummary.status, 400, "Summary length is enforced by the server");
+  assert.equal(writes.length, 1);
   assert.equal(writes[0].values.status, "published");
   response = await api.POST(
     request("events", {
@@ -2634,7 +2677,7 @@ assert.equal(config.collections.news.fields.length, 5);
     const typeTagCheckbox = typeTagLabel
       ? all(typeTagLabel, (node) => node.type === "input")[0]
       : undefined;
-    if (kind === "events") assert.equal(typeTagCheckbox.props.checked, true);
+    if (kind === "events") assert.equal(typeTagCheckbox, undefined);
     for (const [checkboxIndex, checkbox] of all(
       fresh,
       (node) => node.type === "input" && node.props.type === "checkbox",
@@ -2854,6 +2897,39 @@ assert.equal(config.collections.news.fields.length, 5);
   assert.equal(croppedUpload.status, 200, "Owner upload must work behind the proxy");
   assert.match((await croppedUpload.json()).url, /^\/api\/media\/.+\.png$/);
   assert.equal(mediaWrites.length, 1);
+  const smallBlockRequest = mediaRequest();
+  const smallBlockForm = await smallBlockRequest.formData();
+  smallBlockForm.set("purpose", "news-block");
+  const rejectedBlock = await mediaApi.POST(
+    new Request(smallBlockRequest.url, {
+      method: "POST",
+      headers: { Origin: publicOrigin },
+      body: smallBlockForm,
+    }),
+  );
+  assert.equal(rejectedBlock.status, 400, "Tiny article images are rejected on the server");
+  assert.equal(mediaWrites.length, 1, "Invalid article images are not written");
+  const blockForm = new FormData();
+  blockForm.set("purpose", "news-block");
+  blockForm.set(
+    "file",
+    new File([fs.readFileSync(path.resolve("public/assets/amaterasu-logo.png"))], "article.png", {
+      type: "image/png",
+    }),
+  );
+  assert.equal(
+    (
+      await mediaApi.POST(
+        new Request("http://app:3000/api/admin/media", {
+          method: "POST",
+          headers: { Origin: publicOrigin },
+          body: blockForm,
+        }),
+      )
+    ).status,
+    200,
+    "Article images retain their original proportions",
+  );
   for (const kind of ["news", "team", "sponsors", "events", "pantheon", "settings"]) {
     const validation = await api.POST(
       adminRequest("content", "POST", { kind, data: {}, visible: false, sortOrder: 0 }),
@@ -3123,6 +3199,78 @@ assert.equal(config.collections.news.fields.length, 5);
   assert.equal(all(membersTree, (node) => node.props.role === "table").length, 1);
   assert.equal(all(membersTree, (node) => node.props.className === "cms-member-row").length, 1);
   interfaceLanguage = previousMemberLanguage;
+  const { NewsBlockEditor } = load("app/admin/news-block-editor.tsx");
+  const { readNewsDocument } = load("app/lib/cms/news-blocks.ts");
+  state = [];
+  let articleBody = "Original description";
+  const renderBlocks = () => {
+    cursor = 0;
+    return NewsBlockEditor({
+      value: articleBody,
+      onChange: (value) => {
+        articleBody = value;
+      },
+      preview: true,
+      disabled: false,
+      onBusy: () => {},
+    });
+  };
+  let blockTree = renderBlocks();
+  assert.equal(all(blockTree, (node) => node.type === "select")[0].props.value, "");
+  assert.equal(
+    all(blockTree, (node) => node.props.className === "cms-add-news-block")[0].props.disabled,
+    true,
+  );
+  all(blockTree, (node) => node.type === "select")[0].props.onChange({
+    target: { value: "image-text-right" },
+  });
+  blockTree = renderBlocks();
+  all(
+    blockTree,
+    (node) => node.type === "button" && node.props.className === "cms-add-news-block",
+  )[0].props.onClick();
+  blockTree = renderBlocks();
+  all(blockTree, (node) => node.type === textEditor.NewsDescriptionEditor)[0].props.onChange(
+    "Right-side text",
+  );
+  blockTree = renderBlocks();
+  assert.equal(
+    all(blockTree, (node) => node.type === "select")[0].props.value,
+    "",
+    "Adding a block clears the type selection",
+  );
+  assert.match(text(all(blockTree, (node) => node.type === "header")[0]), /^1\./);
+  all(blockTree, (node) => node.type === "input" && node.props.type === "url")[0].props.onChange({
+    target: { value: "https://example.com/article.png" },
+  });
+  blockTree = renderBlocks();
+  all(blockTree, (node) => typeof node.props.onLoad === "function")[0].props.onLoad({
+    currentTarget: { naturalWidth: 1200, naturalHeight: 800 },
+  });
+  assert.equal(readNewsDocument(articleBody).blocks[0].imageUrl, "https://example.com/article.png");
+  assert.equal(readNewsDocument(articleBody).blocks[0].width, 1200);
+  blockTree = renderBlocks();
+  all(blockTree, (node) => node.type === "select")[0].props.onChange({ target: { value: "text" } });
+  blockTree = renderBlocks();
+  all(
+    blockTree,
+    (node) => node.type === "button" && node.props.className === "cms-add-news-block",
+  )[0].props.onClick();
+  blockTree = renderBlocks();
+  all(blockTree, (node) => node.type === textEditor.NewsDescriptionEditor)[1].props.onChange(
+    "Another paragraph",
+  );
+  blockTree = renderBlocks();
+  all(blockTree, (node) => node.type === "button" && text(node) === "↑")[1].props.onClick();
+  assert.equal(readNewsDocument(articleBody).blocks[0].text, "Another paragraph");
+  assert.equal(readNewsDocument(articleBody).blocks[1].text, "Right-side text");
+  blockTree = renderBlocks();
+  all(
+    blockTree,
+    (node) => node.type === "button" && /Прибрати блок|Remove block/.test(text(node)),
+  )[0].props.onClick();
+  assert.equal(readNewsDocument(articleBody).blocks.length, 1);
+  assert.equal(readNewsDocument(articleBody).intro, "Original description");
   console.log(
     "PASS: members show an empty state without demo users, distinguish empty searches and render real registered users.",
   );

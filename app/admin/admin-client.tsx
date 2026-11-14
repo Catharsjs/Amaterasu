@@ -14,6 +14,11 @@ import { adminPath, type AdminRoute } from "./routes";
 import { SiteHeader, SiteFooter } from "../site-chrome";
 import { collections, pageDefaults } from "../lib/cms/pages";
 import type { ContentRecord, Field } from "../lib/cms/config";
+import { eventFieldAvailable } from "../lib/cms/config";
+import { CurrencySelect } from "./currency-select";
+import { NewsBlockEditor } from "./news-block-editor";
+import { readNewsDocument, writeNewsDocument } from "../lib/cms/news-blocks";
+import { newsExcerpt } from "../lib/cms/news-excerpt";
 import { memberName, readRoster, recordIssues, type Member } from "../lib/cms/content-model";
 import { PhotoPicker, RosterEditor } from "./content-editors";
 import { AchievementRosterEditor } from "./achievement-roster-editor";
@@ -90,9 +95,30 @@ function normalizeRecord(source: ContentRecord): ContentRecord {
   }
   if (record.kind === "news" && !record.data.bodyUk)
     record.data.bodyUk = record.data.excerptUk || "";
+  if (
+    record.kind === "news" &&
+    !["amaterasu", "dota2", "cs2"].includes(String(record.data.category))
+  )
+    record.data.category = "amaterasu";
+  if (record.kind === "news")
+    record.data.excerptUk = String(
+      record.data.excerptUk || newsExcerpt(String(record.data.bodyUk || "")),
+    ).slice(0, 220);
   if (record.kind === "events" && !record.data.currency) record.data.currency = "USD";
   if (record.kind === "events" && record.data.eventType === "event")
     record.data.eventType = "pubstomp";
+  if (record.kind === "events") {
+    record.data.teamSize = 5;
+    record.data.showTypeTag = true;
+    if (!record.data.participantCount) {
+      const count =
+        Number(record.data.maxParticipants || 80) /
+        (record.data.registrationMode === "solo" ? 1 : 5);
+      record.data.participantCount = String(
+        [4, 8, 12, 16, 32, 64].find((value) => value >= count) || 64,
+      );
+    }
+  }
   if (record.kind === "sponsors") {
     record.data.status = record.data.status || "official";
     record.data.header = record.visible && record.data.header === true;
@@ -516,16 +542,48 @@ export default function AdminClient({
           required
         />
       );
+    if (kind === "news" && field.key === "excerptUk")
+      return (
+        <label className="cms-field" key={field.key}>
+          <span>{t(field.label)}</span>
+          <textarea
+            {...feedback}
+            rows={3}
+            maxLength={field.maxLength}
+            value={String(record.data.excerptUk || "")}
+            onChange={(event) => update(event.target.value.slice(0, field.maxLength))}
+          />
+          <small className="cms-field-hint">
+            {String(record.data.excerptUk || "").length} / {field.maxLength}
+          </small>
+        </label>
+      );
     if (kind === "news" && field.key.startsWith("body"))
       return (
-        <NewsDescriptionEditor
-          key={field.key}
-          label={t("Опис новини")}
-          value={String(record.data[field.key] || "")}
-          onChange={update}
-          required
-          disabled={busy}
-        />
+        <>
+          <NewsDescriptionEditor
+            key={field.key}
+            label={t("Опис новини")}
+            value={readNewsDocument(String(record.data[field.key] || "")).intro}
+            onChange={(intro) =>
+              update(
+                writeNewsDocument({
+                  ...readNewsDocument(String(record.data[field.key] || "")),
+                  intro,
+                }),
+              )
+            }
+            required
+            disabled={busy}
+          />
+          <NewsBlockEditor
+            value={String(record.data[field.key] || "")}
+            onChange={update}
+            preview={preview}
+            disabled={busy}
+            onBusy={setBusy}
+          />
+        </>
       );
     if (kind === "sponsors" && field.key === "descriptionUk")
       return (
@@ -539,6 +597,40 @@ export default function AdminClient({
           disabled={busy}
         />
       );
+    if (kind === "events" && field.key === "prize") {
+      const currency = fields.find((item) => item.key === "currency");
+      return (
+        <div className="cms-field" key="prize">
+          <label htmlFor="event-prize">
+            {t(field.label)}
+            {field.required && <b> *</b>}
+          </label>
+          <div className="cms-prize-input">
+            <input
+              id="event-prize"
+              {...feedback}
+              type="text"
+              inputMode="decimal"
+              required={field.required}
+              value={String(record.data.prize || "")}
+              onChange={(event) => update(event.target.value)}
+            />
+            <CurrencySelect
+              key="currency"
+              label={t("Валюта")}
+              options={currency?.options || ["USD", "UAH", "EUR"]}
+              value={String(record.data.currency || currency?.defaultValue || "USD")}
+              onChange={(value) =>
+                updateRecord({
+                  ...record,
+                  data: { ...record.data, currency: value },
+                })
+              }
+            />
+          </div>
+        </div>
+      );
+    }
     if (field.type === "image")
       return (
         <PhotoPicker
@@ -604,7 +696,19 @@ export default function AdminClient({
             onChange={(e) => update(e.target.value)}
           >
             {field.options.map((value) => (
-              <option key={value} value={value}>
+              <option
+                key={value}
+                value={value}
+                disabled={
+                  kind === "events" &&
+                  ((field.key === "status" &&
+                    value === "finished" &&
+                    record.data.dateMode === "soon") ||
+                    (field.key === "dateMode" &&
+                      value === "soon" &&
+                      record.data.status === "finished"))
+                }
+              >
                 {t(field.optionLabels?.[value] || value)}
               </option>
             ))}
@@ -635,6 +739,11 @@ export default function AdminClient({
               update(field.type === "number" ? Number(e.target.value) : e.target.value)
             }
           />
+        )}
+        {kind === "events" && field.key === "status" && record.data.dateMode === "soon" && (
+          <small className="cms-field-hint">
+            {t("Щоб завершити подію, виберіть конкретну дату початку замість «Незабаром».")}
+          </small>
         )}
       </label>
     );
@@ -1030,21 +1139,17 @@ export default function AdminClient({
                             <div className="cms-event-basics">
                               {[
                                 "name",
-                                "nameEn",
                                 "eventType",
-                                "showTypeTag",
                                 "status",
-                                "prize",
-                                "currency",
                                 ...(record.data.eventType === "pubstomp"
-                                  ? []
+                                  ? ["location"]
                                   : [
+                                      "prize",
                                       "discipline",
                                       "tournamentFormat",
                                       "bracketFormat",
                                       "registrationMode",
-                                      "teamSize",
-                                      "maxParticipants",
+                                      "participantCount",
                                     ]),
                               ]
                                 .map((key) => fields.find((field) => field.key === key))
@@ -1070,67 +1175,19 @@ export default function AdminClient({
                               .filter((field) => field.key.startsWith("description"))
                               .map(renderField)}
                           </div>
-                          <div className="cms-event-field-section">
-                            {fields
-                              .filter((field) => field.key.startsWith("roadmap"))
-                              .map(renderField)}
-                          </div>
-                          {record.data.eventType !== "event" &&
-                            record.data.eventType !== "pubstomp" && (
-                              <div className="cms-event-field-section">
-                                {fields
-                                  .filter(
-                                    (field) =>
-                                      field.key.startsWith("regulations") ||
-                                      field.key.startsWith("conditions"),
-                                  )
-                                  .map(renderField)}
-                              </div>
-                            )}
-                          <div className="cms-event-field-section">
-                            <h3>{t("Партнери події")}</h3>
-                            {availableRecords
-                              .filter((row) => row.kind === "sponsors" && row.visible)
-                              .map((partner) => {
-                                const selected = String(record.data.partnerIds || "")
-                                  .split(",")
-                                  .map(Number)
-                                  .filter(Boolean);
-                                return (
-                                  <label className="cms-news-visibility" key={partner.id}>
-                                    <input
-                                      type="checkbox"
-                                      checked={selected.includes(partner.id)}
-                                      onChange={(event) =>
-                                        updateRecord({
-                                          ...record,
-                                          data: {
-                                            ...record.data,
-                                            partnerIds: (event.target.checked
-                                              ? [...selected, partner.id]
-                                              : selected.filter((id) => id !== partner.id)
-                                            ).join(","),
-                                          },
-                                        })
-                                      }
-                                    />
-                                    <span>{String(partner.data.name || partner.id)}</span>
-                                  </label>
-                                );
-                              })}
-                            {!availableRecords.some(
-                              (row) => row.kind === "sponsors" && row.visible,
-                            ) && <p>{t("Партнерів поки немає")}</p>}
-                          </div>
                           {fields
-                            .filter((field) => field.type === "image")
+                            .filter(
+                              (field) =>
+                                field.type === "image" &&
+                                eventFieldAvailable(field.key, record.data),
+                            )
                             .map((field) => (
                               <div className="cms-event-field-section" key={field.key}>
                                 {renderField(field)}
                               </div>
                             ))}
                           <div className="cms-event-field-section">{renderPublishing()}</div>
-                          {record.id !== 0 && (
+                          {record.id !== 0 && record.data.eventType !== "pubstomp" && (
                             <EventRegistrationsAdmin
                               key={record.id}
                               eventId={record.id}

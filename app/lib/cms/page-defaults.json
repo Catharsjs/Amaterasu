@@ -304,7 +304,7 @@
   "partners": {
     "uk": {
       "eyebrow": "AMATERASU / ПАРТНЕРИ",
-      "title": "СТВОРЮЙМО МАЙБУТНЄ КІБЕРСПОРТУ РАЗОМ",
+      "title": "ПАРТНЕРСТВА",
       "intro": "Ми відкриті до співпраці з брендами, які поділяють нашу віру в український кіберспорт, чесну конкуренцію та силу спільноти.",
       "slot": "Відкритий партнерський слот",
       "yourLogo": "ТУТ МОЖЕ БУТИ ВАШ ЛОГОТИП",
@@ -318,7 +318,7 @@
     },
     "en": {
       "eyebrow": "AMATERASU / PARTNERS",
-      "title": "LET’S SHAPE THE FUTURE OF ESPORTS TOGETHER",
+      "title": "PARTNERSHIPS",
       "intro": "We are open to working with brands that share our belief in Ukrainian esports, fair competition and the power of community.",
       "slot": "Open partnership slot",
       "yourLogo": "YOUR LOGO COULD BE HERE",
@@ -408,7 +408,7 @@
   "pantheon": {
     "uk": {
       "eyebrow": "AMATERASU / ПАНТЕОН",
-      "title": "ІСТОРІЯ, ЯКУ МИ ПИШЕМО РАЗОМ",
+      "title": "НАША ІСТОРІЯ",
       "intro": "Хронологія Amaterasu Esports — від першої ідеї до майбутніх турнірів, команд і легенд.",
       "chapter": "Початок шляху",
       "body": "Amaterasu Esports створює відкритий простір для гравців, команд і фанатів. Ми проводимо чесні турніри, розповідаємо сильні історії та будуємо спільноту, де кожен матч має значення.",
@@ -417,7 +417,7 @@
     },
     "en": {
       "eyebrow": "AMATERASU / PANTHEON",
-      "title": "A STORY WE WRITE TOGETHER",
+      "title": "OUR HISTORY",
       "intro": "The Amaterasu Esports timeline — from the first idea to future tournaments, teams and legends.",
       "chapter": "The journey begins",
       "body": "Amaterasu Esports creates an open space for players, teams and fans. We run fair tournaments, tell powerful stories and build a community where every match matters.",

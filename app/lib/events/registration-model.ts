@@ -68,8 +68,10 @@ export function registrationSettings(data: ContentData) {
       data.registrationMode === "solo" || data.registrationMode === "team"
         ? data.registrationMode
         : "both",
-    teamSize: Number(data.teamSize || 5),
-    maxParticipants: Number(data.maxParticipants || 640),
+    teamSize: 5,
+    maxParticipants: data.participantCount
+      ? Number(data.participantCount) * (data.registrationMode === "solo" ? 1 : 5)
+      : Number(data.maxParticipants || 320),
   };
 }
 export function selectedPartnerIds(data: ContentData) {
@@ -83,6 +85,12 @@ export const bracketLabels = {
   double: "Double elimination",
   "round-robin": "Round robin",
   swiss: "Swiss",
+};
+export const bracketLabelsUk = {
+  single: "Вибування після однієї поразки",
+  double: "Вибування після двох поразок",
+  "round-robin": "Кругова система",
+  swiss: "Швейцарська система",
 };
 
 export class RegistrationError extends Error {

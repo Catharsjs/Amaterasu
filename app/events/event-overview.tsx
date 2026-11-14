@@ -6,9 +6,10 @@ import type { ContentRecord } from "../lib/cms/config";
 import { safeUrl } from "../lib/cms/config";
 import { FormattedText } from "../lib/cms/content-views";
 import { eventSchedule, eventStatus, imageSource, localized } from "../lib/cms/content-model";
-import { eventPrize, eventRoadmap, isTournament } from "./event-detail-model";
+import { eventPrize, eventRoadmap, isTournament, eventGameLogo } from "./event-detail-model";
 import {
   bracketLabels,
+  bracketLabelsUk,
   registrationSettings,
   selectedPartnerIds,
 } from "../lib/events/registration-model";
@@ -36,7 +37,7 @@ export function EventDetailContent({
   const uk = lang === "uk";
   const name = String(!uk ? data.nameEn || data.name || "" : data.name || "");
   const banner = imageSource(String(data.bannerUrl || ""));
-  const logo = imageSource(String(data.gameLogoUrl || ""));
+  const logo = eventGameLogo(data);
   const tournament = isTournament(data);
   const roadmap = eventRoadmap(data, lang);
   const regulations = localized(data, "regulations", lang);
@@ -199,6 +200,12 @@ export function EventDetailContent({
                       </h2>
                     </div>
                     <FormattedText text={localized(data, "description", lang)} />
+                    {!tournament && data.location && (
+                      <p className="event-pubstomp-location">
+                        <strong>{uk ? "Локація: " : "Location: "}</strong>
+                        {String(data.location)}
+                      </p>
+                    )}
                   </div>
                   {tournament && (
                     <dl className="event-tournament-facts">
@@ -231,7 +238,9 @@ export function EventDetailContent({
                       <div>
                         <dt>{uk ? "Формат сітки" : "Bracket format"}</dt>
                         <dd>
-                          {bracketLabels[data.bracketFormat as keyof typeof bracketLabels] || "—"}
+                          {(uk ? bracketLabelsUk : bracketLabels)[
+                            data.bracketFormat as keyof typeof bracketLabels
+                          ] || "—"}
                         </dd>
                       </div>
                     </dl>

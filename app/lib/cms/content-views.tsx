@@ -17,7 +17,7 @@ import "./content-views.css";
 import { partnerStatusLabel } from "./partner-status";
 import { safeUrl } from "./config";
 import type { ReactNode } from "react";
-import { isTournament } from "../../events/event-detail-model";
+import { isTournament, eventGameLogo } from "../../events/event-detail-model";
 import { EventRegistrationRemaining } from "./event-registration-countdown";
 
 type Language = "uk" | "en";
@@ -200,24 +200,25 @@ export function EventCard({
   id?: number;
 }) {
   const description = localized(data, "description", lang);
-  const prize = String(data.prize || "");
+  const gameLogo = eventGameLogo(data);
+  const location = !isTournament(data) ? String(data.location || "") : "";
+  const prize = isTournament(data) ? String(data.prize || "") : "";
   const prizeLabel = /\b(?:USD|UAH|EUR)\b|[$€₴]/i.test(prize)
     ? prize
     : `${prize} ${String(data.currency || "USD")}`;
-  const typeTag =
-    data.showTypeTag !== false ? (
-      <div className="event-card-tags">
-        <span>
-          {isTournament(data)
-            ? lang === "uk"
-              ? "Турнір"
-              : "Tournament"
-            : lang === "uk"
-              ? "Пабстомп"
-              : "Pubstomp"}
-        </span>
-      </div>
-    ) : null;
+  const typeTag = (
+    <div className="event-card-tags">
+      <span>
+        {isTournament(data)
+          ? lang === "uk"
+            ? "Турнір"
+            : "Tournament"
+          : lang === "uk"
+            ? "Пабстомп"
+            : "Pubstomp"}
+      </span>
+    </div>
+  );
   if (compact) {
     return (
       <article className="content-event-card content-event-card-compact">
@@ -240,10 +241,10 @@ export function EventCard({
                 {eventStatus(data, lang)}
               </div>
               <div className="compact-event-title">
-                {data.gameLogoUrl && (
+                {gameLogo && (
                   <Photo
                     className="event-game-logo"
-                    src={String(data.gameLogoUrl)}
+                    src={gameLogo}
                     alt={lang === "uk" ? "Логотип гри" : "Game logo"}
                   />
                 )}
@@ -263,13 +264,24 @@ export function EventCard({
                 {lang === "uk" ? "Докладніше про подію" : "About this event"}
               </Link>
             )}
-            {data.prize && (
+            {(prize || location) && (
               <div
-                className="content-event-prize"
-                aria-label={lang === "uk" ? "Призовий фонд" : "Prize pool"}
+                className={`content-event-prize${location ? " content-event-location" : ""}`}
+                aria-label={
+                  location
+                    ? lang === "uk"
+                      ? "Локація"
+                      : "Location"
+                    : lang === "uk"
+                      ? "Призовий фонд"
+                      : "Prize pool"
+                }
               >
-                <span className="event-prize-icon" aria-hidden="true" />
-                <b>{prizeLabel}</b>
+                <span
+                  className={`event-prize-icon${location ? " event-location-icon" : ""}`}
+                  aria-hidden="true"
+                />
+                <b>{location || prizeLabel}</b>
               </div>
             )}
           </div>
@@ -294,10 +306,10 @@ export function EventCard({
         <i />
         {eventStatus(data, lang)}
       </div>
-      {data.gameLogoUrl && (
+      {gameLogo && (
         <Photo
           className="event-game-logo"
-          src={String(data.gameLogoUrl)}
+          src={gameLogo}
           alt={lang === "uk" ? "Логотип гри" : "Game logo"}
         />
       )}
@@ -312,13 +324,24 @@ export function EventCard({
           {lang === "uk" ? "Докладніше про подію" : "About this event"}
         </Link>
       )}
-      {data.prize && (
+      {(prize || location) && (
         <div
-          className="content-event-prize"
-          aria-label={lang === "uk" ? "Призовий фонд" : "Prize pool"}
+          className={`content-event-prize${location ? " content-event-location" : ""}`}
+          aria-label={
+            location
+              ? lang === "uk"
+                ? "Локація"
+                : "Location"
+              : lang === "uk"
+                ? "Призовий фонд"
+                : "Prize pool"
+          }
         >
-          <span className="event-prize-icon" aria-hidden="true" />
-          <b>{prizeLabel}</b>
+          <span
+            className={`event-prize-icon${location ? " event-location-icon" : ""}`}
+            aria-hidden="true"
+          />
+          <b>{location || prizeLabel}</b>
         </div>
       )}
     </article>

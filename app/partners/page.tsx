@@ -8,11 +8,13 @@ import { usePageCopy, useContent } from "../lib/cms/use-content";
 import { SiteFooter, SiteHeader } from "../site-chrome";
 import { useLanguage } from "../use-language";
 import { BrandWordmark } from "../brand-wordmark";
+import { PageMasthead } from "../page-masthead";
+import "./partners.css";
 
 const copy = {
   uk: {
     eyebrow: "AMATERASU / ПАРТНЕРИ",
-    title: "СТВОРЮЙМО МАЙБУТНЄ КІБЕРСПОРТУ РАЗОМ",
+    title: "ПАРТНЕРСТВА",
     intro:
       "Ми відкриті до співпраці з брендами, які поділяють нашу віру в український кіберспорт, чесну конкуренцію та силу спільноти.",
     slot: "Відкритий партнерський слот",
@@ -28,7 +30,7 @@ const copy = {
   },
   en: {
     eyebrow: "AMATERASU / PARTNERS",
-    title: "LET’S SHAPE THE FUTURE OF ESPORTS TOGETHER",
+    title: "PARTNERSHIPS",
     intro:
       "We are open to working with brands that share our belief in Ukrainian esports, fair competition and the power of community.",
     slot: "Open partnership slot",
@@ -56,11 +58,7 @@ export default function PartnersPage() {
     <>
       <SiteHeader />
       <main className="partners-page">
-        <section className="partners-hero">
-          <p className="kicker">{t.eyebrow}</p>
-          <h1>{t.title}</h1>
-          <p>{t.intro}</p>
-        </section>
+        <PageMasthead eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 
         {partners.length ? (
           partners.map((partner, index) => (
@@ -111,30 +109,32 @@ export default function PartnersPage() {
         )}
 
         <section className="partner-collab">
-          <div className="collab-orbit orbit-a" aria-hidden="true" />
-          <div className="collab-orbit orbit-b" aria-hidden="true" />
-          <p className="kicker">{t.label}</p>
-          <div className="collab-lockup" aria-label="Amaterasu and future partner">
-            <div className="collab-brand">
-              <img src="/assets/amaterasu-logo-vector.svg" alt={t.logoAlt} />
-              <BrandWordmark />
+          <div className="partner-collab-inner">
+            <div className="collab-orbit orbit-a" aria-hidden="true" />
+            <div className="collab-orbit orbit-b" aria-hidden="true" />
+            <p className="kicker">{t.label}</p>
+            <div className="collab-lockup" aria-label="Amaterasu and future partner">
+              <div className="collab-brand">
+                <img src="/assets/amaterasu-logo-vector.svg" alt={t.logoAlt} />
+                <BrandWordmark />
+              </div>
+              <strong>×</strong>
+              <div className="collab-unknown">???</div>
             </div>
-            <strong>×</strong>
-            <div className="collab-unknown">???</div>
+            <h2>{t.heading}</h2>
+            <p>{t.body}</p>
+            <a
+              className="primary-btn partner-contact"
+              href={String(
+                content.find((r) => r.kind === "settings" && r.data.name === "Contact")?.data.url ||
+                  "mailto:dmytro.tarnavskyi.pro@gmail.com?subject=Amaterasu%20Esports%20Partnership",
+              )}
+            >
+              {t.contact}
+              <span>↗</span>
+            </a>
+            <small>{t.note}</small>
           </div>
-          <h2>{t.heading}</h2>
-          <p>{t.body}</p>
-          <a
-            className="primary-btn partner-contact"
-            href={String(
-              content.find((r) => r.kind === "settings" && r.data.name === "Contact")?.data.url ||
-                "mailto:dmytro.tarnavskyi.pro@gmail.com?subject=Amaterasu%20Esports%20Partnership",
-            )}
-          >
-            {t.contact}
-            <span>↗</span>
-          </a>
-          <small>{t.note}</small>
         </section>
       </main>
       <SiteFooter />

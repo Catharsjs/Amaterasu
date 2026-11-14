@@ -1,14 +1,15 @@
 "use client";
 
-import { ContentList } from "../lib/cms/content-list";
 import { usePageCopy } from "../lib/cms/use-content";
 import { SiteFooter, SiteHeader } from "../site-chrome";
 import { useLanguage } from "../use-language";
+import { PageMasthead } from "../page-masthead";
+import "./pantheon.css";
 
 const copy = {
   uk: {
     eyebrow: "AMATERASU / ПАНТЕОН",
-    title: "ІСТОРІЯ, ЯКУ МИ ПИШЕМО РАЗОМ",
+    title: "НАША ІСТОРІЯ",
     intro: "Хронологія Amaterasu Esports — від першої ідеї до майбутніх турнірів, команд і легенд.",
     chapter: "Початок шляху",
     body: "Amaterasu Esports створює відкритий простір для гравців, команд і фанатів. Ми проводимо чесні турніри, розповідаємо сильні історії та будуємо спільноту, де кожен матч має значення.",
@@ -18,7 +19,7 @@ const copy = {
   },
   en: {
     eyebrow: "AMATERASU / PANTHEON",
-    title: "A STORY WE WRITE TOGETHER",
+    title: "OUR HISTORY",
     intro:
       "The Amaterasu Esports timeline — from the first idea to future tournaments, teams and legends.",
     chapter: "The journey begins",
@@ -37,49 +38,17 @@ export default function PantheonPage() {
     <>
       <SiteHeader />
       <main className="history-page">
-        <section className="history-hero">
-          <p className="kicker">{t.eyebrow}</p>
-          <h1>{t.title}</h1>
-          <p>{t.intro}</p>
-        </section>
+        <PageMasthead eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 
-        <nav
-          className="history-years"
-          aria-label={lang === "uk" ? "Роки історії" : "History years"}
-        >
-          <a className="active" href="#year-2026">
-            2026
-          </a>
-        </nav>
-
-        <section className="history-timeline" id="year-2026">
-          <div className="history-year">
-            <span>20</span>
-            <strong>26</strong>
-          </div>
-          <div className="history-line" aria-hidden="true">
-            <i />
-          </div>
-          <article className="history-entry">
-            <div className="history-entry-copy">
-              <p className="kicker">{t.chapter}</p>
-              <h2>AMATERASU ESPORTS</h2>
-              <p>{t.body}</p>
-            </div>
-            <figure>
-              <img src="/assets/amaterasu-dota-cs2-heroes.png" alt="" />
-              <figcaption>AMATERASU / 2026</figcaption>
-            </figure>
-          </article>
+        <section className="history-timeline history-timeline-empty" id="year-2026">
+          <div className="history-line" aria-hidden="true" />
           <div className="history-future">
-            <img src="/assets/amaterasu-logo-vector.svg" alt="" />
             <div>
               <h3>{t.beginning}</h3>
               <p>{t.beginningText}</p>
             </div>
           </div>
         </section>
-        <ContentList kind="pantheon" />
       </main>
       <SiteFooter />
     </>

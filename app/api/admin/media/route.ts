@@ -6,6 +6,8 @@ import { getCurrentUser } from "../../../lib/auth";
 import { isOwner, effectiveRole, canManageSection } from "../../../lib/access";
 import { canManageContent } from "../../../lib/cms/config";
 import { validateSocialSvg } from "../../../lib/cms/social-svg";
+import { validNewsImageSize } from "../../../lib/cms/news-blocks";
+import { imageDimensions } from "../../../lib/cms/image-dimensions";
 export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
@@ -54,6 +56,16 @@ export async function POST(request: Request) {
             ? "webp"
             : null;
     if (!ext) return Response.json({ error: "Некоректний формат зображення." }, { status: 400 });
+    if (form.get("purpose") === "news-block") {
+      if (!canManageSection(effectiveRole(user.email, user.role), "news"))
+        return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+      const size = imageDimensions(b, ext);
+      if (!size || !validNewsImageSize(size.width, size.height))
+        return Response.json(
+          { error: "Допустимі пропорції — від 1:3 до 3:1, розмір — від 64 до 8192 px, до 32 Мп." },
+          { status: 400 },
+        );
+    }
     const name = `${randomUUID()}.${ext}`,
       root = path.join(process.cwd(), "data", "uploads", "content");
     await mkdir(root, { recursive: true });

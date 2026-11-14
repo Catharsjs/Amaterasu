@@ -37,13 +37,13 @@
 .person-photo > span {
   font-size: 64px;
   font-weight: 800;
-  color: #c24444;
+  color: var(--red);
 }
 .person-photo > b {
   position: absolute;
   bottom: 14px;
   right: 18px;
-  color: #e76b6b;
+  color: var(--red);
   font-weight: 400;
 }
 .person-card h3 {
@@ -89,7 +89,7 @@
 .member-profile-photo > span {
   font-size: 85px;
   font-weight: 800;
-  color: #d64c4c;
+  color: var(--red);
 }
 .member-profile h1 {
   font-size: clamp(30px, 4.5vw, 65px);
@@ -160,7 +160,7 @@
   gap: 10px;
   font-size: 11px;
   letter-spacing: 0.07em;
-  color: #e48e8e;
+  color: var(--red);
 }
 .content-event-status i {
   width: 6px;
@@ -212,6 +212,20 @@
   background: var(--red);
   mask: url("/icons/geometric/trophy.svg") center / contain no-repeat;
   -webkit-mask: url("/icons/geometric/trophy.svg") center / contain no-repeat;
+}
+.event-prize-icon.event-location-icon {
+  mask-image: url("/icons/geometric/location.svg");
+  -webkit-mask-image: url("/icons/geometric/location.svg");
+}
+.compact-event-footer > .content-event-prize.content-event-location {
+  max-width: 100%;
+  flex-wrap: nowrap;
+  white-space: normal;
+  text-align: right;
+}
+.content-event-location b {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .partner-logo-link {
   display: grid;
@@ -442,13 +456,13 @@
   border-bottom: 1px solid #211919;
 }
 .formatted-content a {
-  color: #e46767;
+  color: var(--red);
   text-decoration: underline;
   text-underline-offset: 3px;
   overflow-wrap: anywhere;
 }
 .formatted-content a:hover {
-  color: #ff9999;
+  color: var(--red);
 }
 .formatted-content ol {
   padding-left: 24px;
@@ -478,7 +492,7 @@
   margin: 4px 0;
 }
 .formatted-content li::marker {
-  color: #e6b5b5;
+  color: var(--red);
 }
 .article-back[type="button"],
 .article-return[type="button"] {
@@ -494,7 +508,7 @@
   font-size: 11px;
   line-height: 1.5;
   letter-spacing: 0.06em;
-  color: #e48e8e;
+  color: var(--red);
 }
 
 /* Home events share a compact two-slot presentation. */
@@ -567,6 +581,10 @@
 .event-list > .event-placeholder-wide {
   grid-column: 1 / -1;
   min-height: var(--current-events-height, 300px);
+}
+.event-list > .event-placeholder:not(.event-placeholder-wide) h3 {
+  font-size: var(--empty-title-size, 22px);
+  line-height: 1.3;
 }
 @media (max-width: 700px) {
   .event-list {
@@ -700,7 +718,8 @@
   margin-top: auto;
 }
 .compact-event-title > .event-game-logo {
-  width: 0.85em;
+  width: auto;
+  max-width: 2.1em;
   height: 0.85em;
   margin: 0;
   flex-shrink: 0;

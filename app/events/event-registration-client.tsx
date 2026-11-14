@@ -74,7 +74,7 @@ export default function EventRegistrationClient({
             setRoster((current) =>
               current.length
                 ? current
-                : Array.from({ length: Number(initialRecord?.data.teamSize || 5) }, (_, index) =>
+                : Array.from({ length: 5 }, (_, index) =>
                     index === 0
                       ? {
                           id: result.viewer!.id,
