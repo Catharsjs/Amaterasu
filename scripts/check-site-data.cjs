@@ -261,6 +261,34 @@ async function main() {
   assert.equal(localNews[0].slug, "local-news--103");
   const { SiteDataProvider, useSiteData } = load("app/site-data.tsx");
   const { usePageCopy, useContent } = load("app/lib/cms/use-content.ts");
+  const malformedCopy = loader(
+    React,
+    {},
+    {
+      "../../site-data": {
+        useSiteData: () => ({
+          records: [
+            {
+              kind: "page-test-en",
+              data: {
+                "missing.nested.title": "Invalid",
+                "title.child": "Invalid",
+                "section.title": "Updated",
+                "__proto__.polluted": "Invalid",
+                "constructor.prototype.polluted": "Invalid",
+              },
+            },
+          ],
+        }),
+      },
+    },
+  )("app/lib/cms/use-content.ts");
+  const fallback = { title: "Heading", section: { title: "Original" } };
+  const safeCopy = malformedCopy.usePageCopy("test", fallback, "en");
+  assert.equal(safeCopy.title, "Heading");
+  assert.equal(safeCopy.section.title, "Updated");
+  assert.equal(fallback.section.title, "Original");
+  assert.equal(Object.prototype.polluted, undefined);
   const { SiteHeader } = load("app/site-chrome.tsx");
   const NewsClient = load("app/news/news-client.tsx").default;
   for (const count of [0, 20, 21, 45]) {

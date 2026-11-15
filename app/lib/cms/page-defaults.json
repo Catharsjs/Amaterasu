@@ -335,74 +335,42 @@
     "uk": {
       "eyebrow": "AMATERASU / ПРО НАС",
       "title": "ПРО ОРГАНІЗАЦІЮ",
-      "intro": "Amaterasu Esports — українська кіберспортивна організація, що об’єднує гравців, команди та фанатів навколо чесної конкуренції, сильних історій і живої спільноти.",
-      "missionLabel": "Наша місія",
-      "missionTitle": "ДАТИ НОВИМ ІМЕНАМ МІСЦЕ ДЛЯ ВЕЛИКОЇ ГРИ",
-      "missionText": "Ми створюємо відкритий шлях від першої реєстрації до великого фіналу. Проводимо турніри, розвиваємо медіа навколо української сцени та зберігаємо найважливіші перемоги в історії Amaterasu.",
-      "valuesLabel": "Наші принципи",
-      "valuesTitle": "ТРИ РЕЧІ, ЯКІ ВИЗНАЧАЮТЬ AMATERASU",
-      "values": [
-        {
-          "number": "01",
-          "title": "Українська сцена",
-          "text": "Розвиваємо простір, у якому українські гравці, команди й автори можуть заявити про себе."
-        },
-        {
-          "number": "02",
-          "title": "Чесна конкуренція",
-          "text": "Будуємо турніри з прозорими правилами, повагою до суперника та однаковими можливостями для учасників."
-        },
-        {
-          "number": "03",
-          "title": "Сильна спільнота",
-          "text": "Об’єднуємо людей не лише навколо результату матчу, а навколо спільного шляху, історій і емоцій."
-        }
-      ],
-      "gamesLabel": "Наші дисципліни",
-      "gamesTitle": "ДВІ ГРИ. ОДНА СПІЛЬНОТА.",
-      "gamesText": "Ми розпочинаємо свій шлях із Dota 2 та Counter‑Strike 2 — дисциплін, у яких стратегія, командна робота й характер вирішують усе.",
-      "founded": "Засновано у 2026 році",
-      "foundedText": "Це лише початок. Події, команди, перемоги та імена, які сформують Amaterasu, ще попереду.",
-      "ctaLabel": "Станьте частиною Amaterasu",
-      "ctaTitle": "НАША ІСТОРІЯ ПИШЕТЬСЯ РАЗОМ",
-      "ctaText": "Приєднуйтеся до спільноти, стежте за турнірами та залиште свій слід на новій арені українського кіберспорту.",
-      "cta": "Приєднатися до Discord"
+      "intro": "Від студентської ініціативи до кіберспортивної спільноти з натхненням перемагати",
+      "originPlace": "Львівська політехніка",
+      "tournamentTitle": "Університетська ініціатива",
+      "tournamentIntro": "Усе почалося з POLYMAJOR — благодійного університетського онлайн-турніру у Львівській політехніці. Вісім команд зібралися, щоб зіграти разом, а Discord на сто людей став місцем знайомств, обговорень і домовленостей про матчі.",
+      "tournamentText": "Перший стрім дивилися двадцять глядачів. Ми вчилися організовувати матчі, проводити трансляцію та бути на зв’язку з учасниками. Невеликий турнір об’єднав людей навколо гри — саме з цього досвіду почалася історія Amaterasu.",
+      "coverAlt": "Оригінальна обкладинка POLYMAJOR: головний корпус Львівської політехніки, Рошан у небі та напис POLYMAJOR.",
+      "coverCaption": "Оригінальна обкладинка першого турніру",
+      "rebrandTitle": "РЕБРЕНДИНГ",
+      "rebrandText": "Першою назвою нашої спільноти була Polytechnic Esports. У 2024 році ми вирішили зробити ребрендинг: хотіли, щоб спільнота була відкритою для гравців з інших університетів і людей поза університетським середовищем. Так наш Discord отримав назву Amaterasu Esports. Серед учасників спільноти було дуже багато фанатів Naruto, тож це аніме разом із японською тематикою стало натхненням для нової назви та образу спільноти. Після цього ми повністю оновили Discord-сервер у стилі The Last Shuriken і зробили його зручнішим для учасників. Спільнота продовжила зростати — кількість людей у Discord сягнула 300.",
+      "experienceTitle": "ПЕРІОД ЗАТИШШЯ",
+      "experienceText": "У 2025 році активних подій на нашому сервері не відбувалося — для спільноти це був певний період стагнації. Водночас ми набиралися досвіду, організовуючи івенти на інших проєктах. Попри затишшя, ми продовжували грати в улюблені дисципліни та організовувати КВ, зберігаючи зв’язок усередині спільноти.",
+      "newEraTitle": "НОВИЙ ЕТАП",
+      "newEraText": "У 2026 році накопичений досвід і нове натхнення дали поштовх наступному етапу розвитку Amaterasu Esports. Ми взялися за повне оновлення Discord-сервера, створення брендбуку та новинного Telegram-каналу. Наступним кроком став власний сайт — місце, де зібрані наші події, новини та історія спільноти. Його реліз об’єднує ці зміни й відкриває новий розділ нашого шляху. Для подальшого розвитку спільноти ми активно шукаємо партнерів для організації турнірів і пабстомпів у 2027 році, а також людей, які хотіли б стати частиною нашої команди. Представляємо Amaterasu Esports 1.0 — нова епоха українського кіберспорту.",
+      "teamsLabel": "команд на турнірі",
+      "discordLabel": "людей у Discord",
+      "viewersLabel": "глядачів на стрімі"
     },
     "en": {
       "eyebrow": "AMATERASU / ABOUT US",
       "title": "ABOUT THE ORGANISATION",
-      "intro": "Amaterasu Esports is a Ukrainian esports organisation bringing players, teams and fans together through fair competition, powerful stories and a living community.",
-      "missionLabel": "Our mission",
-      "missionTitle": "GIVE NEW NAMES A PLACE TO PLAY FOR SOMETHING BIGGER",
-      "missionText": "We create an open path from first registration to the grand final. We run tournaments, build media around the Ukrainian scene and preserve its defining victories in the history of Amaterasu.",
-      "valuesLabel": "Our principles",
-      "valuesTitle": "THREE THINGS THAT DEFINE AMATERASU",
-      "values": [
-        {
-          "number": "01",
-          "title": "Ukrainian scene",
-          "text": "We grow a space where Ukrainian players, teams and creators can make their names known."
-        },
-        {
-          "number": "02",
-          "title": "Fair competition",
-          "text": "We build tournaments with transparent rules, respect for every opponent and equal opportunity for participants."
-        },
-        {
-          "number": "03",
-          "title": "Strong community",
-          "text": "We unite people not only around match results, but around a shared journey, stories and emotion."
-        }
-      ],
-      "gamesLabel": "Our titles",
-      "gamesTitle": "TWO GAMES. ONE COMMUNITY.",
-      "gamesText": "Our journey begins with Dota 2 and Counter‑Strike 2 — titles where strategy, teamwork and character decide everything.",
-      "founded": "Founded in 2026",
-      "foundedText": "This is only the beginning. The events, teams, victories and names that will shape Amaterasu are still ahead.",
-      "ctaLabel": "Become part of Amaterasu",
-      "ctaTitle": "WE WRITE OUR STORY TOGETHER",
-      "ctaText": "Join the community, follow our tournaments and leave your mark on a new arena for Ukrainian esports.",
-      "cta": "Join our Discord"
+      "intro": "From a student initiative to an esports community inspired to win",
+      "originPlace": "Lviv Polytechnic",
+      "tournamentTitle": "A university initiative",
+      "tournamentIntro": "It all started with POLYMAJOR, an online university charity tournament at Lviv Polytechnic. Eight teams came together to play, while a Discord server of one hundred people became a place to meet, discuss the games and arrange matches.",
+      "tournamentText": "Twenty viewers watched the first stream. We learned how to organise matches, run a broadcast and stay in touch with participants. A small tournament brought people together around the game — and that experience marked the beginning of Amaterasu.",
+      "coverAlt": "Original POLYMAJOR tournament cover featuring the main building of Lviv Polytechnic, Roshan in the sky and the POLYMAJOR title.",
+      "coverCaption": "Original cover of the first tournament",
+      "rebrandTitle": "REBRANDING",
+      "rebrandText": "Our community was originally called Polytechnic Esports. In 2024, we decided to rebrand: we wanted the community to welcome players from other universities and people beyond university life. Our Discord became Amaterasu Esports. There were many Naruto fans in the community, so the anime, together with Japanese themes, inspired our new name and identity. We then completely updated the Discord server in The Last Shuriken style to make it easier for members to use. The community kept growing, reaching 300 people on Discord.",
+      "experienceTitle": "A QUIETER YEAR",
+      "experienceText": "In 2025, no major events took place on our server — it was a period of stagnation for the community. At the same time, we gained experience organising events for other projects. Despite the quieter period, we continued playing our favourite titles and organising scrims, keeping the community connected.",
+      "newEraTitle": "A NEW CHAPTER",
+      "newEraText": "In 2026, the experience we had gained and fresh inspiration set the next stage of Amaterasu Esports in motion. We began a complete overhaul of the Discord server, work on a brand book and a Telegram news channel. Our next step was a website of our own — a home for our events, news and community history. Its release brings these changes together and opens a new chapter in our journey. To help our community grow, we are actively looking for partners to organise tournaments and pubstomps in 2027, as well as people who would like to join our team. Introducing Amaterasu Esports 1.0 — a new era of Ukrainian esports.",
+      "teamsLabel": "teams in the tournament",
+      "discordLabel": "people on Discord",
+      "viewersLabel": "viewers on the stream"
     }
   },
   "pantheon": {
