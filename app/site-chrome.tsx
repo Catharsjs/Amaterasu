@@ -1,6 +1,18 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import Link from "next/link";
 import { useSiteData } from "./site-data";
 import { useContent } from "./lib/cms/use-content";
@@ -29,6 +41,33 @@ const chromeCopy = {
     mobile: "Menu",
   },
 };
+
+type HeaderPreviewUser = { nickname: string; displayName: string };
+const HeaderPreviewContext = createContext<Dispatch<
+  SetStateAction<HeaderPreviewUser | undefined>
+> | null>(null);
+
+export function SiteHeaderHost({ children }: { children: ReactNode }) {
+  const [previewUser, setPreviewUser] = useState<HeaderPreviewUser>();
+  return (
+    <HeaderPreviewContext.Provider value={setPreviewUser}>
+      <SiteHeader previewUser={previewUser} />
+      {children}
+    </HeaderPreviewContext.Provider>
+  );
+}
+
+export function SiteHeaderPreview({ user }: { user?: HeaderPreviewUser }) {
+  const update = useContext(HeaderPreviewContext);
+  const nickname = user?.nickname;
+  const displayName = user?.displayName;
+  useLayoutEffect(() => {
+    if (!update || nickname === undefined || displayName === undefined) return;
+    update({ nickname, displayName });
+    return () => update(undefined);
+  }, [update, nickname, displayName]);
+  return null;
+}
 
 function Brand() {
   return (

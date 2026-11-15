@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useContent } from "../lib/cms/use-content";
 import { EventCard } from "../lib/cms/content-views";
-import { SiteFooter, SiteHeader } from "../site-chrome";
+import { SiteFooter } from "../site-chrome";
 import { useLanguage } from "../use-language";
 import { chronologicalEvents } from "./timeline-model";
 import { PageMasthead } from "../page-masthead";
@@ -32,7 +32,6 @@ export default function EventsPage() {
 
   return (
     <>
-      <SiteHeader />
       <main className="event-calendar">
         <PageMasthead
           theme="events"

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useSiteData } from "../site-data";
 import { useLanguage } from "../use-language";
-import { SiteFooter, SiteHeader } from "../site-chrome";
+import { SiteFooter } from "../site-chrome";
 import { categoryName, newsLabels } from "./news-data";
 import { newsText, newsId } from "../lib/cms/news-localization";
 import { memberPages } from "../admin/members/member-list";
@@ -38,7 +38,6 @@ export default function NewsClient() {
 
   return (
     <>
-      <SiteHeader />
       <main className="news-page">
         <PageMasthead theme="news" eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 

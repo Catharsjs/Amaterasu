@@ -5,7 +5,7 @@ import { FormattedText } from "../lib/cms/content-views";
 import { localized } from "../lib/cms/content-model";
 import { partnerStatusLabel } from "../lib/cms/partner-status";
 import { usePageCopy, useContent } from "../lib/cms/use-content";
-import { SiteFooter, SiteHeader } from "../site-chrome";
+import { SiteFooter } from "../site-chrome";
 import { useLanguage } from "../use-language";
 import { BrandWordmark } from "../brand-wordmark";
 import { PageMasthead } from "../page-masthead";
@@ -57,7 +57,6 @@ export default function PartnersPage() {
 
   return (
     <>
-      <SiteHeader />
       <main className="partners-page">
         <PageMasthead theme="partners" eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 

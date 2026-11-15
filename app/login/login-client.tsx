@@ -14,7 +14,7 @@ import Link from "next/link";
 import { authCopy } from "./auth-copy";
 import { FormEvent, useRef, useState } from "react";
 import { useLanguage, type Lang } from "../use-language";
-import { SiteFooter, SiteHeader } from "../site-chrome";
+import { SiteFooter } from "../site-chrome";
 
 type Registration = {
   firstName: string;
@@ -183,7 +183,6 @@ export default function LoginClient({
     const resetValid = validPassword(resetPassword) && resetPassword === resetConfirm;
     return (
       <>
-        <SiteHeader />
         <main className="account-shell auth-shell auth-shell-wide">
           <section className="auth-card auth-card-wide auth-card-single auth-verification-card">
             <header className="auth-heading auth-heading-centered">
@@ -304,7 +303,6 @@ export default function LoginClient({
   if (step === "verify") {
     return (
       <>
-        <SiteHeader />
         <main className="account-shell auth-shell auth-shell-wide">
           <section className="auth-card auth-card-wide auth-card-single auth-verification-card">
             <header className="auth-heading auth-heading-centered">
@@ -365,7 +363,6 @@ export default function LoginClient({
 
   return (
     <>
-      <SiteHeader />
       <main className="account-shell auth-shell auth-shell-wide">
         <section className="auth-card auth-card-wide auth-card-single">
           <header className="auth-heading auth-heading-centered">

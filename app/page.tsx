@@ -7,7 +7,7 @@ import { useSiteData } from "./site-data";
 import { useLanguage } from "./use-language";
 import { ContentList } from "./lib/cms/content-list";
 import { usePageCopy, useContent } from "./lib/cms/use-content";
-import { SiteFooter, SiteHeader } from "./site-chrome";
+import { SiteFooter } from "./site-chrome";
 import { EventCard, TeamCard } from "./lib/cms/content-views";
 import type { Member } from "./lib/cms/content-model";
 import Image from "next/image";
@@ -275,7 +275,6 @@ export default function Home() {
 
   return (
     <>
-      <SiteHeader />
       <main className="home-page">
         <section className="hero" id="top" ref={heroRef}>
           <div className="hero-noise" />

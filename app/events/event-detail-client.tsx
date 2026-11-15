@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { SiteFooter, SiteHeader } from "../site-chrome";
+import { SiteFooter } from "../site-chrome";
 import { useLanguage } from "../use-language";
 import { readPreviewPublishedRecords } from "../admin/draft-session";
 import type { ContentRecord } from "../lib/cms/config";
@@ -46,7 +46,6 @@ export default function EventDetailClient({
   }, [id, localPreview]);
   return (
     <>
-      <SiteHeader />
       {record ? (
         <EventDetailContent
           record={record}

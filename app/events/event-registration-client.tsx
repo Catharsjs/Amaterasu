@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { SiteFooter, SiteHeader } from "../site-chrome";
+import { SiteFooter } from "../site-chrome";
 import { useLanguage } from "../use-language";
 import { readPreviewPublishedRecords } from "../admin/draft-session";
 import type { ContentRecord } from "../lib/cms/config";
@@ -163,7 +163,6 @@ export default function EventRegistrationClient({
   const name = String(record?.data[uk ? "name" : "nameEn"] || record?.data.name || "");
   return (
     <>
-      <SiteHeader />
       <main className="event-detail-page event-registration-page">
         <Link className="event-back" href={`/events/${id}`}>
           ← {uk ? "До події" : "Back to event"}

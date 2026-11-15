@@ -1,7 +1,7 @@
 "use client";
 
 import { useSiteData } from "../../site-data";
-import { SiteFooter, SiteHeader } from "../../site-chrome";
+import { SiteFooter } from "../../site-chrome";
 import { useLanguage } from "../../use-language";
 import { NewsBody } from "../news-body";
 import { newsText } from "../../lib/cms/news-localization";
@@ -36,7 +36,6 @@ export default function NewsArticleClient({ slug }: { slug: string }) {
   if (!post) {
     return (
       <>
-        <SiteHeader />
         <main className="article-page article-not-found">
           <Image src="/assets/amaterasu-logo-vector.svg" alt="" width={90} height={90} />
           <h1>{t.notFound}</h1>
@@ -65,7 +64,6 @@ export default function NewsArticleClient({ slug }: { slug: string }) {
 
   return (
     <>
-      <SiteHeader />
       <main className="article-page">
         <section className="article-layout">
           <aside className="article-facts">

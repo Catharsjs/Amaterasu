@@ -1,7 +1,7 @@
 "use client";
 
 import { usePageCopy } from "../lib/cms/use-content";
-import { SiteFooter, SiteHeader } from "../site-chrome";
+import { SiteFooter } from "../site-chrome";
 import { useLanguage } from "../use-language";
 import { PageMasthead } from "../page-masthead";
 import "./pantheon.css";
@@ -36,7 +36,6 @@ export default function PantheonPage() {
 
   return (
     <>
-      <SiteHeader />
       <main className="history-page">
         <PageMasthead theme="pantheon" eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 

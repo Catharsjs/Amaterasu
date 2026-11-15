@@ -5,7 +5,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import type { AuthUser } from "../lib/auth";
 import { useLanguage } from "../use-language";
 import { ProfileEventHistory } from "./event-history";
-import { SiteFooter, SiteHeader } from "../site-chrome";
+import { SiteFooter, SiteHeaderPreview } from "../site-chrome";
 
 type Profile = {
   firstName: string;
@@ -217,8 +217,8 @@ export default function ProfileClient({
 
   return (
     <>
-      <SiteHeader
-        previewUser={
+      <SiteHeaderPreview
+        user={
           preview ? { nickname: profile.nickname, displayName: profile.displayName } : undefined
         }
       />

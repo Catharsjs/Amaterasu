@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { LanguageProvider } from "./use-language";
 import { SiteDataProvider } from "./site-data";
-import { SitePartnerBar } from "./site-chrome";
+import { SiteHeaderHost, SitePartnerBar } from "./site-chrome";
 import { NavigationScrollReset } from "./navigation-scroll-reset";
 import { CopyAttribution } from "./copy-attribution";
 import { readPublicContent, readPublicNews } from "./lib/cms/public-data";
@@ -67,7 +67,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <NavigationScrollReset />
             <CopyAttribution />
             <SitePartnerBar />
-            {children}
+            <SiteHeaderHost>{children}</SiteHeaderHost>
           </SiteDataProvider>
         </LanguageProvider>
       </body>

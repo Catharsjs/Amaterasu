@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import defaults from "../lib/cms/page-defaults.json";
 import { usePageCopy } from "../lib/cms/use-content";
-import { SiteFooter, SiteHeader } from "../site-chrome";
+import { SiteFooter } from "../site-chrome";
 import { useLanguage } from "../use-language";
 import { PageMasthead } from "../page-masthead";
 import "./about.css";
@@ -77,7 +77,6 @@ export default function AboutPage() {
 
   return (
     <>
-      <SiteHeader />
       <main className="club-story">
         <div className="story-masthead">
           <PageMasthead theme="about" eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
