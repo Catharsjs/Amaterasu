@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useLanguage } from "../../use-language";
-import { SiteFooter, SiteHeader } from "../../site-chrome";
 
 type UserRow = {
   email: string;
@@ -43,7 +42,6 @@ export default function UsersClient({ ownerEmail }: { ownerEmail: string }) {
   }
   return (
     <>
-      <SiteHeader />
       <main className="account-shell users-shell">
         <section className="users-intro">
           <p className="profile-kicker">OWNER CONTROL</p>
@@ -98,7 +96,6 @@ export default function UsersClient({ ownerEmail }: { ownerEmail: string }) {
         </section>
         {notice && <p className="form-notice">{notice}</p>}
       </main>
-      <SiteFooter />
     </>
   );
 }

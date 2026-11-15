@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { SiteFooter, SiteHeader } from "../../site-chrome";
 import { useLanguage } from "../../use-language";
 import { AdminSidebar } from "../admin-sidebar";
 import { EventRegistrationsAdmin } from "../event-registrations";
@@ -15,7 +14,6 @@ export default function EventHistoryClient({
   const { lang } = useLanguage();
   return (
     <>
-      <SiteHeader />
       <main className="cms">
         <div className="cms-layout">
           <AdminSidebar section="events" role={role} />
@@ -28,7 +26,6 @@ export default function EventHistoryClient({
           </section>
         </div>
       </main>
-      <SiteFooter />
     </>
   );
 }

@@ -7,7 +7,7 @@ import { NavigationScrollReset } from "./navigation-scroll-reset";
 import { CopyAttribution } from "./copy-attribution";
 import { readPublicContent, readPublicNews } from "./lib/cms/public-data";
 import { getCurrentUser } from "./lib/auth";
-import { canAccessAdmin, effectiveRole } from "./lib/access";
+import { canAccessAdmin, canViewMembers, effectiveRole } from "./lib/access";
 import "./globals.css";
 import "./responsive.css";
 import "./brand-wordmark.css";
@@ -42,6 +42,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     session: {
       authenticated: Boolean(user),
       canAccessAdmin: Boolean(user && canAccessAdmin(effectiveRole(user.email, user.role))),
+      adminHref:
+        user && canAccessAdmin(effectiveRole(user.email, user.role))
+          ? canViewMembers(effectiveRole(user.email, user.role))
+            ? "/admin/members"
+            : "/admin/news"
+          : undefined,
     },
   };
   return (

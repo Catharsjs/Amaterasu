@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import { SiteHeader, SiteFooter } from "../../site-chrome";
 import { useLanguage } from "../../use-language";
 import type { EffectiveRole } from "../../lib/access";
 import { readPreviewAudit, type AuditEntry, type AuditAction } from "../../lib/cms/audit";
@@ -114,7 +113,6 @@ export default function LogsClient({
   }, [preview, query, action, kind, page, refresh]);
   return (
     <>
-      <SiteHeader />
       <main className="cms">
         <div className="cms-layout">
           <AdminSidebar section="logs" role={role} />
@@ -330,7 +328,6 @@ export default function LogsClient({
           </section>
         </div>
       </main>
-      <SiteFooter />
     </>
   );
 }

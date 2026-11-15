@@ -11,7 +11,6 @@ import type { DraftWorkspace } from "./draft-session";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { adminPath, type AdminRoute } from "./routes";
-import { SiteHeader, SiteFooter } from "../site-chrome";
 import { collections, pageDefaults } from "../lib/cms/pages";
 import type { ContentRecord, Field } from "../lib/cms/config";
 import { eventFieldAvailable } from "../lib/cms/config";
@@ -33,6 +32,7 @@ import { DateField } from "./date-field";
 import { EventRegistrationsAdmin } from "./event-registrations";
 import { DeleteContentButton } from "./delete-content-button";
 import { AdminSearch } from "./admin-search";
+import { AdminLoadingContent } from "./loading-content";
 
 type Language = "uk" | "en";
 const pageLabels: Record<string, string> = {
@@ -847,27 +847,14 @@ export default function AdminClient({
       </div>
     );
 
-  if (!ready)
-    return (
-      <>
-        <SiteHeader />
-        <main className="cms">
-          <div className="cms-workspace" aria-busy="true">
-            {t("Відновлення чернеток…")}
-          </div>
-        </main>
-        <SiteFooter />
-      </>
-    );
   return (
     <>
-      <SiteHeader />
       <main className="cms">
         <div className="cms-layout">
           <AdminSidebar
             section={section}
             role={owner ? "owner" : role}
-            busy={busy}
+            busy={busy || !ready}
             onNavigate={changeSection}
           />
           <section className="cms-workspace" aria-label={t(label)}>
@@ -902,7 +889,7 @@ export default function AdminClient({
                 <button
                   className="cms-primary"
                   type="button"
-                  disabled={!loaded || busy}
+                  disabled={!ready || !loaded || busy}
                   onClick={() => openRecord()}
                 >
                   <span className="cms-add-plus" aria-hidden="true">
@@ -947,7 +934,9 @@ export default function AdminClient({
               )}
             </div>
             <div className="cms-content-start">
-              {kind === "settings" && route.mode === "list" ? (
+              {!ready || (!loaded && !notice) ? (
+                <AdminLoadingContent />
+              ) : kind === "settings" && route.mode === "list" ? (
                 renderSocialLinks()
               ) : editing && !record ? (
                 <div className="cms-empty" role="status">
@@ -1285,7 +1274,6 @@ export default function AdminClient({
           </section>
         </div>
       </main>
-      <SiteFooter />
     </>
   );
 }

@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { SiteHeader, SiteFooter } from "../../site-chrome";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLanguage } from "../../use-language";
 import type { EffectiveRole, StoredRole } from "../../lib/access";
 import { memberName } from "../../lib/cms/content-model";
 import { AdminSidebar } from "../admin-sidebar";
 import { AdminSearch } from "../admin-search";
 import { memberPageSize, memberPages, type MemberRow } from "./member-list";
+import { AdminLoadingContent } from "../loading-content";
 
 function participantName(member: MemberRow) {
   return (
@@ -38,7 +38,7 @@ export default function MembersClient({
   const [query, setQuery] = useState(""),
     [sort, setSort] = useState("newest"),
     [page, setPage] = useState(1),
-    [pageSize, setPageSize] = useState(1);
+    [pageSize, setPageSize] = useState(0);
   const [serverTotal, setTotal] = useState(0),
     [serverFilteredTotal, setFilteredTotal] = useState(0),
     [loading, setLoading] = useState(!preview),
@@ -48,23 +48,28 @@ export default function MembersClient({
   const changingRole = useRef(false);
   const table = useRef<HTMLDivElement>(null),
     footer = useRef<HTMLDivElement>(null),
-    measuredSize = useRef(1);
+    measuredSize = useRef(0);
+  const previousQuery = useRef(query);
   const total = serverTotal,
     filteredTotal = serverFilteredTotal,
     rows = serverRows;
   const hasRows = rows.length > 0;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const measure = () => {
       if (!table.current) return;
-      const row = table.current.querySelector<HTMLElement>(".cms-member-row"),
-        head = table.current.querySelector<HTMLElement>(".cms-member-head");
-      const top = table.current.getBoundingClientRect().top + window.scrollY;
-      const rowGap = Number.parseFloat(window.getComputedStyle(table.current).rowGap) || 0;
+      const measuredTable =
+        table.current.querySelector<HTMLElement>(".cms-members-table") || table.current;
+      const row = measuredTable.querySelector<HTMLElement>(".cms-member-row"),
+        head = measuredTable.querySelector<HTMLElement>(".cms-member-head");
+      // Keep the measured size when the table is replaced by its empty state.
+      if (!row || !head) return;
+      const top = measuredTable.getBoundingClientRect().top + window.scrollY;
+      const rowGap = Number.parseFloat(window.getComputedStyle(measuredTable).rowGap) || 0;
       const size = memberPageSize(
         window.innerHeight,
         top,
-        (row?.getBoundingClientRect().height || 104) + rowGap,
-        head?.getBoundingClientRect().height || 48,
+        row.getBoundingClientRect().height + rowGap,
+        head.getBoundingClientRect().height,
       );
       if (measuredSize.current !== size) {
         measuredSize.current = size;
@@ -83,7 +88,9 @@ export default function MembersClient({
     };
   }, [hasRows]);
   useEffect(() => {
-    if (preview) return;
+    if (preview || pageSize === 0) return;
+    const delay = previousQuery.current === query ? 0 : 180;
+    previousQuery.current = query;
     const controller = new AbortController();
     const timeout = setTimeout(() => {
       setLoading(true);
@@ -115,7 +122,7 @@ export default function MembersClient({
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
         });
-    }, 180);
+    }, delay);
     return () => {
       clearTimeout(timeout);
       controller.abort();
@@ -154,12 +161,11 @@ export default function MembersClient({
       setBusy(null);
     }
   }
-  const pages = Math.max(1, Math.ceil(filteredTotal / pageSize)),
+  const pages = Math.max(1, Math.ceil(filteredTotal / Math.max(1, pageSize))),
     start = filteredTotal ? (page - 1) * pageSize + 1 : 0,
     end = Math.min(page * pageSize, filteredTotal);
   return (
     <>
-      <SiteHeader />
       <main className="cms">
         <div className="cms-layout">
           <AdminSidebar section="members" role={role} busy={busy !== null} />
@@ -227,12 +233,10 @@ export default function MembersClient({
                 {notice}
               </p>
             )}
-            <div className="cms-content-start">
+            <div className="cms-content-start" ref={table}>
               {!hasRows ? (
                 loading ? (
-                  <p className="cms-members-empty" role="status">
-                    {copy("Завантаження…", "Loading…")}
-                  </p>
+                  <AdminLoadingContent members />
                 ) : notice ? null : (
                   <div className="cms-empty" role="status">
                     <span aria-hidden="true">
@@ -270,7 +274,6 @@ export default function MembersClient({
                 <div className="cms-members-card">
                   <div
                     className="cms-members-table"
-                    ref={table}
                     role="table"
                     aria-label={copy("Зареєстровані учасники", "Registered members")}
                     aria-busy={loading}
@@ -386,7 +389,6 @@ export default function MembersClient({
           </section>
         </div>
       </main>
-      <SiteFooter />
     </>
   );
 }

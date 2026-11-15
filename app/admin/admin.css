@@ -104,6 +104,33 @@
   padding: 48px clamp(24px, 4vw, 64px) 70px;
   min-width: 0;
 }
+.cms-loading-content {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-height: 300px;
+  padding-block: 16px;
+}
+.cms-loading-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+.cms-loading-row {
+  height: 64px;
+  border: 1px solid var(--line);
+  background: linear-gradient(90deg, #ffffff06, #ffffff02);
+}
+.cms-loading-content.cms-members-placeholder {
+  display: block;
+  padding: 0;
+}
+.cms-members-placeholder > .cms-loading-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .cms-section-heading {
   display: flex;
   justify-content: space-between;

@@ -2,7 +2,6 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { SiteHeader, SiteFooter } from "../site-chrome";
 import type { EffectiveRole } from "../lib/access";
 import type { ContentRecord } from "../lib/cms/config";
 import { socialDefaults } from "../lib/cms/social-defaults";
@@ -16,6 +15,7 @@ import type { EditorActions } from "./editor-actions";
 import { adminPath, type AdminRoute } from "./routes";
 import { DeleteContentButton } from "./delete-content-button";
 import { AdminSearch } from "./admin-search";
+import { AdminLoadingContent } from "./loading-content";
 import type { DraftWorkspace } from "./draft-session";
 export default function AdvertisingClient({
   role,
@@ -152,7 +152,6 @@ export default function AdvertisingClient({
   }
   return (
     <>
-      <SiteHeader />
       <main className="cms">
         <div className="cms-layout">
           <AdminSidebar section="advertising" role={role} />
@@ -202,7 +201,7 @@ export default function AdvertisingClient({
             </div>
             <div className="cms-content-start">
               {!ready || !loaded ? (
-                <p role="status">{t("Завантаження…")}</p>
+                <AdminLoadingContent />
               ) : missing ? (
                 <div className="cms-empty">
                   <h2>{t("Матеріал не знайдено")}</h2>
@@ -330,7 +329,6 @@ export default function AdvertisingClient({
           </section>
         </div>
       </main>
-      <SiteFooter />
     </>
   );
 }

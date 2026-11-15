@@ -99,7 +99,7 @@ async function main() {
         publishedAt: null,
       },
     ],
-    session: { authenticated: true, canAccessAdmin: true },
+    session: { authenticated: true, canAccessAdmin: true, adminHref: "/admin/members" },
   };
   const load = loader();
   const localEvent = {
@@ -348,8 +348,52 @@ async function main() {
   assert.ok(html.includes("ACCOUNT"));
   assert.ok(!html.includes("Fallback heading"));
   assert.ok(!html.includes("Sign in"));
+  assert.ok(
+    html.includes('href="/admin/members"'),
+    "Admin entry links directly to the authorised landing page",
+  );
+  assert.ok(!html.includes('href="/admin"'), "Admin entry avoids the extra redirect");
+
+  const headerScrollCalls = [];
+  const navigationHeader = loader(
+    {
+      ...React,
+      useState: (initial) => [initial, () => {}],
+      useRef: (initial) => ({ current: initial }),
+      useId: () => "navigation-test",
+      useEffect: () => {},
+      useSyncExternalStore: (_subscribe, _snapshot, serverSnapshot) => serverSnapshot(),
+    },
+    {
+      window: {
+        scrollTo: (options) => headerScrollCalls.push(options),
+        location: { pathname: "/about" },
+      },
+    },
+    {
+      "./site-data": { useSiteData: () => initialData },
+      "./lib/cms/use-content": { useContent: () => initialData.records },
+    },
+  )("app/site-chrome.tsx");
+  function findHeaderNode(node, predicate) {
+    if (!node || typeof node !== "object") return null;
+    if (Array.isArray(node))
+      return node.map((child) => findHeaderNode(child, predicate)).find(Boolean);
+    if (predicate(node)) return node;
+    return findHeaderNode(node.props?.children, predicate);
+  }
+  const navigationTree = navigationHeader.SiteHeader();
+  const newsLink = findHeaderNode(navigationTree, (node) => node.props?.href === "/news");
+  newsLink.props.onNavigate();
+  assert.equal(
+    headerScrollCalls.length,
+    0,
+    "Keep the outgoing page still until navigation commits",
+  );
+  const adminLink = findHeaderNode(navigationTree, (node) => node.props?.href === "/admin/members");
+  assert.equal(adminLink.props.prefetch, true, "Prefetch admin code, styles and authorised route");
   assert.ok(!html.includes('href="/login"'));
-  assert.ok(html.includes('href="/admin"'));
+  assert.ok(html.includes('href="/admin/members"'));
   assert.ok(html.includes('href="/news/published-story"'));
   const Home = load("app/page.tsx").default;
   const renderEvents = (count, statuses = []) =>

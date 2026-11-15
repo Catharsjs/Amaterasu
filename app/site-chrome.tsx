@@ -36,7 +36,9 @@ function Brand() {
       className="brand"
       href="/"
       scroll={false}
-      onNavigate={scrollToPageTop}
+      onNavigate={() => {
+        if (window.location.pathname === "/") scrollToPageTop();
+      }}
       aria-label="Amaterasu Esports"
     >
       <span className="atom-mark atom-small" aria-hidden="true">
@@ -164,7 +166,6 @@ export function SiteHeader({
   const t = chromeCopy[lang];
   const navigate = () => {
     setMenu(false);
-    scrollToPageTop();
   };
   useEffect(() => {
     const dismiss = (event: PointerEvent) => {
@@ -207,6 +208,18 @@ export function SiteHeader({
           className={menu ? "open" : ""}
           inert={compact && !menu}
           aria-label={t.mobile}
+          onClick={(event) => {
+            const link = (event.target as Element).closest("a");
+            if (
+              link?.pathname === window.location.pathname &&
+              event.button === 0 &&
+              !event.metaKey &&
+              !event.ctrlKey &&
+              !event.shiftKey &&
+              !event.altKey
+            )
+              scrollToPageTop();
+          }}
         >
           <Link href="/" scroll={false} onNavigate={navigate}>
             {lang === "uk" ? "Головна" : "Home"}
@@ -232,7 +245,12 @@ export function SiteHeader({
             </Link>
           ))}
           {consoleAvailable && (
-            <Link href="/admin" scroll={false} onNavigate={navigate}>
+            <Link
+              href={session.adminHref || "/admin"}
+              prefetch
+              scroll={false}
+              onNavigate={navigate}
+            >
               {t.console}
             </Link>
           )}

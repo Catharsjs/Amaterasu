@@ -6,7 +6,7 @@ import type { ContentRecord } from "./lib/cms/config";
 import type { NewsPost } from "./news/news-data";
 import { previewNews } from "./lib/cms/preview-news";
 
-export type SiteSession = { authenticated: boolean; canAccessAdmin: boolean };
+export type SiteSession = { authenticated: boolean; canAccessAdmin: boolean; adminHref?: string };
 export type SiteData = { records: ContentRecord[]; news: NewsPost[]; session: SiteSession };
 const SiteDataContext = createContext<SiteData | null>(null);
 

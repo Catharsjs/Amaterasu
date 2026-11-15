@@ -42,6 +42,12 @@ export function AdminSidebar({
             disabled={busy}
             aria-current={activeSection === item.key ? "page" : undefined}
             className={activeSection === item.key ? "active" : ""}
+            onPointerEnter={() => {
+              if (!busy) router.prefetch(item.path);
+            }}
+            onFocus={() => {
+              if (!busy) router.prefetch(item.path);
+            }}
             onClick={() =>
               !["members", "logs"].includes(item.key) && onNavigate
                 ? onNavigate(item.key)
