@@ -1,8 +1,15 @@
 import type { ContentData } from "../cms/content-model";
 import { isTournament } from "../../events/event-detail-model";
-import { currentEventStage } from "./event-stages";
+import {
+  currentEventStage,
+  eventStageDate,
+  eventStageTime,
+  eventStages,
+  withStageSchedule,
+} from "./event-stages";
 
 export function eventStartTime(data: ContentData): number | null {
+  data = withStageSchedule(data);
   if (data.dateMode === "soon") return null;
   const date = String(data.startDate || "");
   const time = String(data.startTime || "");
@@ -36,8 +43,19 @@ export function eventStartTime(data: ContentData): number | null {
     : null;
 }
 
+export function eventRegistrationDeadline(data: ContentData): number | null {
+  if (data.dateMode === "soon") return null;
+  const closeDate = eventStageDate(data, eventStages[2]);
+  if (closeDate)
+    return eventStartTime({
+      startDate: closeDate,
+      startTime: eventStageTime(data, eventStages[2]) || "23:59",
+    });
+  return eventStartTime(data);
+}
+
 export function registrationOpen(data: ContentData, now = Date.now()) {
-  const start = eventStartTime(data);
+  const start = eventRegistrationDeadline(data);
   return (
     isTournament(data) &&
     data.status === "registration" &&

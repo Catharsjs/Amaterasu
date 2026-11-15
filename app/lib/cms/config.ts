@@ -1,5 +1,5 @@
 // Collection definitions drive both editor fields and content validation.
-import { eventStages } from "../events/event-stages";
+import { allEventStages as eventStages } from "../events/event-stages";
 export type Field = {
   key: string;
   label: string;
@@ -182,6 +182,7 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
         defaultValue: "announcement",
       },
       ...eventStages.map((stage) => f(stage.dateKey, stage.uk, "date")),
+      ...eventStages.map((stage) => f(stage.timeKey, `${stage.uk} — Час`, "time")),
       f("descriptionUk", "Опис", "textarea", true),
       photo("bannerUrl", "Банер", "banner", true),
     ],
@@ -228,6 +229,9 @@ export function canManageContent(user: { email: string; role: string }, owner: b
 }
 export function eventFieldAvailable(key: string, data: Record<string, unknown>) {
   const pubstomp = data.eventType === "pubstomp" || data.eventType === "event";
+  if (["stagePlayoffsDate", "stagePlayoffsTime", "stageFinalDate", "stageFinalTime"].includes(key))
+    return !pubstomp;
+  if (["stageMainDate", "stageMainTime"].includes(key)) return pubstomp;
   if (key === "location") return pubstomp;
   return (
     !pubstomp ||

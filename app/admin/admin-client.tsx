@@ -29,12 +29,18 @@ import type { Dispatch, SetStateAction } from "react";
 import { NewsTitleField, NewsDescriptionEditor } from "./text-editor";
 import { newsId, newsMatchesQuery } from "../lib/cms/news-localization";
 import { DateField } from "./date-field";
-import { EventRegistrationsAdmin } from "./event-registrations";
 import { DeleteContentButton } from "./delete-content-button";
 import { AdminSearch } from "./admin-search";
 import { AdminLoadingContent } from "./loading-content";
 import { EventStagesEditor } from "./event-stages-editor";
-import { currentEventStage, eventStageDate, eventStages } from "../lib/events/event-stages";
+import {
+  currentEventStage,
+  eventStageDate,
+  eventStageTime,
+  eventStagesFor,
+  withStageSchedule,
+  mainEventStage,
+} from "../lib/events/event-stages";
 
 type Language = "uk" | "en";
 const pageLabels: Record<string, string> = {
@@ -111,8 +117,11 @@ function normalizeRecord(source: ContentRecord): ContentRecord {
     record.data.eventType = "pubstomp";
   if (record.kind === "events") {
     record.data.currentStage = currentEventStage(record.data);
-    for (const stage of eventStages)
+    for (const stage of eventStagesFor(record.data)) {
+      record.data[stage.timeKey] = eventStageTime(record.data, stage);
       record.data[stage.dateKey] = eventStageDate(record.data, stage);
+    }
+    record.data = withStageSchedule(record.data);
     record.data.teamSize = 5;
     record.data.showTypeTag = true;
     if (!record.data.participantCount) {
@@ -148,6 +157,7 @@ export default function AdminClient({
   hideActions = false,
   externalBusy = false,
   onSubmitAll,
+  returnToEvent = false,
 }: {
   owner: boolean;
   preview?: boolean;
@@ -158,6 +168,7 @@ export default function AdminClient({
   hideActions?: boolean;
   externalBusy?: boolean;
   onSubmitAll?: () => void;
+  returnToEvent?: boolean;
 }) {
   const { t, interfaceLanguage } = useAdminTranslation();
   const router = useRouter();
@@ -350,6 +361,25 @@ export default function AdminClient({
     router.push(adminPath(section, item?.id ?? "new"), { scroll: false });
   }
   function updateRecord(next: ContentRecord) {
+    if (
+      next.kind === "events" &&
+      next.data.eventType === "pubstomp" &&
+      record?.data.eventType !== "pubstomp" &&
+      !next.data.stageMainDate
+    ) {
+      const legacy = { ...next.data };
+      delete legacy.stageMainDate;
+      delete legacy.stageMainTime;
+      next = {
+        ...next,
+        data: {
+          ...next.data,
+          stageMainDate: eventStageDate(legacy, mainEventStage),
+          stageMainTime: eventStageTime(legacy, mainEventStage),
+        },
+      };
+    }
+    if (next.kind === "events") next = { ...next, data: withStageSchedule(next.data) };
     setDrafts((previous) => ({ ...previous, [draftKey]: next }));
   }
   function updatePartnerVisibility(key: "header" | "partnerPage", checked: boolean) {
@@ -357,7 +387,7 @@ export default function AdminClient({
     const data = { ...record.data, [key]: checked };
     updateRecord({ ...record, data, visible: data.header === true || data.partnerPage === true });
   }
-  function closeEditor(clear = true) {
+  function closeEditor(clear = true, destination = adminPath(section)) {
     setWorkspace((previous) => {
       const active = { ...previous.active };
       delete active[section];
@@ -369,7 +399,7 @@ export default function AdminClient({
     });
     setSaveAttempted(false);
     setNotice("");
-    router.push(adminPath(section), { scroll: false });
+    router.push(destination, { scroll: destination.startsWith("/events/") });
   }
   function handleDeleted(item: ContentRecord, next: DraftWorkspace | undefined) {
     if (next) setWorkspace(next);
@@ -383,6 +413,10 @@ export default function AdminClient({
     if (!record || busy || operation.current || unchanged) return;
     setSaveAttempted(true);
     if (issues.length) return;
+    const destination =
+      returnToEvent && record.kind === "events" && route.mode === "edit" && record.id === route.id
+        ? `/events/${record.id}`
+        : adminPath(section);
     if (preview) {
       operation.current = true;
       setBusy(true);
@@ -436,7 +470,7 @@ export default function AdminClient({
         setWorkspace(nextWorkspace);
         for (const entry of auditEntries) appendPreviewAudit(entry);
         window.dispatchEvent(new Event("amaterasu-preview-content"));
-        router.push(adminPath(section), { scroll: false });
+        router.push(destination, { scroll: destination.startsWith("/events/") });
         setNewsQuery("");
         setNotice("Матеріал збережено для поточної сесії.");
         setSaveAttempted(false);
@@ -470,7 +504,7 @@ export default function AdminClient({
         }
       }
       setRecords(await fetchRecords());
-      closeEditor(true);
+      closeEditor(true, destination);
       setNotice("Збережено. Оновіть сторінку сайту, щоб побачити зміни.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Помилка збереження.");
@@ -744,11 +778,6 @@ export default function AdminClient({
               update(field.type === "number" ? Number(e.target.value) : e.target.value)
             }
           />
-        )}
-        {kind === "events" && field.key === "status" && record.data.dateMode === "soon" && (
-          <small className="cms-field-hint">
-            {t("Щоб завершити подію, виберіть конкретну дату початку замість «Незабаром».")}
-          </small>
         )}
       </label>
     );
@@ -1145,24 +1174,12 @@ export default function AdminClient({
                                       "registrationMode",
                                       "participantCount",
                                     ]),
+                                "dateMode",
                               ]
                                 .map((key) => fields.find((field) => field.key === key))
                                 .filter((field): field is Field => Boolean(field))
                                 .map(renderField)}
                             </div>
-                          </div>
-                          <div className="cms-event-field-section">
-                            <div className="cms-event-date-mode">
-                              {fields.filter((field) => field.key === "dateMode").map(renderField)}
-                            </div>
-                            {record.data.dateMode !== "soon" && (
-                              <div className="cms-event-dates">
-                                {["startDate", "startTime", "endDate", "endTime"]
-                                  .map((key) => fields.find((field) => field.key === key))
-                                  .filter((field): field is Field => Boolean(field))
-                                  .map(renderField)}
-                              </div>
-                            )}
                           </div>
                           <div className="cms-event-field-section">
                             <EventStagesEditor
@@ -1175,7 +1192,12 @@ export default function AdminClient({
                                       ...new Set(
                                         [
                                           "currentStage",
-                                          ...eventStages.map((stage) => stage.dateKey),
+                                          ...eventStagesFor(record.data).map(
+                                            (stage) => stage.dateKey,
+                                          ),
+                                          ...eventStagesFor(record.data).map(
+                                            (stage) => stage.timeKey,
+                                          ),
                                         ].flatMap((key) => recordIssues(record, preview, key)),
                                       ),
                                     ]
@@ -1200,13 +1222,6 @@ export default function AdminClient({
                               </div>
                             ))}
                           <div className="cms-event-field-section">{renderPublishing()}</div>
-                          {record.id !== 0 && record.data.eventType !== "pubstomp" && (
-                            <EventRegistrationsAdmin
-                              key={record.id}
-                              eventId={record.id}
-                              preview={preview}
-                            />
-                          )}
                         </div>
                       ) : kind === "pantheon" ? (
                         <div className="cms-achievement-editor-card cms-field-wide">

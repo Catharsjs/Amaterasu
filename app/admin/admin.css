@@ -157,11 +157,30 @@
 .cms-event-stage .cms-date-field {
   min-width: 0;
 }
+.cms-event-stage-schedule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(125px, 0.55fr);
+  align-items: end;
+  gap: 12px;
+  min-width: 0;
+}
+.cms .cms-event-stage-time {
+  margin: 0;
+  min-width: 0;
+}
+.cms .cms-event-stage-time input {
+  height: 44px;
+}
 @container (max-width: 600px) {
   .cms-event-stage {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     padding: 16px;
+  }
+}
+@container (max-width: 380px) {
+  .cms-event-stage-schedule {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .cms-loading-label {
@@ -2099,8 +2118,7 @@
   border-top: 1px solid var(--line);
   padding-top: 24px;
 }
-.cms-event-basics,
-.cms-event-dates {
+.cms-event-basics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
@@ -2253,8 +2271,7 @@
     padding: 16px;
     gap: 20px;
   }
-  .cms-event-basics,
-  .cms-event-dates {
+  .cms-event-basics {
     grid-template-columns: 1fr;
     gap: 20px;
   }

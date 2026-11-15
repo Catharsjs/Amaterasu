@@ -18,6 +18,14 @@ import {
 import { writeAudit } from "../../../lib/cms/audit-server";
 import { auditTargetName } from "../../../lib/cms/audit";
 import { newsExcerpt } from "../../../lib/cms/news-excerpt";
+import {
+  eventStageDate,
+  eventStageTime,
+  eventStagesFor,
+  currentEventStage,
+  hasStageSchedule,
+  withStageSchedule,
+} from "../../../lib/events/event-stages";
 async function authorize() {
   const user = await getCurrentUser();
   return user && canManageContent(user, isOwner(user.email)) ? user : null;
@@ -108,6 +116,18 @@ async function mutate(request: Request, remove: boolean) {
       if (!body.data || typeof body.data !== "object" || Array.isArray(body.data))
         throw new Error("Некоректні дані.");
       const data: Record<string, string | number | boolean> = {};
+      let inputData = { ...body.data };
+      if (kind === "events") {
+        if (["playoffs", "grand-final", "main-event"].includes(inputData.currentStage))
+          inputData.currentStage = currentEventStage(inputData);
+        for (const stage of eventStagesFor(inputData)) {
+          if (!Object.hasOwn(inputData, stage.timeKey))
+            inputData[stage.timeKey] = eventStageTime(body.data, stage);
+          if (!Object.hasOwn(inputData, stage.dateKey))
+            inputData[stage.dateKey] = eventStageDate(body.data, stage);
+        }
+        inputData = withStageSchedule(inputData);
+      }
       for (const field of collections[kind].fields) {
         if (kind === "events" && !eventFieldAvailable(field.key, body.data)) continue;
         if (
@@ -118,8 +138,16 @@ async function mutate(request: Request, remove: boolean) {
           data[field.key] = "";
           continue;
         }
+        if (
+          kind === "events" &&
+          hasStageSchedule(inputData) &&
+          ["startDate", "startTime", "endDate", "endTime"].includes(field.key)
+        ) {
+          data[field.key] = String(inputData[field.key] || "");
+          continue;
+        }
         let value =
-          body.data[field.key] ??
+          inputData[field.key] ??
           field.defaultValue ??
           (field.type === "checkbox"
             ? false
@@ -147,7 +175,7 @@ async function mutate(request: Request, remove: boolean) {
           throw new Error(`Некоректне посилання: ${field.label}`);
         if (field.type === "date" && value && !validDate(value))
           throw new Error(`Некоректна дата: ${field.label}`);
-        if (field.type === "time" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
+        if (field.type === "time" && value && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
           throw new Error(`Некоректний час: ${field.label}`);
         data[field.key] = value;
       }

@@ -1,9 +1,11 @@
 import type { ContentRecord } from "../lib/cms/config";
 import { eventStartTime } from "../lib/events/registration-model";
+import { withStageSchedule } from "../lib/events/event-stages";
 
 export function chronologicalEvents(records: ContentRecord[]) {
   const rows = records
     .filter((row) => row.kind === "events" && row.visible)
+    .map((row) => ({ ...row, data: withStageSchedule(row.data) }))
     .map((row) => ({
       row,
       start: eventStartTime({ ...row.data, startTime: row.data.startTime || "00:00" }),

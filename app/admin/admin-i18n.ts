@@ -11,10 +11,22 @@ const english: Record<string, string> = {
   "Закриття реєстрації": "Registration closes",
   "Плей-офф": "Playoffs",
   "Гранд фінал": "Grand final",
+  "Головна подія": "Main event",
+  "Головна подія — Час": "Main event — Time",
   "Дати необов’язкові. Обраний етап буде активним у шляху події.":
     "Dates are optional. The selected stage is highlighted in the event roadmap.",
   "Дати етапів мають іти в хронологічному порядку.": "Stage dates must be in chronological order.",
   Дата: "Date",
+  "Час (необов’язково)": "Time (optional)",
+  "Час необов’язковий. Часовий пояс — Київ.": "Time is optional. Time zone: Kyiv.",
+  "Вкажіть дату хоча б одного етапу.": "Enter a date for at least one stage.",
+  "Час етапів у межах одного дня має іти в хронологічному порядку.":
+    "Stage times within the same day must be in chronological order.",
+  "Анонс — Час": "Announcement — Time",
+  "Початок реєстрації — Час": "Registration opens — Time",
+  "Закриття реєстрації — Час": "Registration closes — Time",
+  "Плей-офф — Час": "Playoffs — Time",
+  "Гранд фінал — Час": "Grand final — Time",
   "Щоб завершити подію, виберіть конкретну дату початку замість «Незабаром».":
     "To finish an event, choose a specific start date instead of Coming soon.",
   "Короткий опис": "Short description",

@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import type { ContentRecord } from "../lib/cms/config";
@@ -29,12 +29,14 @@ export function EventDetailContent({
   partners = [],
   rulesOnly = false,
   initialTab = "home",
+  canEdit = false,
 }: {
   record: ContentRecord;
   lang: "uk" | "en";
   partners?: ContentRecord[];
   rulesOnly?: boolean;
   initialTab?: string;
+  canEdit?: boolean;
 }) {
   const [tab, setTab] = useState(initialTab === "conditions" ? "home" : initialTab);
   const tabList = useRef<HTMLElement>(null);
@@ -45,6 +47,7 @@ export function EventDetailContent({
   const logo = eventGameLogo(data);
   const tournament = isTournament(data);
   const roadmap = eventRoadmap(data, lang);
+  const activeStage = roadmap.findIndex((step) => step.current);
   const regulations = eventRegulations(data, lang);
   const conditions = eventConditions(data, lang);
   const settings = registrationSettings(data);
@@ -163,9 +166,22 @@ export function EventDetailContent({
                   <div className="event-detail-section-label">
                     <h2 id="event-roadmap-title">{uk ? "Шлях події" : "Event roadmap"}</h2>
                   </div>
-                  <ol>
+                  <ol
+                    style={
+                      {
+                        "--roadmap-progress":
+                          activeStage > 0 && roadmap.length > 1
+                            ? activeStage / (roadmap.length - 1)
+                            : 0,
+                      } as CSSProperties
+                    }
+                  >
                     {roadmap.map((step, index) => (
-                      <li key={index} aria-current={step.current ? "step" : undefined}>
+                      <li
+                        key={index}
+                        aria-current={step.current ? "step" : undefined}
+                        data-complete={index < activeStage}
+                      >
                         <svg viewBox="0 0 32 32" aria-hidden="true">
                           <path d="M16 2 30 16 16 30 2 16Z" />
                           <circle cx="16" cy="16" r="3" />
@@ -244,7 +260,14 @@ export function EventDetailContent({
                       </h2>
                     </div>
                     <FormattedText text={localized(data, "description", lang)} />
-                    {tournament && <EventRegistrationCTA id={record.id} data={data} lang={lang} />}
+                    {tournament && (
+                      <EventRegistrationCTA
+                        id={record.id}
+                        data={data}
+                        lang={lang}
+                        canEdit={canEdit}
+                      />
+                    )}
                     {!tournament && data.location && (
                       <p className="event-pubstomp-location">
                         <strong>{uk ? "Локація: " : "Location: "}</strong>

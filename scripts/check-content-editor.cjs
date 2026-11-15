@@ -475,16 +475,53 @@ assert.equal(all(stageTree, (n) => n.type === "input" && n.props.checked).length
 all(stageTree, (n) => n.type === dates.DateField)[4].props.onChange("2027-01-20");
 assert.equal(stageDraft.stageFinalDate, "2027-01-20");
 assert.equal(stageDraft.name, "Keep this title");
+stageDraft.eventType = "pubstomp";
+stageDraft.currentStage = "grand-final";
+stageTree = renderStages();
+assert.equal(all(stageTree, (n) => n.type === "input" && n.props.type === "radio").length, 4);
+assert.equal(
+  all(stageTree, (n) => n.type === "input" && n.props.checked)[0].props.value,
+  "main-event",
+);
+assert.equal(all(stageTree, (n) => n.type === dates.DateField).at(-1).props.label, "Головна подія");
+all(stageTree, (n) => n.type === dates.DateField)
+  .at(-1)
+  .props.onChange("2027-01-20");
+assert.equal(stageDraft.stageMainDate, "2027-01-20");
+delete stageDraft.eventType;
+stageDraft.currentStage = "playoffs";
 stageDraft.stageAnnouncementDate = "2027-01-05";
 stageDraft.stageRegistrationDate = "2027-01-05";
 stageDraft.stageRegistrationCloseDate = "";
 stageTree = renderStages();
 const stageDateFields = all(stageTree, (n) => n.type === dates.DateField);
+assert.ok(stageDateFields.every((n) => !n.props.label.includes(" — ")));
 assert.equal(stageDateFields[0].props.min, "");
 assert.equal(stageDateFields[1].props.min, "2027-01-05");
 assert.equal(stageDateFields[2].props.min, "2027-01-05");
 assert.equal(stageDateFields[3].props.min, "2027-01-05", "Skip dates that are not set");
 assert.equal(stageDateFields[4].props.min, "2027-01-05");
+stageDraft.dateMode = "soon";
+const soonStageData = JSON.stringify(stageDraft);
+stageTree = renderStages();
+assert.equal(all(stageTree, (n) => n.type === dates.DateField).length, 0);
+const soonStageFields = all(stageTree, (n) => n.type === "input" && n.props.type === "text");
+assert.equal(soonStageFields.length, 5);
+assert.ok(soonStageFields.every((n) => n.props.value === "Незабаром" && n.props.readOnly));
+assert.equal(
+  JSON.stringify(stageDraft),
+  soonStageData,
+  "Coming soon preserves the saved stage dates",
+);
+stageDraft.dateMode = "scheduled";
+stageTree = renderStages();
+assert.equal(all(stageTree, (n) => n.type === dates.DateField)[0].props.value, "2027-01-05");
+const stageTimeFields = all(stageTree, (n) => n.type === "input" && n.props.type === "time");
+assert.equal(stageTimeFields.length, 5);
+assert.ok(stageTimeFields.every((n) => !n.props.required));
+stageTimeFields[1].props.onChange({ target: { value: "14:30" } });
+assert.equal(stageDraft.stageRegistrationTime, "14:30");
+assert.equal(stageDraft.name, "Keep this title");
 const routes = load("app/admin/routes.ts");
 const sliderModel = load("app/lib/cms/partner-slider-layout.ts");
 const sliderEditor = load("app/admin/partner-slider-editor.tsx");
@@ -1255,7 +1292,7 @@ button(tree, "events").props.onClick();
 tree = render();
 all(tree, (n) => n.type === "button" && n.props.className === "cms-primary")[0].props.onClick();
 tree = render();
-assert.equal(all(tree, (n) => n.type === dates.DateField).length, 2);
+assert.equal(all(tree, (n) => n.type === dates.DateField).length, 0);
 const eventDateMode = all(tree, (node) => node.type === "label" && node.key === "dateMode")[0];
 all(eventDateMode, (node) => node.type === "select")[0].props.onChange({
   target: { value: "soon" },
@@ -1272,7 +1309,8 @@ all(
   (node) => node.type === "select",
 )[0].props.onChange({ target: { value: "scheduled" } });
 tree = render();
-assert.equal(all(tree, (n) => n.type === "input" && n.props.type === "time").length, 2);
+assert.equal(all(tree, (n) => n.type === "input" && n.props.type === "time").length, 0);
+assert.equal(all(tree, (n) => n.props.className === "cms-event-dates").length, 0);
 const eventTypeField = all(tree, (n) => n.type === "label" && n.key === "eventType")[0];
 assert.deepEqual(
   all(eventTypeField, (n) => n.type === "option").map((node) => node.props.value),
@@ -1300,6 +1338,13 @@ all(eventTypeField, (n) => n.type === "select")[0].props.onChange({
 tree = render();
 assert.equal(all(tree, (n) => n.type === "label" && n.key === "regulationsUk").length, 0);
 assert.equal(all(tree, (n) => n.type === "label" && n.key === "location").length, 1);
+assert.equal(
+  all(tree, (n) => n.type === dates.DateField).length,
+  0,
+  "Pubstomps use stage dates instead of duplicate calendar fields",
+);
+assert.equal(all(tree, (n) => n.props.className === "cms-event-dates").length, 0);
+assert.equal(all(tree, (n) => n.type === EventStagesEditor).length, 1);
 for (const key of [
   "prize",
   "currency",

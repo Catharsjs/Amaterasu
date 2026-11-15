@@ -108,16 +108,27 @@
   padding: 0;
   list-style: none;
 }
-.event-roadmap ol::before {
+.event-roadmap ol::before,
+.event-roadmap ol::after {
   content: "";
   position: absolute;
   top: 16px;
-  inset-inline: 0;
+  inset-inline: calc(var(--roadmap-inset, 0px) + 16px);
   height: 1px;
   background: linear-gradient(90deg, #652323, #3a2d2d);
+  z-index: 0;
+  pointer-events: none;
+}
+.event-roadmap ol::after {
+  background: var(--red);
+  box-shadow: 0 0 6px #cc000050;
+  transform: scaleX(var(--roadmap-progress, 0));
+  transform-origin: left center;
+  transition: transform 0.35s ease;
 }
 .event-roadmap li {
   position: relative;
+  z-index: 1;
   min-width: 0;
   text-align: center;
 }
@@ -140,11 +151,41 @@
   stroke-width: 1;
   margin-inline: auto;
 }
-.event-roadmap li[aria-current] > svg {
+.event-roadmap li[aria-current] > svg,
+.event-roadmap li[data-complete="true"] > svg {
   stroke: var(--red);
+}
+.event-roadmap li[data-complete="true"] > svg circle {
+  fill: var(--red);
+  opacity: 0.6;
+}
+.event-roadmap li[data-complete="true"]::before {
+  background: var(--red);
+  box-shadow: 0 0 6px #cc000050;
+}
+.event-roadmap li[aria-current] > svg {
+  filter: drop-shadow(0 0 4px #cc000070);
 }
 .event-roadmap li[aria-current] > svg circle {
   fill: var(--red);
+  animation: event-stage-pulse 1.8s ease-in-out infinite;
+}
+@keyframes event-stage-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .event-roadmap ol::after {
+    transition: none;
+  }
+  .event-roadmap li[aria-current] > svg circle {
+    animation: none;
+  }
 }
 .event-roadmap li h3 {
   margin: 16px 0 8px;
@@ -354,7 +395,7 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 24px;
+  gap: 12px;
   margin-top: 20px;
 }
 .event-about-copy .event-registration-cta {
@@ -366,6 +407,14 @@
 .event-registration-date {
   font-family: "Segoe UI", Arial, sans-serif;
   font-variant-numeric: tabular-nums;
+}
+.event-registration-cta .event-edit-link {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.event-registration-cta .event-edit-link:hover {
+  background: #251010;
+  box-shadow: inset 0 0 0 1px var(--red);
 }
 .event-rules-consent {
   display: flex;
@@ -710,7 +759,8 @@
   .event-roadmap ol {
     grid-auto-flow: row;
   }
-  .event-roadmap ol::before {
+  .event-roadmap ol::before,
+  .event-roadmap ol::after {
     display: none;
   }
   .event-roadmap li {

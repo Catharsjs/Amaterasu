@@ -228,6 +228,66 @@ async function main() {
       (row) => row.data.name === "Soon tournament",
     );
     assert.ok(soonEvent);
+    const scheduledStages = {
+      ...soonData,
+      name: "Stage schedule event",
+      dateMode: "scheduled",
+      currentStage: "registration",
+      stageAnnouncementDate: "2027-01-01",
+      stageRegistrationDate: "2027-01-05",
+      stageRegistrationTime: "09:00",
+      stageRegistrationCloseDate: "2027-01-10",
+      stageRegistrationCloseTime: "12:00",
+      stagePlayoffsDate: "2027-01-10",
+      stagePlayoffsTime: "14:00",
+      stageFinalDate: "2027-01-10",
+      stageFinalTime: "19:00",
+    };
+    assert.equal(
+      (await saveEvent(scheduledStages)).status,
+      200,
+      "Stage dates need no separate schedule fields",
+    );
+    const stageScheduledEvent = (await database.select().from(schema.siteContent)).find(
+      (row) => row.data.name === scheduledStages.name,
+    );
+    assert.equal(stageScheduledEvent.data.startDate, "2027-01-10");
+    assert.equal(stageScheduledEvent.data.startTime, "14:00");
+    assert.equal(stageScheduledEvent.data.endDate, "2027-01-10");
+    assert.equal(stageScheduledEvent.data.endTime, "19:00");
+    assert.equal(
+      model.eventStartTime(stageScheduledEvent.data),
+      Date.parse("2027-01-10T12:00:00Z"),
+    );
+    const deadline = Date.parse("2027-01-10T10:00:00Z");
+    assert.equal(model.registrationOpen(stageScheduledEvent.data, deadline - 1), true);
+    assert.equal(model.registrationOpen(stageScheduledEvent.data, deadline), false);
+    const undatedTimes = { ...scheduledStages, name: "Optional stage times" };
+    for (const key of [
+      "stageRegistrationTime",
+      "stageRegistrationCloseTime",
+      "stagePlayoffsTime",
+      "stageFinalTime",
+    ])
+      undatedTimes[key] = "";
+    assert.equal((await saveEvent(undatedTimes)).status, 200, "All stage times are optional");
+    const noTimesEvent = (await database.select().from(schema.siteContent)).find(
+      (row) => row.data.name === undatedTimes.name,
+    );
+    assert.equal(noTimesEvent.data.startTime, "00:00");
+    assert.equal(noTimesEvent.data.endTime, "23:59");
+    assert.equal(noTimesEvent.data.stagePlayoffsTime, "");
+    assert.equal((await saveEvent({ ...scheduledStages, stageFinalTime: "25:00" })).status, 400);
+    assert.equal(
+      (await saveEvent({ ...scheduledStages, stageRegistrationCloseTime: "15:00" })).status,
+      400,
+      "Same-day stages cannot move backwards in time",
+    );
+    assert.equal(
+      (await saveEvent({ ...scheduledStages, stageRegistrationCloseTime: "14:00" })).status,
+      200,
+      "Equal stage times are allowed",
+    );
     const stageData = {
       ...soonData,
       currentStage: "registration",
@@ -295,6 +355,49 @@ async function main() {
     assert.equal(pubstomp.data.prize, undefined);
     assert.equal(pubstomp.data.participantCount, undefined);
     assert.equal(pubstomp.data.showTypeTag, true);
+    assert.equal(
+      (
+        await saveEvent({
+          ...scheduledStages,
+          name: "Scheduled pubstomp",
+          eventType: "pubstomp",
+          location: "Kyiv, gaming club",
+        })
+      ).status,
+      200,
+      "Pubstomps accept stage dates without duplicate start/end fields",
+    );
+    const stagedPubstomp = (await database.select().from(schema.siteContent)).find(
+      (row) => row.data.name === "Scheduled pubstomp",
+    );
+    assert.equal(stagedPubstomp.data.startDate, "2027-01-10");
+    assert.equal(stagedPubstomp.data.startTime, "14:00");
+    assert.equal(stagedPubstomp.data.stageMainDate, "2027-01-10");
+    assert.equal(stagedPubstomp.data.stageMainTime, "14:00");
+    assert.equal(stagedPubstomp.data.endTime, "14:00");
+    const mainEventResponse = await saveEvent({
+      ...scheduledStages,
+      name: "Main event pubstomp",
+      eventType: "pubstomp",
+      location: "Kyiv",
+      currentStage: "grand-final",
+      stageMainDate: "2027-01-11",
+      stageMainTime: "18:00",
+      stagePlayoffsDate: "unused-old-value",
+      stageFinalDate: "unused-old-value",
+    });
+    assert.equal(
+      mainEventResponse.status,
+      200,
+      "Inactive tournament stages do not affect pubstomps",
+    );
+    const mainEventPubstomp = (await database.select().from(schema.siteContent)).find(
+      (row) => row.data.name === "Main event pubstomp",
+    );
+    assert.equal(mainEventPubstomp.data.currentStage, "main-event");
+    assert.equal(mainEventPubstomp.data.startDate, "2027-01-11");
+    assert.equal(mainEventPubstomp.data.startTime, "18:00");
+    assert.equal(mainEventPubstomp.data.stagePlayoffsDate, undefined);
     assert.equal(
       model.registrationSettings({ participantCount: "4", registrationMode: "team" })
         .maxParticipants,

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { ContentData } from "./content-model";
-import { eventStartTime, registrationRemaining } from "../events/registration-model";
+import { eventRegistrationDeadline, registrationRemaining } from "../events/registration-model";
 export function EventRegistrationRemaining({
   data,
   lang,
@@ -9,7 +9,7 @@ export function EventRegistrationRemaining({
   data: ContentData;
   lang: "uk" | "en";
 }) {
-  const start = eventStartTime(data);
+  const start = eventRegistrationDeadline(data);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     if (start === null || data.status !== "registration") return;

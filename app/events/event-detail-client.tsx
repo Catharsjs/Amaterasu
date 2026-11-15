@@ -8,6 +8,7 @@ import { readPreviewPublishedRecords } from "../admin/draft-session";
 import type { ContentRecord } from "../lib/cms/config";
 import { EventDetailContent } from "./event-overview";
 import { useContent } from "../lib/cms/use-content";
+import { useSiteData } from "../site-data";
 import "./event-detail.css";
 
 export { EventDetailContent };
@@ -27,6 +28,7 @@ export default function EventDetailClient({
 }) {
   const { lang } = useLanguage();
   const content = useContent();
+  const { session } = useSiteData();
   const previewRecord = localPreview
     ? content.find((row) => row.kind === "events" && row.id === id && row.visible)
     : undefined;
@@ -58,6 +60,7 @@ export default function EventDetailClient({
           partners={content}
           rulesOnly={rulesOnly}
           initialTab={initialTab}
+          canEdit={Boolean(session.canManageEvents)}
         />
       ) : (
         <main className="event-detail-page event-detail-unavailable">

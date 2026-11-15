@@ -1,5 +1,11 @@
 import { collections, safeUrl, eventFieldAvailable, type ContentRecord } from "./config";
-import { eventStages } from "../events/event-stages";
+import {
+  eventStageDate,
+  eventStageTime,
+  eventStagesFor,
+  hasStageSchedule,
+  withStageSchedule,
+} from "../events/event-stages";
 import { newsDocumentIssues } from "./news-blocks";
 import { achievementRosterIssues } from "./achievement-roster";
 import { socialSvgSource } from "./social-svg";
@@ -125,6 +131,8 @@ export function recordIssues(
   fieldKey?: string,
 ): string[] {
   const issues: string[] = [];
+  const eventStages = eventStagesFor(record.data);
+  if (record.kind === "events") record = { ...record, data: withStageSchedule(record.data) };
   if (
     record.kind === "events" &&
     record.data.status === "finished" &&
@@ -133,6 +141,12 @@ export function recordIssues(
   )
     issues.push("Щоб завершити подію, виберіть конкретну дату початку замість «Незабаром».");
   for (const field of collections[record.kind]?.fields || []) {
+    if (
+      record.kind === "events" &&
+      hasStageSchedule(record.data) &&
+      ["startDate", "startTime", "endDate", "endTime"].includes(field.key)
+    )
+      continue;
     if (record.kind === "events" && !eventFieldAvailable(field.key, record.data)) continue;
     if (fieldKey && field.key !== fieldKey) continue;
     if (
@@ -226,23 +240,49 @@ export function recordIssues(
       issues.push(`Оберіть значення: ${field.label}`);
     if (field.type === "date" && value && !validDate(String(value)))
       issues.push(`Некоректна дата: ${field.label}`);
+    if (field.type === "time" && value && !validTime(String(value)))
+      issues.push(`Некоректний час: ${field.label}`);
   }
   if (
     record.kind === "events" &&
     (!fieldKey ||
       fieldKey === "currentStage" ||
-      eventStages.some((stage) => stage.dateKey === fieldKey))
+      eventStages.some((stage) => stage.dateKey === fieldKey || stage.timeKey === fieldKey))
   ) {
     const dates = eventStages
       .map((stage) => String(record.data[stage.dateKey] || ""))
       .filter(validDate);
     if (dates.some((date, index) => index > 0 && date < dates[index - 1]))
       issues.push("Дати етапів мають іти в хронологічному порядку.");
+    const timedStages = eventStages
+      .map((stage) => ({
+        date: eventStageDate(record.data, stage),
+        time: eventStageTime(record.data, stage),
+      }))
+      .filter((stage) => validDate(stage.date) && validTime(stage.time));
+    if (
+      timedStages.some(
+        (stage, index) =>
+          index > 0 &&
+          stage.date === timedStages[index - 1].date &&
+          stage.time < timedStages[index - 1].time,
+      )
+    )
+      issues.push("Час етапів у межах одного дня має іти в хронологічному порядку.");
   }
   if (
     record.kind === "events" &&
-    (!fieldKey || ["startDate", "startTime", "endDate", "endTime"].includes(fieldKey)) &&
-    ["startDate", "startTime", "endDate", "endTime"].every((key) => record.data[key])
+    (!fieldKey ||
+      [
+        "dateMode",
+        "startDate",
+        "startTime",
+        "endDate",
+        "endTime",
+        ...eventStages.flatMap((stage) => [stage.dateKey, stage.timeKey]),
+      ].includes(fieldKey)) &&
+    (hasStageSchedule(record.data) ||
+      ["startDate", "startTime", "endDate", "endTime"].every((key) => record.data[key]))
   ) {
     try {
       validateEventDates(record.data);
@@ -257,6 +297,9 @@ export function validDate(value: string) {
   const date = new Date(value + "T00:00:00Z");
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
+export function validTime(value: string) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
 export function eventDateRange(now = new Date()) {
   const currentYear = Number(
     new Intl.DateTimeFormat("en", { timeZone: "Europe/Kyiv", year: "numeric" }).format(now),
@@ -264,9 +307,12 @@ export function eventDateRange(now = new Date()) {
   return { min: "2020-01-01", max: `${currentYear + 1}-12-31` };
 }
 export function validateEventDates(data: ContentData, now = new Date()) {
+  const staged = hasStageSchedule(data);
+  data = withStageSchedule(data);
   if (data.dateMode === "soon" && data.status === "finished")
     throw new Error("Щоб завершити подію, виберіть конкретну дату початку замість «Незабаром».");
   if (data.dateMode === "soon") return;
+  if (staged && !data.startDate) throw new Error("Вкажіть дату хоча б одного етапу.");
   for (const key of ["startDate", "endDate"])
     if (!validDate(String(data[key] ?? ""))) throw new Error("Оберіть коректні дати події.");
   const range = eventDateRange(now);
@@ -281,7 +327,10 @@ export function validateEventDates(data: ContentData, now = new Date()) {
   for (const key of ["startTime", "endTime"])
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(data[key] ?? "")))
       throw new Error("Оберіть коректний час події.");
-  if (`${data.endDate}T${data.endTime}` <= `${data.startDate}T${data.startTime}`)
+  if (
+    `${data.endDate}T${data.endTime}` < `${data.startDate}T${data.startTime}` ||
+    (!staged && `${data.endDate}T${data.endTime}` === `${data.startDate}T${data.startTime}`)
+  )
     throw new Error("Завершення події має бути пізніше початку.");
 }
 export const eventStatuses = {
@@ -302,6 +351,7 @@ export function eventStatus(data: ContentData, lang: "uk" | "en") {
   return eventStatuses[lang][String(data.status) as keyof typeof eventStatuses.uk] || "";
 }
 export function eventSchedule(data: ContentData, lang: string) {
+  data = withStageSchedule(data);
   if (data.dateMode === "soon") return lang === "uk" ? "Незабаром" : "Coming soon";
   if (!validDate(String(data.startDate ?? ""))) return String(data.date || "");
   return new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-GB", {

@@ -545,6 +545,107 @@ async function main() {
   const { EventDetailContent, default: EventDetailClient } = load(
     "app/events/event-detail-client.tsx",
   );
+  const { canManageSection } = load("app/lib/access.ts");
+  for (const role of ["guest", "user", "editor", "admin", "owner"]) {
+    const allowed = role !== "guest" && canManageSection(role, "events");
+    const eventWithSession = renderToString(
+      React.createElement(
+        SiteDataProvider,
+        {
+          initialData: {
+            ...initialData,
+            session: {
+              authenticated: role !== "guest",
+              canAccessAdmin: allowed,
+              canManageEvents: allowed,
+            },
+          },
+        },
+        React.createElement(EventDetailClient, {
+          id: detailRecord.id,
+          initialRecord: detailRecord,
+        }),
+      ),
+    );
+    assert.equal(
+      eventWithSession.includes('href="/admin/events/8/edit?from=event"'),
+      allowed,
+      `Event edit link for ${role}`,
+    );
+  }
+  const restrictedAdminEvent = renderToString(
+    React.createElement(
+      SiteDataProvider,
+      {
+        initialData: {
+          ...initialData,
+          session: { authenticated: true, canAccessAdmin: true, canManageEvents: false },
+        },
+      },
+      React.createElement(EventDetailClient, { id: detailRecord.id, initialRecord: detailRecord }),
+    ),
+  );
+  assert.ok(
+    !restrictedAdminEvent.includes('class="primary-btn event-edit-link"'),
+    "Admin console access alone does not grant event editing",
+  );
+  const adminEntryEnvironment = { NODE_ENV: "development", ADMIN_PREVIEW: "true" };
+  let entryRole = "admin";
+  const loginReturnPaths = [];
+  const adminEntryPage = loader(
+    React,
+    { process: { env: adminEntryEnvironment } },
+    {
+      "../admin-client": () => null,
+      "../advertising-client": () => null,
+      "../../lib/auth": {
+        requireUser: async (returnTo) => {
+          loginReturnPaths.push(returnTo);
+          return { email: "admin@example.com", role: entryRole };
+        },
+      },
+      "next/navigation": {
+        notFound: () => {
+          throw Error("not found");
+        },
+        redirect: (path) => {
+          throw Error(`redirect:${path}`);
+        },
+      },
+    },
+  )("app/admin/[...segments]/page.tsx").default;
+  for (const [segments, from, expected] of [
+    [["events", "8", "edit"], "event", true],
+    [["events", "-106", "edit"], "event", true],
+    [["events", "8", "edit"], undefined, false],
+    [["events", "8", "edit"], "https://foreign.test", false],
+    [["events", "8", "edit"], ["event", "other"], false],
+    [["events", "new"], "event", false],
+    [["news", "8", "edit"], "event", false],
+  ]) {
+    const entry = await adminEntryPage({
+      params: Promise.resolve({ segments }),
+      searchParams: Promise.resolve({ from }),
+    });
+    assert.equal(entry.props.returnToEvent, expected);
+  }
+  adminEntryEnvironment.NODE_ENV = "production";
+  const productionEntry = await adminEntryPage({
+    params: Promise.resolve({ segments: ["events", "8", "edit"] }),
+    searchParams: Promise.resolve({ from: "event" }),
+  });
+  assert.equal(productionEntry.props.returnToEvent, true);
+  assert.equal(productionEntry.props.preview, undefined);
+  assert.equal(loginReturnPaths.at(-1), "/admin/events/8/edit?from=event");
+  entryRole = "user";
+  await assert.rejects(
+    () =>
+      adminEntryPage({
+        params: Promise.resolve({ segments: ["events", "8", "edit"] }),
+        searchParams: Promise.resolve({ from: "event" }),
+      }),
+    /redirect:\/profile/,
+  );
   const previewDetail = renderToString(
     React.createElement(
       SiteDataProvider,
@@ -653,6 +754,20 @@ async function main() {
   );
   assert.ok(!regularEvent.includes("event-tab-bracket"), "Pubstomps have no tournament bracket");
   const { eventRoadmap, eventGameLogo, eventConditions } = load("app/events/event-detail-model.ts");
+  const pubstompRoadmap = eventRoadmap(
+    {
+      eventType: "pubstomp",
+      currentStage: "grand-final",
+      stageMainDate: "2027-01-20",
+      stageMainTime: "18:00",
+    },
+    "uk",
+  );
+  assert.equal(pubstompRoadmap.length, 4);
+  assert.equal(pubstompRoadmap.at(-1).label, "Головна подія");
+  assert.equal(pubstompRoadmap.at(-1).current, true);
+  assert.ok(pubstompRoadmap.at(-1).caption.includes("18:00"));
+  assert.ok(!pubstompRoadmap.some((stage) => /Плей-офф|Гранд фінал/.test(stage.label)));
   const { eventRegulations } = load("app/lib/events/event-regulations.ts");
   const rulesData = {
     ...detailRecord.data,
@@ -757,6 +872,40 @@ async function main() {
   assert.equal(stagedRoadmap[1].caption, "05 January, 2027");
   assert.equal(stagedRoadmap[2].caption, "10 January, 2027");
   assert.equal(stagedRoadmap[3].caption, "Date to be announced", "Cleared dates stay empty");
+  for (const [currentStage, completed] of [
+    ["announcement", 0],
+    ["registration-closed", 2],
+    ["grand-final", 4],
+  ]) {
+    const progressMarkup = renderToString(
+      React.createElement(EventDetailContent, {
+        record: { ...detailRecord, data: { ...stagedData, currentStage } },
+        lang: "en",
+      }),
+    );
+    assert.equal((progressMarkup.match(/data-complete="true"/g) || []).length, completed);
+    assert.ok(progressMarkup.includes(`--roadmap-progress:${completed / 4}`));
+    assert.equal((progressMarkup.match(/aria-current="step"/g) || []).length, 1);
+  }
+  const timedRoadmap = eventRoadmap({ ...stagedData, stageRegistrationTime: "14:30" }, "en");
+  assert.equal(timedRoadmap[1].caption, "05 January, 2027 · 14:30");
+  assert.equal(
+    timedRoadmap[2].caption,
+    "10 January, 2027",
+    "Optional times do not show midnight placeholders",
+  );
+  const timedRegistrationCopy = renderToString(
+    React.createElement(EventRegistrationDate, {
+      data: {
+        stageRegistrationDate: "2027-01-05",
+        stageRegistrationTime: "14:30",
+        stageRegistrationCloseDate: "2027-01-10",
+        stageRegistrationCloseTime: "18:00",
+      },
+      lang: "en",
+    }),
+  );
+  assert.ok(timedRegistrationCopy.includes("5 January, 14:30 - 10 January, 18:00"));
   for (const lang of ["uk", "en"]) {
     const label = lang === "uk" ? "Незабаром" : "Coming soon";
     assert.ok(

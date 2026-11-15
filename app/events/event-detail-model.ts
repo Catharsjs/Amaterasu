@@ -1,6 +1,11 @@
 import type { ContentData } from "../lib/cms/content-model";
-import { eventSchedule, localized, validDate } from "../lib/cms/content-model";
-import { currentEventStage, eventStageDate, eventStages } from "../lib/events/event-stages";
+import { eventSchedule, localized, validDate, validTime } from "../lib/cms/content-model";
+import {
+  currentEventStage,
+  eventStageDate,
+  eventStageTime,
+  eventStagesFor,
+} from "../lib/events/event-stages";
 
 export function isTournament(data: ContentData) {
   return data.eventType ? data.eventType === "tournament" : Boolean(data.prize || data.gameLogoUrl);
@@ -32,7 +37,8 @@ export function eventRoadmap(data: ContentData, lang: "uk" | "en") {
     .map((line) => line.trim())
     .filter(Boolean);
   const configured =
-    Boolean(data.currentStage) || eventStages.some((stage) => Object.hasOwn(data, stage.dateKey));
+    Boolean(data.currentStage) ||
+    eventStagesFor(data).some((stage) => Object.hasOwn(data, stage.dateKey));
   if (custom.length && !configured)
     return custom.slice(0, 8).map((line) => {
       const [label, ...caption] = line.split("|");
@@ -43,14 +49,15 @@ export function eventRoadmap(data: ContentData, lang: "uk" | "en") {
       };
     });
   const active = currentEventStage(data);
-  return eventStages.map((stage) => {
+  return eventStagesFor(data).map((stage) => {
     const date = eventStageDate(data, stage);
+    const time = eventStageTime(data, stage);
     return {
       label: stage[lang],
       caption: soon
         ? soonLabel
         : validDate(date)
-          ? eventSchedule({ startDate: date }, lang)
+          ? `${eventSchedule({ startDate: date }, lang)}${validTime(time) ? ` · ${time}` : ""}`
           : lang === "uk"
             ? "Дата буде оголошена"
             : "Date to be announced",
