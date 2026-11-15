@@ -3,27 +3,6 @@
   background: #090606;
   color: #f5f1ee;
 }
-.story-masthead {
-  position: relative;
-  overflow: hidden;
-  border-bottom: 1px solid #302424;
-  background: radial-gradient(ellipse at 80% 50%, #3c0c0c80, transparent 52%), #0c0808;
-}
-.story-masthead::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  opacity: 0.13;
-  background:
-    linear-gradient(90deg, #0c0808 15%, transparent 100%),
-    url("/assets/japanese-landscape.png") center 46% / cover;
-  pointer-events: none;
-}
-.club-story .story-masthead > .page-masthead {
-  position: relative;
-  background: transparent;
-  border-bottom: 0;
-}
 .story-layout {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr);

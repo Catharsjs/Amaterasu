@@ -40,7 +40,7 @@ export default function NewsClient() {
     <>
       <SiteHeader />
       <main className="news-page">
-        <PageMasthead eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
+        <PageMasthead theme="news" eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 
         <section className="news-feed-shell">
           <div className="news-toolbar">

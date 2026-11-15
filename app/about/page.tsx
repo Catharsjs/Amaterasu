@@ -80,7 +80,7 @@ export default function AboutPage() {
       <SiteHeader />
       <main className="club-story">
         <div className="story-masthead">
-          <PageMasthead eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
+          <PageMasthead theme="about" eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
         </div>
         <div className="story-layout">
           <aside

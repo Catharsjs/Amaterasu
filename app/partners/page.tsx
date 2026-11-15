@@ -59,7 +59,7 @@ export default function PartnersPage() {
     <>
       <SiteHeader />
       <main className="partners-page">
-        <PageMasthead eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
+        <PageMasthead theme="partners" eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 
         {partners.length ? (
           partners.map((partner, index) => (

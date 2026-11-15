@@ -35,6 +35,7 @@ export default function EventsPage() {
       <SiteHeader />
       <main className="event-calendar">
         <PageMasthead
+          theme="events"
           eyebrow={`AMATERASU / ${lang === "uk" ? "ПОДІЇ" : "EVENTS"}`}
           title={t.title}
           intro={t.intro}

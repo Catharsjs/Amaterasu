@@ -38,7 +38,7 @@ export default function PantheonPage() {
     <>
       <SiteHeader />
       <main className="history-page">
-        <PageMasthead eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
+        <PageMasthead theme="pantheon" eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 
         <section className="history-timeline history-timeline-empty" id="year-2026">
           <div className="history-line" aria-hidden="true" />
