@@ -439,6 +439,26 @@ async function main() {
     startTime: "11:00",
     bannerUrl: "/assets/test.png",
   };
+  const eventScrollCalls = [];
+  const { EventCard: NavigationEventCard } = loader(React, {
+    window: { scrollTo: (options) => eventScrollCalls.push({ ...options }) },
+  })("app/lib/cms/content-views.tsx");
+  function findEventDetailsLink(node) {
+    if (!node || typeof node !== "object") return null;
+    if (Array.isArray(node)) return node.map(findEventDetailsLink).find(Boolean);
+    if (node.props?.className === "primary-btn event-details-link") return node;
+    return findEventDetailsLink(node.props?.children);
+  }
+  for (const compact of [false, true]) {
+    const link = findEventDetailsLink(
+      NavigationEventCard({ id: 1, data: cardData, lang: "en", compact }),
+    );
+    assert.ok(link, "Both card layouts provide an event details link");
+    assert.equal(link.props.href, "/events/1");
+    assert.equal(link.props.scroll, false, "Next.js must not scroll to a footer sibling");
+    link.props.onNavigate();
+    assert.deepEqual(eventScrollCalls.at(-1), { top: 0, left: 0, behavior: "instant" });
+  }
   const taggedCard = renderToString(
     React.createElement(EventCard, { id: 1, data: cardData, lang: "en", compact: true }),
   );

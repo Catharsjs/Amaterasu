@@ -11,6 +11,17 @@
 .partner-collab-inner {
   position: relative;
 }
+.partners-page .partner-published-section .partner-slot-copy {
+  min-width: 0;
+}
+.partners-page .partner-published-section .partner-name {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.partner-name > span {
+  display: inline-block;
+}
 .partner-collab-inner > .kicker {
   position: relative;
   z-index: 2;

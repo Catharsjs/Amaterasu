@@ -259,7 +259,12 @@ export function EventCard({
           </div>
           <div className="compact-event-footer">
             {id !== undefined && (
-              <Link className="primary-btn event-details-link" href={`/events/${id}`}>
+              <Link
+                className="primary-btn event-details-link"
+                href={`/events/${id}`}
+                scroll={false}
+                onNavigate={() => window.scrollTo({ top: 0, left: 0, behavior: "instant" })}
+              >
                 {lang === "uk" ? "Докладніше про подію" : "About this event"}
               </Link>
             )}
@@ -319,7 +324,12 @@ export function EventCard({
       </p>
       {description && <FormattedText text={description} />}
       {id !== undefined && (
-        <Link className="primary-btn event-details-link" href={`/events/${id}`}>
+        <Link
+          className="primary-btn event-details-link"
+          href={`/events/${id}`}
+          scroll={false}
+          onNavigate={() => window.scrollTo({ top: 0, left: 0, behavior: "instant" })}
+        >
           {lang === "uk" ? "Докладніше про подію" : "About this event"}
         </Link>
       )}

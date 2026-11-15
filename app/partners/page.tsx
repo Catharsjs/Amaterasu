@@ -9,6 +9,7 @@ import { SiteFooter, SiteHeader } from "../site-chrome";
 import { useLanguage } from "../use-language";
 import { BrandWordmark } from "../brand-wordmark";
 import { PageMasthead } from "../page-masthead";
+import { PartnerName } from "./partner-name";
 import "./partners.css";
 
 const copy = {
@@ -68,7 +69,7 @@ export default function PartnersPage() {
             >
               <div className="partner-slot-copy">
                 <p className="kicker">{partnerStatusLabel(partner.data.status, lang)}</p>
-                <h2>{String(partner.data.name || "")}</h2>
+                <PartnerName name={String(partner.data.name || "")} />
                 <FormattedText text={localized(partner.data, "description", lang)} />
               </div>
               <a
