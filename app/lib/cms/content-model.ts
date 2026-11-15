@@ -1,4 +1,5 @@
 import { collections, safeUrl, eventFieldAvailable, type ContentRecord } from "./config";
+import { eventStages } from "../events/event-stages";
 import { newsDocumentIssues } from "./news-blocks";
 import { achievementRosterIssues } from "./achievement-roster";
 import { socialSvgSource } from "./social-svg";
@@ -223,6 +224,20 @@ export function recordIssues(
       issues.push(`Перевірте посилання: ${field.label}`);
     if (field.options && value && !field.options.includes(String(value)))
       issues.push(`Оберіть значення: ${field.label}`);
+    if (field.type === "date" && value && !validDate(String(value)))
+      issues.push(`Некоректна дата: ${field.label}`);
+  }
+  if (
+    record.kind === "events" &&
+    (!fieldKey ||
+      fieldKey === "currentStage" ||
+      eventStages.some((stage) => stage.dateKey === fieldKey))
+  ) {
+    const dates = eventStages
+      .map((stage) => String(record.data[stage.dateKey] || ""))
+      .filter(validDate);
+    if (dates.some((date, index) => index > 0 && date < dates[index - 1]))
+      issues.push("Дати етапів мають іти в хронологічному порядку.");
   }
   if (
     record.kind === "events" &&

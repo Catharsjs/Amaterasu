@@ -12,6 +12,7 @@ function loader(react = React, globals = {}, dependencies = {}) {
   const cache = new Map();
   function load(file) {
     file = path.resolve(file);
+    if (file.endsWith(".json")) return JSON.parse(fs.readFileSync(file, "utf8"));
     if (cache.has(file)) return cache.get(file).exports;
     const testModule = { exports: {} };
     cache.set(file, testModule);
@@ -483,10 +484,6 @@ async function main() {
     startTime: "11:00",
     bannerUrl: "/assets/test.png",
   };
-  const eventScrollCalls = [];
-  const { EventCard: NavigationEventCard } = loader(React, {
-    window: { scrollTo: (options) => eventScrollCalls.push({ ...options }) },
-  })("app/lib/cms/content-views.tsx");
   function findEventDetailsLink(node) {
     if (!node || typeof node !== "object") return null;
     if (Array.isArray(node)) return node.map(findEventDetailsLink).find(Boolean);
@@ -494,14 +491,16 @@ async function main() {
     return findEventDetailsLink(node.props?.children);
   }
   for (const compact of [false, true]) {
-    const link = findEventDetailsLink(
-      NavigationEventCard({ id: 1, data: cardData, lang: "en", compact }),
-    );
+    const link = findEventDetailsLink(EventCard({ id: 1, data: cardData, lang: "en", compact }));
     assert.ok(link, "Both card layouts provide an event details link");
     assert.equal(link.props.href, "/events/1");
     assert.equal(link.props.scroll, false, "Next.js must not scroll to a footer sibling");
-    link.props.onNavigate();
-    assert.deepEqual(eventScrollCalls.at(-1), { top: 0, left: 0, behavior: "instant" });
+    assert.equal(link.props.prefetch, true, "Prepare the event route before navigation");
+    assert.equal(
+      link.props.onNavigate,
+      undefined,
+      "Do not flash the outgoing page's top before the event opens",
+    );
   }
   const taggedCard = renderToString(
     React.createElement(EventCard, { id: 1, data: cardData, lang: "en", compact: true }),
@@ -543,7 +542,35 @@ async function main() {
       regulationsUk: "**Чесна гра**\n\nПовний регламент турніру.",
     },
   };
-  const { EventDetailContent } = load("app/events/event-detail-client.tsx");
+  const { EventDetailContent, default: EventDetailClient } = load(
+    "app/events/event-detail-client.tsx",
+  );
+  const previewDetail = renderToString(
+    React.createElement(
+      SiteDataProvider,
+      { initialData: { ...initialData, records: [detailRecord] } },
+      React.createElement(EventDetailClient, { id: detailRecord.id, localPreview: true }),
+    ),
+  );
+  assert.ok(
+    previewDetail.includes("event-detail-heading"),
+    "Preview navigation uses the already loaded event immediately",
+  );
+  assert.ok(
+    !previewDetail.includes("event-detail-unavailable"),
+    "Do not flash a loading or unavailable page between the card and the event",
+  );
+  const unverifiedDetail = renderToString(
+    React.createElement(
+      SiteDataProvider,
+      { initialData: { ...initialData, records: [detailRecord] } },
+      React.createElement(EventDetailClient, { id: detailRecord.id }),
+    ),
+  );
+  assert.ok(
+    unverifiedDetail.includes("event-detail-unavailable"),
+    "Production still requires a server-verified event record",
+  );
   const detail = renderToString(
     React.createElement(EventDetailContent, { record: detailRecord, lang: "uk" }),
   );
@@ -551,7 +578,64 @@ async function main() {
   assert.ok(detail.includes("20 листопада"));
   assert.ok(detail.includes('src="/assets/test.png"'));
   assert.ok(detail.includes("event-tab-participants"));
+  const eventPartnerRecords = [
+    { id: 101, kind: "sponsors", visible: true, sortOrder: 2, data: { name: "Shared partner B" } },
+    {
+      id: 102,
+      kind: "sponsors",
+      visible: true,
+      sortOrder: 1,
+      data: { name: "Shared partner A", partnerPage: true },
+    },
+    {
+      id: 103,
+      kind: "sponsors",
+      visible: false,
+      sortOrder: 0,
+      data: { name: "Unpublished partner" },
+    },
+    {
+      id: 104,
+      kind: "sponsors",
+      visible: true,
+      sortOrder: 0,
+      data: { name: "Hidden page partner", partnerPage: false },
+    },
+  ];
+  const eventPartnersMarkup = renderToString(
+    React.createElement(EventDetailContent, {
+      record: detailRecord,
+      lang: "en",
+      partners: eventPartnerRecords,
+      initialTab: "partners",
+    }),
+  );
+  assert.ok(eventPartnersMarkup.includes("Shared partner A"));
+  assert.ok(eventPartnersMarkup.includes("Shared partner B"));
+  assert.ok(!eventPartnersMarkup.includes("Unpublished partner"));
+  assert.ok(!eventPartnersMarkup.includes("Hidden page partner"));
+  assert.ok(
+    eventPartnersMarkup.indexOf("Shared partner A") <
+      eventPartnersMarkup.indexOf("Shared partner B"),
+  );
   assert.ok(detail.includes("event-tab-bracket"));
+  assert.ok(detail.includes("event-tab-regulations"));
+  const regulationsTab = renderToString(
+    React.createElement(EventDetailContent, {
+      record: detailRecord,
+      lang: "uk",
+      initialTab: "regulations",
+    }),
+  );
+  assert.ok(regulationsTab.includes('id="event-panel-regulations"'));
+  assert.ok(regulationsTab.includes("Повний регламент турніру."));
+  assert.ok(!detail.includes("event-tab-conditions"));
+  assert.ok(detail.includes('class="event-participation-block"'));
+  assert.ok(
+    detail.indexOf('class="event-participation-block"') >
+      detail.indexOf('class="event-about-grid"'),
+  );
+  assert.ok(detail.includes("Players aged 14") || detail.includes("гравців віком від 14 років"));
   const rulePage = renderToString(
     React.createElement(EventDetailContent, { record: detailRecord, lang: "uk", rulesOnly: true }),
   );
@@ -568,7 +652,78 @@ async function main() {
     "Regular events have no tournament rules section",
   );
   assert.ok(!regularEvent.includes("event-tab-bracket"), "Pubstomps have no tournament bracket");
-  const { eventRoadmap, eventGameLogo } = load("app/events/event-detail-model.ts");
+  const { eventRoadmap, eventGameLogo, eventConditions } = load("app/events/event-detail-model.ts");
+  const { eventRegulations } = load("app/lib/events/event-regulations.ts");
+  const rulesData = {
+    ...detailRecord.data,
+    name: "Amaterasu Community Cup",
+    regulationsUk: "",
+    regulationsEn: "",
+    dateMode: "soon",
+    discipline: "dota2",
+    prize: "250",
+    currency: "EUR",
+    bracketFormat: "double",
+  };
+  for (const lang of ["uk", "en"]) {
+    const rules = eventRegulations(rulesData, lang);
+    assert.equal((rules.match(/^### /gm) || []).length, 12);
+    assert.ok(rules.includes("Amaterasu Community Cup"));
+    assert.ok(rules.includes("250 EUR"));
+    assert.ok(rules.includes("Captains Mode"));
+    assert.ok(rules.includes(lang === "uk" ? "Незабаром" : "Coming soon"));
+    assert.ok(!/UESF|Федерація Кіберспорту України|100000|Саперне поле|Logitech/.test(rules));
+    const csRules = eventRegulations({ ...rulesData, discipline: "cs2" }, lang);
+    assert.ok(csRules.includes("Counter-Strike 2"));
+    assert.ok(!csRules.includes("Captains Mode") && !csRules.includes("Ancient"));
+    const defaultRulesPage = renderToString(
+      React.createElement(EventDetailContent, {
+        record: { ...detailRecord, data: rulesData },
+        lang,
+        initialTab: "regulations",
+      }),
+    );
+    assert.equal((defaultRulesPage.match(/<h3>/g) || []).length, 12);
+    assert.ok(!defaultRulesPage.includes("???"));
+  }
+  assert.equal(
+    eventRegulations({ ...rulesData, regulationsUk: "Власний регламент події" }, "uk"),
+    "Власний регламент події",
+  );
+  assert.equal(eventRegulations({ eventType: "pubstomp" }, "uk"), "");
+  const participationCopy = eventConditions(
+    { eventType: "tournament", conditionsUk: "Додаткові умови події" },
+    "uk",
+  );
+  for (const fragment of [
+    "від 14 років",
+    "18 років",
+    "згода батьків",
+    "Росії та Білорусі",
+    "проживають",
+    "російськими компаніями",
+    "російських команд",
+    "Додаткові умови події",
+  ])
+    assert.ok(participationCopy.includes(fragment));
+  assert.equal(
+    eventConditions({ eventType: "pubstomp", conditionsUk: "Окремі умови" }, "uk"),
+    "Окремі умови",
+  );
+  const { EventRegistrationDate } = load("app/events/event-countdown.tsx");
+  const registrationDateCopy = renderToString(
+    React.createElement(EventRegistrationDate, { data: {}, lang: "uk" }),
+  );
+  assert.ok(registrationDateCopy.includes("Реєстрація"));
+  assert.ok(registrationDateCopy.includes("Незабаром"));
+  assert.ok(!registrationDateCopy.includes("???"));
+  const registrationRangeCopy = renderToString(
+    React.createElement(EventRegistrationDate, {
+      data: { stageRegistrationDate: "2026-11-21", stageRegistrationCloseDate: "2026-11-25" },
+      lang: "uk",
+    }),
+  );
+  assert.ok(registrationRangeCopy.includes("21 листопада - 25 листопада"));
   assert.equal(
     eventGameLogo({ eventType: "tournament", discipline: "dota2" }),
     "/assets/games/dota2.svg",
@@ -582,9 +737,84 @@ async function main() {
     { startDate: "2027-01-01", endDate: "2027-01-02", status: "live" },
     "en",
   );
-  assert.equal(fallbackRoadmap[1].caption, "01 January, 2027");
-  assert.equal(fallbackRoadmap[1].current, true);
+  assert.equal(fallbackRoadmap.length, 5);
+  assert.equal(fallbackRoadmap[3].caption, "01 January, 2027");
+  assert.equal(fallbackRoadmap[3].current, true);
+  const stagedData = {
+    ...detailRecord.data,
+    status: "live",
+    currentStage: "registration",
+    stageAnnouncementDate: "2027-01-01",
+    stageRegistrationDate: "2027-01-05",
+    stageRegistrationCloseDate: "2027-01-10",
+    stagePlayoffsDate: "",
+    stageFinalDate: "2027-01-20",
+  };
+  const stagedRoadmap = eventRoadmap(stagedData, "en");
+  assert.equal(stagedRoadmap.length, 5, "Configured stages replace legacy roadmap text");
+  assert.equal(stagedRoadmap.filter((step) => step.current).length, 1);
+  assert.equal(stagedRoadmap[1].current, true, "Manual selection overrides status");
+  assert.equal(stagedRoadmap[1].caption, "05 January, 2027");
+  assert.equal(stagedRoadmap[2].caption, "10 January, 2027");
+  assert.equal(stagedRoadmap[3].caption, "Date to be announced", "Cleared dates stay empty");
+  for (const lang of ["uk", "en"]) {
+    const label = lang === "uk" ? "Незабаром" : "Coming soon";
+    assert.ok(
+      eventRoadmap({ ...stagedData, dateMode: "soon" }, lang).every(
+        (step) => step.caption === label,
+      ),
+    );
+    assert.ok(
+      eventRoadmap(
+        {
+          dateMode: "soon",
+          roadmapUk: "Анонс | 21 листопада",
+          roadmapEn: "Announcement | 21 November",
+        },
+        lang,
+      ).every((step) => step.caption === label),
+    );
+    const soonRegistration = renderToString(
+      React.createElement(EventRegistrationDate, {
+        data: { ...stagedData, dateMode: "soon" },
+        lang,
+      }),
+    );
+    assert.ok(soonRegistration.includes(label));
+    assert.ok(!soonRegistration.includes("January") && !soonRegistration.includes("січня"));
+  }
+  const stagedMarkup = renderToString(
+    React.createElement(EventDetailContent, {
+      record: { ...detailRecord, data: stagedData },
+      lang: "en",
+    }),
+  );
+  assert.equal((stagedMarkup.match(/aria-current="step"/g) || []).length, 1);
+  assert.ok(
+    stagedMarkup.indexOf('class="event-about-media"') <
+      stagedMarkup.indexOf('class="event-detail-banner"'),
+  );
+  assert.ok(
+    stagedMarkup.indexOf('class="event-tournament-facts"') <
+      stagedMarkup.indexOf('class="event-registration-cta"'),
+  );
+  assert.ok(!stagedMarkup.includes('class="event-registration-section"'));
+  assert.ok(
+    /class="event-about-media"[\s\S]*class="event-registration-date"[\s\S]*class="event-about-copy"[\s\S]*class="event-registration-cta"/.test(
+      stagedMarkup,
+    ),
+  );
   const { recordIssues } = load("app/lib/cms/content-model.ts");
+  assert.ok(
+    recordIssues({ ...detailRecord, data: { ...stagedData, stageFinalDate: "2027-01-02" } }).some(
+      (issue) => issue.includes("хронологічному"),
+    ),
+  );
+  assert.ok(
+    recordIssues({ ...detailRecord, data: { ...stagedData, stageFinalDate: "2027-02-30" } }).some(
+      (issue) => issue.includes("Некоректна дата"),
+    ),
+  );
   assert.ok(
     recordIssues({
       ...detailRecord,

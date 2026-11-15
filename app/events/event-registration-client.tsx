@@ -6,7 +6,7 @@ import { useLanguage } from "../use-language";
 import { readPreviewPublishedRecords } from "../admin/draft-session";
 import type { ContentRecord } from "../lib/cms/config";
 import { FormattedText } from "../lib/cms/content-views";
-import { localized } from "../lib/cms/content-model";
+import { eventConditions } from "./event-detail-model";
 import {
   registrationMessages,
   registrationOpen,
@@ -347,10 +347,10 @@ export default function EventRegistrationClient({
                   />
                 </label>
               )}
-              {record && localized(record.data, "conditions", lang) && (
+              {record && eventConditions(record.data, lang) && (
                 <details className="event-form-conditions">
                   <summary>{uk ? "Умови участі" : "Participation requirements"}</summary>
-                  <FormattedText text={localized(record.data, "conditions", lang)} />
+                  <FormattedText text={eventConditions(record.data, lang)} />
                 </details>
               )}
               <label className="event-rules-consent">

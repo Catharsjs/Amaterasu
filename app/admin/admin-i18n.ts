@@ -4,6 +4,17 @@ import { useLanguage, type Lang } from "../use-language";
 
 // Interface copy only. Never pass record values or editor content to this function.
 const english: Record<string, string> = {
+  "Поточний етап": "Current stage",
+  Анонс: "Announcement",
+  Реєстрація: "Registration",
+  "Початок реєстрації": "Registration opens",
+  "Закриття реєстрації": "Registration closes",
+  "Плей-офф": "Playoffs",
+  "Гранд фінал": "Grand final",
+  "Дати необов’язкові. Обраний етап буде активним у шляху події.":
+    "Dates are optional. The selected stage is highlighted in the event roadmap.",
+  "Дати етапів мають іти в хронологічному порядку.": "Stage dates must be in chronological order.",
+  Дата: "Date",
   "Щоб завершити подію, виберіть конкретну дату початку замість «Незабаром».":
     "To finish an event, choose a specific start date instead of Coming soon.",
   "Короткий опис": "Short description",

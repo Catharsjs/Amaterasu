@@ -17,15 +17,20 @@ export default function EventDetailClient({
   initialRecord,
   localPreview = false,
   rulesOnly = false,
+  initialTab = "home",
 }: {
   id: number;
   initialRecord?: ContentRecord;
   localPreview?: boolean;
   rulesOnly?: boolean;
+  initialTab?: string;
 }) {
   const { lang } = useLanguage();
   const content = useContent();
-  const [record, setRecord] = useState(initialRecord);
+  const previewRecord = localPreview
+    ? content.find((row) => row.kind === "events" && row.id === id && row.visible)
+    : undefined;
+  const [record, setRecord] = useState(initialRecord ?? previewRecord);
   const [loading, setLoading] = useState(localPreview);
   useEffect(() => {
     if (!localPreview) return;
@@ -51,11 +56,8 @@ export default function EventDetailClient({
           record={record}
           lang={lang}
           partners={content}
-          contactUrl={String(
-            content.find((row) => row.kind === "settings" && row.data.name === "Discord")?.data
-              .url || "https://discord.gg/Xgzv2ChtQt",
-          )}
           rulesOnly={rulesOnly}
+          initialTab={initialTab}
         />
       ) : (
         <main className="event-detail-page event-detail-unavailable">
@@ -68,7 +70,7 @@ export default function EventDetailClient({
                 ? "Подію не знайдено"
                 : "Event not found"}
           </h1>
-          <Link className="text-btn" href="/#events">
+          <Link className="text-btn" href="/events">
             {lang === "uk" ? "До подій" : "Back to events"} ↗
           </Link>
         </main>

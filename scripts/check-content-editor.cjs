@@ -457,6 +457,34 @@ const newsLocale = load("app/lib/cms/news-localization.ts");
 const adminLocale = load("app/admin/admin-i18n.ts");
 const geometry = load("app/admin/crop-geometry.ts");
 const dates = load("app/admin/date-field.tsx");
+const { EventStagesEditor } = load("app/admin/event-stages-editor.tsx");
+let stageDraft = { name: "Keep this title", currentStage: "announcement", stageFinalDate: "" };
+const renderStages = () =>
+  EventStagesEditor({
+    data: stageDraft,
+    onChange: (next) => {
+      stageDraft = next;
+    },
+  });
+let stageTree = renderStages();
+assert.equal(all(stageTree, (n) => n.type === "input" && n.props.type === "radio").length, 5);
+all(stageTree, (n) => n.type === "input" && n.props.value === "playoffs")[0].props.onChange();
+stageTree = renderStages();
+assert.equal(stageDraft.currentStage, "playoffs");
+assert.equal(all(stageTree, (n) => n.type === "input" && n.props.checked).length, 1);
+all(stageTree, (n) => n.type === dates.DateField)[4].props.onChange("2027-01-20");
+assert.equal(stageDraft.stageFinalDate, "2027-01-20");
+assert.equal(stageDraft.name, "Keep this title");
+stageDraft.stageAnnouncementDate = "2027-01-05";
+stageDraft.stageRegistrationDate = "2027-01-05";
+stageDraft.stageRegistrationCloseDate = "";
+stageTree = renderStages();
+const stageDateFields = all(stageTree, (n) => n.type === dates.DateField);
+assert.equal(stageDateFields[0].props.min, "");
+assert.equal(stageDateFields[1].props.min, "2027-01-05");
+assert.equal(stageDateFields[2].props.min, "2027-01-05");
+assert.equal(stageDateFields[3].props.min, "2027-01-05", "Skip dates that are not set");
+assert.equal(stageDateFields[4].props.min, "2027-01-05");
 const routes = load("app/admin/routes.ts");
 const sliderModel = load("app/lib/cms/partner-slider-layout.ts");
 const sliderEditor = load("app/admin/partner-slider-editor.tsx");

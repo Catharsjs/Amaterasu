@@ -4,34 +4,39 @@ import Link from "next/link";
 import Image from "next/image";
 import type { ContentRecord } from "../lib/cms/config";
 import { safeUrl } from "../lib/cms/config";
+import { publishedPartners } from "../lib/cms/partners";
+import { eventRegulations } from "../lib/events/event-regulations";
 import { FormattedText } from "../lib/cms/content-views";
 import { eventSchedule, eventStatus, imageSource, localized } from "../lib/cms/content-model";
-import { eventPrize, eventRoadmap, isTournament, eventGameLogo } from "./event-detail-model";
+import {
+  eventPrize,
+  eventRoadmap,
+  isTournament,
+  eventGameLogo,
+  eventConditions,
+} from "./event-detail-model";
 import {
   bracketLabels,
   bracketLabelsUk,
   registrationSettings,
-  selectedPartnerIds,
 } from "../lib/events/registration-model";
-import { EventRegistrationCTA } from "./event-countdown";
+import { EventRegistrationCTA, EventRegistrationDate } from "./event-countdown";
 import { EventParticipants } from "./event-participants";
 
 export function EventDetailContent({
   record,
   lang,
   partners = [],
-  contactUrl = "https://discord.gg/Xgzv2ChtQt",
   rulesOnly = false,
   initialTab = "home",
 }: {
   record: ContentRecord;
   lang: "uk" | "en";
   partners?: ContentRecord[];
-  contactUrl?: string;
   rulesOnly?: boolean;
   initialTab?: string;
 }) {
-  const [tab, setTab] = useState(initialTab);
+  const [tab, setTab] = useState(initialTab === "conditions" ? "home" : initialTab);
   const tabList = useRef<HTMLElement>(null);
   const data = record.data;
   const uk = lang === "uk";
@@ -40,18 +45,13 @@ export function EventDetailContent({
   const logo = eventGameLogo(data);
   const tournament = isTournament(data);
   const roadmap = eventRoadmap(data, lang);
-  const regulations = localized(data, "regulations", lang);
-  const conditions = localized(data, "conditions", lang);
+  const regulations = eventRegulations(data, lang);
+  const conditions = eventConditions(data, lang);
   const settings = registrationSettings(data);
-  const selectedPartners = partners.filter(
-    (partner) =>
-      partner.kind === "sponsors" &&
-      partner.visible &&
-      selectedPartnerIds(data).includes(partner.id),
-  );
+  const selectedPartners = publishedPartners(partners);
   const tabs = [
     ["home", uk ? "Головна" : "Overview"],
-    ...(tournament ? [["conditions", uk ? "Умови участі" : "Requirements"]] : []),
+    ...(tournament ? [["regulations", uk ? "Регламент" : "Regulations"]] : []),
     ["partners", uk ? "Партнери" : "Partners"],
     ...(tournament
       ? [
@@ -68,7 +68,7 @@ export function EventDetailContent({
   return (
     <main className="event-detail-page">
       <header className="event-detail-heading">
-        <Link className="event-back" href={rulesOnly ? `/events/${record.id}` : "/#events"}>
+        <Link className="event-back" href={rulesOnly ? `/events/${record.id}` : "/events"}>
           ← {rulesOnly ? (uk ? "До події" : "Back to event") : uk ? "До подій" : "Back to events"}
         </Link>
         <p className="kicker">
@@ -161,7 +161,6 @@ export function EventDetailContent({
               <>
                 <section className="event-roadmap" aria-labelledby="event-roadmap-title">
                   <div className="event-detail-section-label">
-                    <span>ROADMAP</span>
                     <h2 id="event-roadmap-title">{uk ? "Шлях події" : "Event roadmap"}</h2>
                   </div>
                   <ol>
@@ -171,24 +170,69 @@ export function EventDetailContent({
                           <path d="M16 2 30 16 16 30 2 16Z" />
                           <circle cx="16" cy="16" r="3" />
                         </svg>
-                        <span className="event-roadmap-number">
-                          {String(index + 1).padStart(2, "0")}
-                        </span>
                         <h3>{step.label}</h3>
                         {step.caption && <p>{step.caption}</p>}
                       </li>
                     ))}
                   </ol>
                 </section>
-                {banner && (
+                {banner && !tournament && (
                   <figure className="event-detail-banner">
                     <Image src={banner} alt={name} width={1920} height={720} unoptimized />
                   </figure>
                 )}
                 <section className="event-about-grid">
-                  <div>
+                  {tournament && (
+                    <div className="event-about-media">
+                      {banner && (
+                        <figure className="event-detail-banner">
+                          <Image src={banner} alt={name} width={1920} height={720} unoptimized />
+                        </figure>
+                      )}
+                      <dl className="event-tournament-facts">
+                        <div>
+                          <dt>{uk ? "Призовий фонд" : "Prize pool"}</dt>
+                          <dd className="event-detail-prize">
+                            {data.prize ? eventPrize(data) : "—"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{uk ? "Дисципліна" : "Game"}</dt>
+                          <dd className="event-discipline-value">
+                            {logo && <Image src={logo} alt="" width={16} height={16} unoptimized />}
+                            {settings.discipline === "cs2"
+                              ? "Counter-Strike 2"
+                              : settings.discipline === "dota2"
+                                ? "Dota 2"
+                                : uk
+                                  ? "Буде оголошено"
+                                  : "To be announced"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{uk ? "Формат турніру" : "Tournament format"}</dt>
+                          <dd>
+                            {String(
+                              data.tournamentFormat || (uk ? "Буде оголошено" : "To be announced"),
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>{uk ? "Формат сітки" : "Bracket format"}</dt>
+                          <dd>
+                            {(uk ? bracketLabelsUk : bracketLabels)[
+                              data.bracketFormat as keyof typeof bracketLabels
+                            ] || "—"}
+                          </dd>
+                        </div>
+                        <div>
+                          <EventRegistrationDate data={data} lang={lang} />
+                        </div>
+                      </dl>
+                    </div>
+                  )}
+                  <div className="event-about-copy">
                     <div className="event-detail-section-label">
-                      <span>{uk ? "ПОДІЯ" : "EVENT"}</span>
                       <h2>
                         {tournament
                           ? uk
@@ -200,6 +244,7 @@ export function EventDetailContent({
                       </h2>
                     </div>
                     <FormattedText text={localized(data, "description", lang)} />
+                    {tournament && <EventRegistrationCTA id={record.id} data={data} lang={lang} />}
                     {!tournament && data.location && (
                       <p className="event-pubstomp-location">
                         <strong>{uk ? "Локація: " : "Location: "}</strong>
@@ -207,66 +252,43 @@ export function EventDetailContent({
                       </p>
                     )}
                   </div>
-                  {tournament && (
-                    <dl className="event-tournament-facts">
-                      <div>
-                        <dt>{uk ? "Призовий фонд" : "Prize pool"}</dt>
-                        <dd className="event-detail-prize">
-                          {data.prize ? eventPrize(data) : "—"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>{uk ? "Дисципліна" : "Game"}</dt>
-                        <dd>
-                          {settings.discipline === "cs2"
-                            ? "Counter-Strike 2"
-                            : settings.discipline === "dota2"
-                              ? "Dota 2"
-                              : uk
-                                ? "Буде оголошено"
-                                : "To be announced"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>{uk ? "Формат турніру" : "Tournament format"}</dt>
-                        <dd>
-                          {String(
-                            data.tournamentFormat || (uk ? "Буде оголошено" : "To be announced"),
-                          )}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>{uk ? "Формат сітки" : "Bracket format"}</dt>
-                        <dd>
-                          {(uk ? bracketLabelsUk : bracketLabels)[
-                            data.bracketFormat as keyof typeof bracketLabels
-                          ] || "—"}
-                        </dd>
-                      </div>
-                    </dl>
-                  )}
                 </section>
-                {tournament && <EventRegistrationCTA id={record.id} data={data} lang={lang} />}
+                {tournament && conditions && (
+                  <section
+                    className="event-participation-block"
+                    aria-labelledby="event-participation-title"
+                  >
+                    <div className="event-detail-section-label">
+                      <h2 id="event-participation-title">
+                        {uk ? "Умови участі" : "Participation requirements"}
+                      </h2>
+                    </div>
+                    <FormattedText text={conditions} />
+                    <button
+                      className="primary-btn"
+                      type="button"
+                      onClick={() => {
+                        setTab("regulations");
+                        tabList.current
+                          ?.querySelector<HTMLButtonElement>("#event-tab-regulations")
+                          ?.focus({ preventScroll: true });
+                        tabList.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }}
+                    >
+                      {uk ? "РЕГЛАМЕНТ" : "REGULATIONS"} ↗
+                    </button>
+                  </section>
+                )}
               </>
             )}
-            {tab === "conditions" && (
-              <section className="event-tab-reading">
+            {tab === "regulations" && tournament && (
+              <section className="event-tab-reading" aria-labelledby="event-regulations-title">
                 <div className="event-detail-section-label">
-                  <span>AMATERASU / PARTICIPATION</span>
-                  <h2>{uk ? "Умови участі" : "Participation requirements"}</h2>
+                  <h2 id="event-regulations-title">
+                    {uk ? "Регламент турніру" : "Tournament regulations"}
+                  </h2>
                 </div>
-                {conditions ? (
-                  <FormattedText text={conditions} />
-                ) : (
-                  <p>
-                    {uk
-                      ? "Умови участі ще не опубліковано."
-                      : "Participation requirements have not been published yet."}
-                  </p>
-                )}
-                <Link className="primary-btn" href={`/events/${record.id}/regulations`}>
-                  {uk ? "Читати регламент" : "Read regulations"} ↗
-                </Link>
+                {regulations ? <FormattedText text={regulations} /> : pending}
               </section>
             )}
             {tab === "partners" &&
@@ -302,18 +324,15 @@ export function EventDetailContent({
                 </section>
               ) : (
                 <section className="event-tab-empty">
-                  <h2>{uk ? "Створюймо цю подію разом" : "Let’s build this event together"}</h2>
+                  <svg className="event-partners-icon" viewBox="0 0 64 64" aria-hidden="true">
+                    <path d="M6 26 16 16l10 4M58 26 48 16l-13 3-12 12a5 5 0 0 0 7 7l7-6 15 13M11 32l15 16 7 5a5 5 0 0 0 6-1l13-12M38 52l-9-8M45 47l-10-9M4 25l9 10M60 25l-9 10" />
+                  </svg>
+                  <h2>{uk ? "Партнерів поки немає" : "No partners yet"}</h2>
                   <p>
-                    {uk ? "Відкриті до співпраці з партнерами." : "We welcome new partnerships."}
+                    {uk
+                      ? "Інформація про партнерів з’явиться після їхнього оголошення. Відкриті до співпраці."
+                      : "Partners will appear here once announced. We welcome new partnerships."}
                   </p>
-                  <a
-                    className="primary-btn"
-                    href={safeUrl(contactUrl) ? contactUrl : "https://discord.gg/Xgzv2ChtQt"}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {uk ? "Зв’язатися з нами" : "Contact us"} ↗
-                  </a>
                 </section>
               ))}
             {tab === "participants" && <EventParticipants id={record.id} lang={lang} />}

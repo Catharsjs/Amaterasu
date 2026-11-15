@@ -1,5 +1,6 @@
 import type { ContentData } from "../cms/content-model";
 import { isTournament } from "../../events/event-detail-model";
+import { currentEventStage } from "./event-stages";
 
 export function eventStartTime(data: ContentData): number | null {
   if (data.dateMode === "soon") return null;
@@ -40,6 +41,7 @@ export function registrationOpen(data: ContentData, now = Date.now()) {
   return (
     isTournament(data) &&
     data.status === "registration" &&
+    currentEventStage(data) === "registration" &&
     (data.dateMode === "soon" || (start !== null && start > now))
   );
 }

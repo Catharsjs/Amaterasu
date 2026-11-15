@@ -95,7 +95,11 @@
   letter-spacing: -0.03em;
   text-transform: uppercase;
 }
+.event-roadmap .event-detail-section-label h2 {
+  margin-top: -6px;
+}
 .event-roadmap ol {
+  position: relative;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -104,15 +108,24 @@
   padding: 0;
   list-style: none;
 }
-.event-roadmap li {
-  position: relative;
-  min-width: 0;
-}
-.event-roadmap li:not(:last-child)::before {
+.event-roadmap ol::before {
   content: "";
   position: absolute;
   top: 16px;
-  left: 16px;
+  inset-inline: 0;
+  height: 1px;
+  background: linear-gradient(90deg, #652323, #3a2d2d);
+}
+.event-roadmap li {
+  position: relative;
+  min-width: 0;
+  text-align: center;
+}
+.event-roadmap li:not(:last-child)::before {
+  content: none;
+  position: absolute;
+  top: 16px;
+  left: 50%;
   width: calc(100% + 24px);
   height: 1px;
   background: linear-gradient(90deg, #652323, #3a2d2d);
@@ -125,6 +138,7 @@
   fill: #100909;
   stroke: #796565;
   stroke-width: 1;
+  margin-inline: auto;
 }
 .event-roadmap li[aria-current] > svg {
   stroke: var(--red);
@@ -132,15 +146,8 @@
 .event-roadmap li[aria-current] > svg circle {
   fill: var(--red);
 }
-.event-roadmap-number {
-  display: block;
-  margin-top: 14px;
-  color: var(--red);
-  font-size: 10px;
-  letter-spacing: 0.12em;
-}
 .event-roadmap li h3 {
-  margin: 8px 0;
+  margin: 16px 0 8px;
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
@@ -150,6 +157,28 @@
   color: var(--muted);
   font-size: 11px;
   line-height: 1.6;
+}
+@media (min-width: 901px) {
+  .event-roadmap ol {
+    --roadmap-inset: clamp(24px, 2.5vw, 36px);
+    grid-auto-columns: auto;
+    justify-content: space-between;
+    padding-inline: var(--roadmap-inset);
+  }
+  .event-roadmap ol::before {
+    inset-inline: calc(var(--roadmap-inset) + 16px);
+  }
+  .event-roadmap li {
+    width: 32px;
+  }
+  .event-roadmap li h3,
+  .event-roadmap li p {
+    position: relative;
+    left: 50%;
+    width: max-content;
+    max-width: min(200px, calc((86vw - 122px) / 6));
+    transform: translateX(-50%);
+  }
 }
 .event-detail-banner {
   position: relative;
@@ -205,6 +234,7 @@
   min-height: 70svh;
 }
 .event-tabs {
+  scroll-margin-top: calc(var(--site-chrome-height) + 16px);
   display: flex;
   gap: 28px;
   margin-top: 32px;
@@ -237,15 +267,47 @@
 }
 .event-about-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(240px, 0.8fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 48px;
+  align-items: stretch;
+}
+.event-about-copy,
+.event-about-media {
+  min-width: 0;
+}
+.event-about-copy {
+  display: flex;
+  flex-direction: column;
+}
+.event-about-grid:not(:has(.event-about-media)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.event-about-media .event-detail-banner {
+  margin: 0 0 24px;
 }
 .event-about-grid .formatted-content,
+.event-participation-block .formatted-content,
 .event-tab-reading .formatted-content {
   color: #bcb4b4;
   font-size: 15px;
   line-height: 1.8;
   margin-top: 22px;
+}
+.event-participation-block {
+  margin-top: 40px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  background: #100909;
+}
+.event-participation-block .event-detail-section-label h2 {
+  margin-top: 0;
+}
+.event-participation-block .primary-btn {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 24px;
+  margin-left: auto;
 }
 .event-tournament-facts {
   margin: 0;
@@ -262,6 +324,9 @@
 .event-tournament-facts > div:first-child {
   padding-top: 0;
 }
+.event-tournament-facts > div:last-child {
+  border-bottom: 0;
+}
 .event-tournament-facts dt {
   color: var(--muted);
   font-size: 11px;
@@ -272,27 +337,59 @@
   margin: 0;
   font-size: 14px;
 }
+.event-discipline-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.event-discipline-value > img {
+  width: auto;
+  height: 1em;
+  max-width: 3em;
+  object-fit: contain;
+  flex-shrink: 0;
+}
 .event-registration-cta {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 24px;
-  margin-top: 32px;
-  padding: 24px 0;
-  border-block: 1px solid var(--line);
+  margin-top: 20px;
 }
-.event-registration-cta > div {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.event-about-copy .event-registration-cta {
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 32px;
+  padding-bottom: 8px;
 }
-.event-countdown {
+.event-registration-date {
   font-family: "Segoe UI", Arial, sans-serif;
-  font-size: clamp(24px, 3vw, 36px);
-  font-weight: 300;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
+}
+.event-rules-consent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--white);
+  font-size: 13px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.event-rules-consent input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--red);
+  color-scheme: dark;
+}
+.event-rules-consent a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.event-rules-consent a:hover {
+  color: var(--red);
 }
 .event-registration-cta button:disabled {
   background: #251616;
@@ -335,7 +432,9 @@
   line-height: 1.7;
   font-size: 14px;
 }
-.event-bracket-icon {
+.event-bracket-icon,
+.event-participants-icon,
+.event-partners-icon {
   width: 56px;
   height: 56px;
   fill: none;
@@ -493,13 +592,8 @@
   gap: 12px;
   line-height: 1.6;
 }
-.event-rules-consent input {
-  accent-color: var(--red);
+.event-registration-form .event-rules-consent input {
   margin-top: 3px;
-}
-.event-rules-consent a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .event-registration-form button:disabled {
   opacity: 0.5;
@@ -616,8 +710,15 @@
   .event-roadmap ol {
     grid-auto-flow: row;
   }
+  .event-roadmap ol::before {
+    display: none;
+  }
   .event-roadmap li {
     padding-left: 52px;
+    text-align: left;
+  }
+  .event-roadmap li h3 {
+    margin-top: 0;
   }
   .event-roadmap li > svg {
     position: absolute;
@@ -625,13 +726,12 @@
     left: 0;
   }
   .event-roadmap li:not(:last-child)::before {
+    content: "";
     top: 16px;
+    left: 16px;
     bottom: -40px;
     width: 1px;
     height: auto;
-  }
-  .event-roadmap-number {
-    margin-top: 0;
   }
   .event-detail-copy {
     grid-template-columns: minmax(0, 1fr);
@@ -665,7 +765,7 @@
     margin-left: 0;
   }
   .event-roadmap {
-    padding: 22px 18px;
+    padding: 22px;
   }
   .event-detail-banner > img {
     aspect-ratio: 16 / 9;

@@ -10,6 +10,7 @@ import { useLanguage } from "../use-language";
 import { BrandWordmark } from "../brand-wordmark";
 import { PageMasthead } from "../page-masthead";
 import { PartnerName } from "./partner-name";
+import { publishedPartners } from "../lib/cms/partners";
 import "./partners.css";
 
 const copy = {
@@ -51,9 +52,7 @@ export default function PartnersPage() {
   const { lang } = useLanguage();
   const content = useContent();
   const t = usePageCopy("partners", copy[lang], lang);
-  const partners = content
-    .filter((row) => row.kind === "sponsors" && row.visible && row.data.partnerPage !== false)
-    .sort((a, b) => a.sortOrder - b.sortOrder || Math.abs(a.id) - Math.abs(b.id));
+  const partners = publishedPartners(content);
 
   return (
     <>

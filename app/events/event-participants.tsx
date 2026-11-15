@@ -39,6 +39,12 @@ export function EventParticipants({ id, lang }: { id: number; lang: "uk" | "en" 
   if (!data || (!data.solo.length && !data.teams.length))
     return (
       <div className="event-tab-empty">
+        <svg className="event-participants-icon" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="19" r="7" />
+          <circle cx="14" cy="25" r="5" />
+          <circle cx="50" cy="25" r="5" />
+          <path d="M20 51V40a12 12 0 0 1 24 0v11ZM5 49v-8a9 9 0 0 1 14-7M59 49v-8a9 9 0 0 0-14-7" />
+        </svg>
         <h2>{uk ? "Учасників поки немає" : "No participants yet"}</h2>
         <p>
           {uk

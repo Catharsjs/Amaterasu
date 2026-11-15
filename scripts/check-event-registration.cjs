@@ -173,6 +173,26 @@ async function main() {
       true,
     );
     identity = { ...people[0], role: "editor" };
+    for (const currentStage of ["announcement", "registration-closed", "playoffs", "grand-final"])
+      assert.equal(
+        model.registrationOpen({
+          eventType: "tournament",
+          dateMode: "soon",
+          status: "registration",
+          currentStage,
+        }),
+        false,
+        `Registration closed at ${currentStage}`,
+      );
+    assert.equal(
+      model.registrationOpen({
+        eventType: "tournament",
+        dateMode: "soon",
+        status: "registration",
+        currentStage: "registration",
+      }),
+      true,
+    );
     const soonData = {
       name: "Soon tournament",
       eventType: "tournament",
@@ -208,6 +228,49 @@ async function main() {
       (row) => row.data.name === "Soon tournament",
     );
     assert.ok(soonEvent);
+    const stageData = {
+      ...soonData,
+      currentStage: "registration",
+      stageAnnouncementDate: "2027-01-01",
+      stageRegistrationDate: "2027-01-05",
+      stageRegistrationCloseDate: "2027-01-10",
+      stagePlayoffsDate: "",
+      stageFinalDate: "2027-01-20",
+    };
+    assert.equal((await saveEvent(stageData, soonEvent.id)).status, 200);
+    const savedStages = (await database.select().from(schema.siteContent)).find(
+      (row) => row.id === soonEvent.id,
+    );
+    for (const key of [
+      "currentStage",
+      "stageAnnouncementDate",
+      "stageRegistrationDate",
+      "stageRegistrationCloseDate",
+      "stagePlayoffsDate",
+      "stageFinalDate",
+    ])
+      assert.equal(savedStages.data[key], stageData[key], `Persist ${key}`);
+    assert.equal(
+      (await saveEvent({ ...stageData, currentStage: "registration-closed" }, soonEvent.id)).status,
+      200,
+    );
+    const closedStageRecord = (await database.select().from(schema.siteContent)).find(
+      (row) => row.id === soonEvent.id,
+    );
+    assert.equal(closedStageRecord.data.currentStage, "registration-closed");
+    assert.equal((await saveEvent(stageData, soonEvent.id)).status, 200);
+    assert.equal(
+      (await saveEvent({ ...stageData, stageFinalDate: "2027-01-02" }, soonEvent.id)).status,
+      400,
+    );
+    assert.equal(
+      (await saveEvent({ ...stageData, stageFinalDate: "2027-02-30" }, soonEvent.id)).status,
+      400,
+    );
+    assert.equal(
+      (await saveEvent({ ...stageData, currentStage: "unknown" }, soonEvent.id)).status,
+      400,
+    );
     const finishUndated = await saveEvent({ ...soonData, status: "finished" });
     assert.equal(finishUndated.status, 400, "An event without a date cannot be marked finished");
     assert.match((await finishUndated.json()).error, /конкретну дату початку/);
@@ -272,6 +335,17 @@ async function main() {
       "Reject nonexistent Kyiv DST wall time",
     );
     const event = await createEvent();
+    const defaultRulesEvent = await createEvent({ regulationsUk: "", regulationsEn: "" });
+    assert.equal((await post(defaultRulesEvent, people[0], solo)).status, 200);
+    const [acceptedDefaultRules] = await entries(defaultRulesEvent.id);
+    assert.ok(acceptedDefaultRules.eventSnapshot.regulationsUk.includes("7. Правила Dota 2"));
+    assert.ok(acceptedDefaultRules.eventSnapshot.regulationsEn.includes("7. Dota 2 rules"));
+    assert.equal(acceptedDefaultRules.rulesHash.length, 64);
+    for (const currentStage of ["announcement", "registration-closed", "playoffs", "grand-final"]) {
+      const closedStage = await createEvent({ currentStage });
+      assert.equal((await post(closedStage, people[0], solo)).status, 409);
+      assert.equal((await entries(closedStage.id)).length, 0);
+    }
     assert.equal((await post(event, people[0], solo, "https://foreign.test")).status, 403);
     assert.equal((await post(event, null, solo)).status, 401);
     assert.equal((await post(event, people[0], { ...solo, acceptedRules: false })).status, 400);
@@ -339,6 +413,10 @@ async function main() {
       ),
     );
     assert.ok(stored.every((entry) => entry.rulesHash.length === 64));
+    assert.ok(
+      stored.every((entry) => entry.eventSnapshot.conditionsUk.includes("від 14 років")),
+      "Keep the accepted participation requirements in registration history",
+    );
     assert.equal(
       (
         await post(

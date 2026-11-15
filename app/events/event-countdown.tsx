@@ -1,8 +1,48 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { ContentData } from "../lib/cms/content-model";
-import { eventStartTime, registrationOpen } from "../lib/events/registration-model";
+import { validDate, type ContentData } from "../lib/cms/content-model";
+import { eventStageDate, eventStages } from "../lib/events/event-stages";
+import { registrationOpen } from "../lib/events/registration-model";
+function useEventClock() {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
+export function EventRegistrationDate({ data, lang }: { data: ContentData; lang: "uk" | "en" }) {
+  const start = eventStageDate(data, eventStages[1]);
+  const end = eventStageDate(data, eventStages[2]);
+  const uk = lang === "uk";
+  const format = (date: string) =>
+    validDate(date)
+      ? new Intl.DateTimeFormat(uk ? "uk-UA" : "en-GB", {
+          day: "numeric",
+          month: "long",
+          timeZone: "UTC",
+        }).format(new Date(`${date}T00:00:00Z`))
+      : uk
+        ? "дату буде оголошено"
+        : "date to be announced";
+  return (
+    <>
+      <dt>{uk ? "Реєстрація" : "Registration"}</dt>
+      <dd className="event-registration-date">
+        {data.dateMode !== "soon" && (validDate(start) || validDate(end))
+          ? `${format(start)} - ${format(end)}`
+          : uk
+            ? "Незабаром"
+            : "Coming soon"}
+      </dd>
+    </>
+  );
+}
+
 export function EventRegistrationCTA({
   id,
   data,
@@ -12,44 +52,11 @@ export function EventRegistrationCTA({
   data: ContentData;
   lang: "uk" | "en";
 }) {
-  const [now, setNow] = useState<number | null>(null);
+  const now = useEventClock();
   const uk = lang === "uk";
-  useEffect(() => {
-    const update = () => setNow(Date.now());
-    update();
-    const timer = setInterval(update, 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const start = eventStartTime(data);
-  const seconds =
-    now !== null && start !== null ? Math.max(0, Math.floor((start - now) / 1000)) : null;
-  const countdown =
-    data.dateMode === "soon"
-      ? uk
-        ? "Незабаром"
-        : "Coming soon"
-      : seconds === null
-        ? "—"
-        : `${Math.floor(seconds / 86400)}${uk ? "д" : "d"} ${String(Math.floor(seconds / 3600) % 24).padStart(2, "0")}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   const open = now !== null && registrationOpen(data, now);
   return (
     <div className="event-registration-cta">
-      <div>
-        <span className="kicker">
-          {data.dateMode === "soon"
-            ? uk
-              ? "Дата старту"
-              : "Start date"
-            : seconds === 0
-              ? uk
-                ? "Подія почалася"
-                : "The event has started"
-              : uk
-                ? "До старту події"
-                : "Until the event starts"}
-        </span>
-        <strong className="event-countdown">{countdown}</strong>
-      </div>
       {open ? (
         <Link className="primary-btn" href={`/events/${id}/register`}>
           {uk ? "Зареєструватися" : "Register"} <span>↗</span>

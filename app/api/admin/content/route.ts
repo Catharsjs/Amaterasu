@@ -145,7 +145,7 @@ async function mutate(request: Request, remove: boolean) {
           throw new Error(`Некоректне поле: ${field.label}`);
         if ((field.type === "url" || field.type === "image") && !safeUrl(value))
           throw new Error(`Некоректне посилання: ${field.label}`);
-        if (field.type === "date" && !validDate(value))
+        if (field.type === "date" && value && !validDate(value))
           throw new Error(`Некоректна дата: ${field.label}`);
         if (field.type === "time" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value))
           throw new Error(`Некоректний час: ${field.label}`);

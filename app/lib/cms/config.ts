@@ -1,4 +1,5 @@
 // Collection definitions drive both editor fields and content validation.
+import { eventStages } from "../events/event-stages";
 export type Field = {
   key: string;
   label: string;
@@ -173,6 +174,14 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
       f("startTime", "Час початку", "time", true),
       f("endDate", "Дата завершення", "date", true),
       f("endTime", "Час завершення", "time", true),
+      {
+        key: "currentStage",
+        label: "Поточний етап",
+        options: eventStages.map((stage) => stage.key),
+        optionLabels: Object.fromEntries(eventStages.map((stage) => [stage.key, stage.uk])),
+        defaultValue: "announcement",
+      },
+      ...eventStages.map((stage) => f(stage.dateKey, stage.uk, "date")),
       f("descriptionUk", "Опис", "textarea", true),
       photo("bannerUrl", "Банер", "banner", true),
     ],

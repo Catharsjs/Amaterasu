@@ -11,6 +11,8 @@ import {
   type EventPlayerSnapshot,
 } from "../../../db/schema";
 import type { AuthUser } from "../auth";
+import { eventConditions } from "../../events/event-detail-model";
+import { eventRegulations } from "./event-regulations";
 import {
   RegistrationError,
   registrationOpen,
@@ -107,7 +109,14 @@ export async function submitRegistration(
       .where(eq(eventRegistrations.eventKey, eventId));
     if (used.value + members.length > settings.maxParticipants)
       throw new RegistrationError("full", 409);
-    const eventSnapshot = { ...event.data, originalEventId: event.id };
+    const eventSnapshot = {
+      ...event.data,
+      conditionsUk: eventConditions(event.data, "uk"),
+      conditionsEn: eventConditions(event.data, "en"),
+      regulationsUk: eventRegulations(event.data, "uk"),
+      regulationsEn: eventRegulations(event.data, "en"),
+      originalEventId: event.id,
+    };
     let teamId: number | null = null;
     if (input.action === "team") {
       const [team] = await db
@@ -139,10 +148,10 @@ export async function submitRegistration(
           eventSnapshot,
           rulesHash: hash(
             JSON.stringify([
-              event.data.conditionsUk,
-              event.data.conditionsEn,
-              event.data.regulationsUk,
-              event.data.regulationsEn,
+              eventSnapshot.conditionsUk,
+              eventSnapshot.conditionsEn,
+              eventSnapshot.regulationsUk,
+              eventSnapshot.regulationsEn,
             ]),
           ),
         })),

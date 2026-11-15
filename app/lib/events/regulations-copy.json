@@ -1,0 +1,116 @@
+{
+  "uk": {
+    "intro": "Цей регламент визначає порядок участі в турнірі Amaterasu Esports, проведення матчів і розгляду спірних ситуацій. Реєструючись, гравець і капітан команди підтверджують ознайомлення з правилами та зобов’язуються їх дотримуватися.",
+    "sections": [
+      [
+        "1. Організатор та офіційні канали",
+        "Організатором турніру є кіберспортивна спільнота Amaterasu Esports. Адміністрація координує змагання, призначає суддів, публікує розклад і розглядає звернення учасників.\n\nОфіційна інформація розміщується на сторінці події та в турнірних каналах Discord Amaterasu Esports. Капітан або представник команди має перебувати на сервері й стежити за оголошеннями. Усі зазначені в розкладі години відповідають київському часу, якщо прямо не вказано інше."
+      ],
+      [
+        "2. Допуск до участі",
+        "Участь дозволена гравцям віком від 14 років. Учасники молодше 18 років повинні заздалегідь отримати згоду батьків. Адміністрація може запросити підтвердження віку та такої згоди через приватний канал зв’язку.\n\nНе допускаються громадяни Росії та Білорусі, особи, які проживають у цих країнах, а також гравці, щодо яких діють обмеження Amaterasu Esports, зокрема через участь у змаганнях, організованих чи спонсорованих російськими компаніями, або виступи у складі російських команд.\n\nУчасник відповідає за достовірність наданих відомостей. Підстави для відмови в допуску адміністрація повідомляє гравцю або капітану; учасник може надати пояснення та матеріали для перегляду рішення."
+      ],
+      [
+        "3. Реєстрація та склад команди",
+        "Реєстрація відбувається на сайті Amaterasu Esports у межах оголошеного періоду. Участь безкоштовна. Доступний спосіб подання заявки — особистий, командний або обидва — зазначається для конкретного турніру. Індивідуальна заявка в командному турнірі передбачає подальше формування або підтвердження складу адміністрацією.\n\nКожен гравець повинен мати власний акаунт сайту з підтвердженою електронною поштою, заповненими ім’ям, прізвищем і нікнеймом. Капітан подає командну заявку з п’ятьма основними гравцями та перевіряє дані всього складу. Контакт Discord має бути актуальним.\n\nГравець може представляти лише одну команду в межах одного етапу. Підміна гравця, передача акаунта та участь під чужими даними заборонені. До двох запасних гравців і тренер можуть бути погоджені з адміністрацією до початку відповідного етапу; їхній допуск не відбувається автоматично після основної заявки.\n\nЗаміни дозволені між іграми серії лише після погодження із суддею. Новий гравець повинен відповідати всім умовам допуску. Під час незавершеної гри зміна складу заборонена, якщо суддя не ухвалив окремого рішення через надзвичайні обставини."
+      ],
+      [
+        "4. Формат, сітка та посів",
+        "Дисципліна, формат проведення, тип сітки, кількість учасників і розклад визначаються налаштуваннями та оголошеннями конкретної події. Кваліфікації, групова стадія або офлайн-фінал проводяться лише тоді, коли їх оголошено для цього турніру.\n\nSingle Elimination означає вибування після однієї поразки, Double Elimination — після двох; для кругової та швейцарської систем адміністрація заздалегідь публікує правила визначення місць і розв’язання нічиїх. Формат серій BO1, BO3 чи BO5 та можливі особливості гранд фіналу повідомляються до початку відповідного етапу.\n\nПосів визначається жеребкуванням, результатами попередніх етапів або іншим завчасно оголошеним способом. Заміна команди чи коригування сітки можливі за рішенням адміністрації зі збереженням рівних умов для учасників."
+      ],
+      [
+        "5. Підготовка, розклад і запізнення",
+        "Команда повинна бути в повному складі, на зв’язку в Discord і готовою до гри щонайменше за 10 хвилин до запланованого початку матчу. Капітан перевіряє склад, назву лобі, сервер і призначеного суперника.\n\nПро потребу перенесення слід повідомити адміністрацію щонайменше за 24 години до початку ігрового дня, якщо обставини відомі заздалегідь. Домовленість між командами набуває чинності лише після підтвердження суддею.\n\nЯкщо команда не готова, суддя фіксує початок очікування. Після 30 хвилин затримки може бути присуджено технічну поразку на карті або в матчі з урахуванням формату серії та обставин. Повітряна тривога, аварійне відключення електроенергії та інші надзвичайні ситуації розглядаються індивідуально; про них потрібно повідомляти якомога швидше."
+      ],
+      [
+        "6. Проведення матчів і технічні проблеми",
+        "Матчі проходять в актуальній версії гри на сервері та платформі, погоджених адміністрацією. Лобі створює суддя або уповноважений капітан за його інструкцією. Результат підтверджується ігровою статистикою, ідентифікатором матчу, повтором або скриншотом.\n\nУ разі технічної проблеми команда негайно повідомляє суперника й суддю. Технічні паузи допускаються сумарно до 5 хвилин на команду в межах однієї гри; суддя може продовжити час за обґрунтованих обставин. Відновлення гри погоджується з обома командами та суддею. Навмисне затягування й використання пауз для отримання нечесної переваги заборонені.\n\nВідключення гравця не означає автоматичний перезапуск. Рішення про відновлення, перегравання або зарахування результату приймає суддя з урахуванням технічної можливості та перебігу гри. Під час активної гри сторонні особи й тренер не можуть підказувати команді, якщо окремі правила етапу прямо не дозволяють таку комунікацію."
+      ],
+      [
+        "8. Чесна гра та поведінка",
+        "Заборонені чіти, автоматизовані дії й сторонні засоби, що надають нечесну перевагу, навмисне використання помилок гри, передача закритої інформації, перегляд трансляції для отримання переваги, договірні матчі та підкуп. Учасники й представники команд не можуть робити ставки на матчі цього турніру або передавати іншим непублічну інформацію для ставок.\n\nГравці повинні поважати суперників, суддів, глядачів і партнерів. Погрози, цькування, дискримінаційні висловлювання, спам, публікація чужих персональних даних і пропаганда агресії проти України неприпустимі. Назви, нікнейми, логотипи та матеріали команд мають відповідати цим вимогам і не порушувати прав інших осіб.\n\nНа обґрунтовану вимогу судді учасники надають ідентифікатори матчів, повтори або записи, необхідні для перевірки конкретного інциденту. Обов’язкові записи голосового зв’язку, POV чи використання вебкамер запроваджуються лише після попереднього повідомлення учасників про порядок, мету та строки зберігання матеріалів."
+      ],
+      [
+        "9. Звернення, скарги та дисциплінарні рішення",
+        "Звернення від команди подає капітан або один уповноважений представник через офіційний канал зв’язку із суддями. У скарзі потрібно зазначити матч, час інциденту, опис ситуації та докази. Проблему під час гри слід заявити одразу; скаргу на результат — не пізніше ніж через 12 годин після запланованого початку матчу та до початку наступного матчу будь-якої із залучених команд, залежно від того, що настане раніше.\n\nЗалежно від тяжкості порушення адміністрація може винести попередження, зобов’язати усунути порушення, зарахувати технічну поразку, дискваліфікувати учасника або обмежити його участь у майбутніх подіях. Рішення має враховувати докази, вплив на матч, умисел і повторюваність порушень.\n\nУчаснику повідомляються підстава рішення та строк його оскарження. Апеляцію з новими доказами розглядає головний суддя або інший представник адміністрації, який не ухвалював початкового рішення, якщо це можливо. Після завершення розгляду результат фіксується в турнірній сітці."
+      ],
+      [
+        "10. Трансляції та медіа",
+        "Amaterasu Esports організовує офіційні трансляції та висвітлення турніру. Учасники враховують, що їхні нікнейми, назви команд, ігрові дії та результати можуть відображатися в трансляціях і матеріалах про подію. Використання особистих фото, відео з камер та інтерв’ю погоджується окремо, з урахуванням участі неповнолітніх.\n\nВласні трансляції та ком’юніті-касти слід погодити з адміністрацією до матчу. Умови доступу до лобі, затримка трансляції та правила використання матеріалів повідомляються окремо з урахуванням правил видавця гри. Стороння трансляція не повинна розкривати закриті комунікації або заважати проведенню турніру."
+      ],
+      [
+        "11. Призовий фонд",
+        "Розмір і валюта призового фонду зазначаються на сторінці події. Розподіл між місцями, спосіб і строки передачі призів оголошуються для конкретного турніру до початку змагання. Відсутність цих відомостей не означає автоматичного застосування умов іншої події.\n\nВидача призів відбувається після підтвердження результатів, перевірки права на отримання та надання необхідних реквізитів через приватний канал. У разі обґрунтованого розгляду порушення виплату відповідному учаснику може бути призупинено до рішення. Порядок розподілу командної винагороди погоджується до виплати. Якщо виникають передбачені законом податки чи збори, їхній порядок повідомляється отримувачам заздалегідь."
+      ],
+      [
+        "12. Офлайн-етапи, зміни та непередбачені ситуації",
+        "Офлайн-матчі проводяться лише після окремого оголошення місця, часу, доступного обладнання та правил майданчика. Організатор заздалегідь повідомляє вимоги до периферії, часу прибуття й підготовки. Учасники дотримуються правил безпеки та вказівок персоналу; під час загрози життю чи здоров’ю гра зупиняється.\n\nУточнення до регламенту публікуються в офіційних каналах із поясненням змін і моменту набрання чинності. Для неврегульованих ситуацій адміністрація керується принципами чесної гри, послідовності рішень і рівних умов. Повідомлені результати можуть бути переглянуті за процедурою оскарження або в разі встановлення шахрайства. Істотні зміни формату чи умов участі доводяться до відома команд до їх застосування."
+      ]
+    ],
+    "dota": [
+      "7. Правила Dota 2",
+      "Матч проводиться у форматі 5 на 5 у режимі Captains Mode. Порядок вибору Radiant або Dire та права першого вибору визначає суддя або турнірна платформа до драфту. Для наступних ігор серії порядок повідомляється капітанам до початку матчу.\n\nДрафт, доступні герої, час вибору й заборон визначаються актуальним клієнтом гри та заздалегідь оголошеними налаштуваннями турніру. Команди перевіряють склад і налаштування лобі до початку драфту. Перезапуск через помилку чи відключення під час драфту можливий лише з дозволу судді; за потреби раніше зроблені вибори відтворюються.\n\nПеремога в грі фіксується після знищення Ancient суперника або підтвердженої суддею здачі команди. Заміни між картами та технічні паузи регулюються загальними положеннями цього регламенту. Тренер і сторонні спостерігачі можуть перебувати в лобі лише за погодженням із суддею."
+    ],
+    "otherGame": [
+      "7. Правила дисципліни",
+      "Грають п’ять учасників з кожного боку. Для Counter-Strike 2 адміністрація до початку етапу оголошує пул мап, порядок veto, вибір сторін, формат серії, налаштування сервера та правила овертаймів і пауз. Налаштування іншої дисципліни не застосовуються автоматично.\n\nКапітани перевіряють склад і сервер до старту. Результат визначається погодженими налаштуваннями гри та підтверджується суддею. Якщо дисципліна ще не оголошена, її спеціальні правила публікуються до відкриття участі в матчах."
+    ]
+  },
+  "en": {
+    "intro": "These regulations govern participation, matches and dispute resolution at an Amaterasu Esports tournament. By registering, players and team captains acknowledge the rules and agree to follow them.",
+    "sections": [
+      [
+        "1. Organiser and official communication",
+        "Amaterasu Esports, an esports community, organises the tournament. Its administration coordinates matches, appoints referees, publishes the schedule and handles player enquiries.\n\nOfficial information is published on the event page and in the Amaterasu Esports tournament Discord channels. A captain or team representative must be present on the server and follow announcements. All scheduled times use Kyiv time unless explicitly stated otherwise."
+      ],
+      [
+        "2. Eligibility",
+        "Players must be at least 14 years old. Players under 18 must obtain prior parental consent. The administration may request confirmation of age and consent through a private channel.\n\nCitizens of Russia or Belarus, people residing in either country, and players subject to current Amaterasu Esports restrictions are ineligible. Such restrictions include those related to competitions organised or sponsored by Russian companies, or playing for Russian teams.\n\nPlayers are responsible for accurate information. The administration explains any refusal to the player or captain; they may submit explanations and evidence for reconsideration."
+      ],
+      [
+        "3. Registration and team rosters",
+        "Registration takes place on the Amaterasu Esports website during the announced registration period. Entry is free. The available registration mode—individual, team or both—is specified for each event. An individual application to a team tournament requires subsequent roster formation or confirmation by the administration.\n\nEach player needs a site account with a verified email and completed first name, last name and nickname. The captain submits five starting players and checks the entire roster’s details. Discord contact information must remain current.\n\nA player may represent only one team within a stage. Account sharing, impersonation and undeclared substitutes are prohibited. Up to two reserves and a coach may be approved by the administration before the relevant stage; the main application does not automatically register them.\n\nSubstitutions between games require the referee’s approval and must meet all eligibility requirements. A roster cannot change during an unfinished game unless the referee makes an exceptional decision due to an emergency."
+      ],
+      [
+        "4. Format, bracket and seeding",
+        "The event settings and announcements specify the discipline, tournament format, bracket, capacity and schedule. Qualifiers, a group stage or an offline final take place only if announced for that event.\n\nSingle Elimination removes a team after one loss; Double Elimination after two. Round-robin and Swiss events require advance publication of standings and tiebreaker rules. BO1, BO3 or BO5 series and any special grand-final conditions are announced before the relevant stage.\n\nSeeding follows a draw, previous-stage results or another method announced in advance. The administration may replace a team or adjust the bracket while maintaining equal competitive conditions."
+      ],
+      [
+        "5. Readiness, schedule and delays",
+        "Teams must have their full roster present, be reachable on Discord and be ready at least 10 minutes before the scheduled match. Captains check the roster, lobby, server and assigned opponent.\n\nWhere circumstances are known in advance, rescheduling requests should arrive at least 24 hours before the playing day. An agreement between teams takes effect only after referee approval.\n\nThe referee records the start of any waiting period. After 30 minutes of delay, a map or match forfeit may be awarded according to the series format and circumstances. Air alerts, emergency power outages and other emergencies are assessed individually and should be reported as soon as possible."
+      ],
+      [
+        "6. Matches and technical issues",
+        "Matches use the current game client on a server and platform approved by the administration. A referee or authorised captain creates the lobby. Results are supported by game statistics, a match ID, replay or screenshot.\n\nTeams must immediately report technical problems to their opponent and referee. Technical pauses total up to five minutes per team per game, with extensions at the referee’s discretion for justified circumstances. Both teams and the referee must agree before play resumes. Deliberate delay or misuse of pauses is prohibited.\n\nA disconnect does not automatically restart a game. The referee decides whether to restore, replay or confirm the result based on technical feasibility and the game’s progress. Coaches and outside parties cannot advise players during live play unless the stage rules explicitly allow it."
+      ],
+      [
+        "8. Fair play and conduct",
+        "Cheats, automation and tools that provide an unfair advantage, deliberate bug abuse, sharing confidential information, stream sniping, match fixing and bribery are prohibited. Players and team representatives must not bet on this tournament or share non-public information for betting.\n\nParticipants must respect opponents, referees, viewers and partners. Threats, harassment, discrimination, spam, disclosure of another person’s private information and propaganda supporting aggression against Ukraine are unacceptable. Names, nicknames, logos and team materials must meet these standards and respect third-party rights.\n\nOn a justified referee request, players provide match IDs, replays or recordings relevant to a specific incident. Mandatory voice recordings, POV footage or webcams require advance notice of the process, purpose and retention period."
+      ],
+      [
+        "9. Complaints and disciplinary decisions",
+        "A captain or one authorised representative submits complaints through the official referee channel, identifying the match, incident time, circumstances and evidence. In-game problems should be reported immediately. Result protests must arrive within 12 hours of the scheduled match start and before either involved team’s next match, whichever comes first.\n\nDepending on severity, the administration may issue a warning, require a correction, award a forfeit, disqualify a participant or restrict future participation. Decisions take account of evidence, impact, intent and repeated offences.\n\nThe player is told the reason and appeal deadline. An appeal with new evidence is reviewed by the head referee or, where possible, an administrator who did not make the original decision. Confirmed results are recorded in the bracket."
+      ],
+      [
+        "10. Broadcasts and media",
+        "Amaterasu Esports coordinates official broadcasts and coverage. Nicknames, team names, gameplay and results may appear in tournament broadcasts and event materials. Personal photographs, webcam footage and interviews require separate arrangements, including appropriate consideration for minors.\n\nPersonal streams and community casts must be agreed with the administration before the match. Lobby access, stream delay and permitted use of materials are communicated separately, taking account of the game publisher’s rules. Third-party broadcasts must not expose private communications or disrupt the tournament."
+      ],
+      [
+        "11. Prizes",
+        "The event page states the prize pool and currency. Placement awards, delivery method and payment deadlines are announced for the individual tournament before competition begins. Missing details do not imply the terms of another event apply.\n\nPrizes are delivered after results and eligibility have been confirmed and necessary payment details have been provided privately. A justified investigation may pause the affected award until a decision is reached. Team prize distribution is agreed before payment. Any applicable tax or charge arrangements are communicated to recipients in advance."
+      ],
+      [
+        "12. Offline stages, amendments and unforeseen situations",
+        "Offline matches require a separate announcement of venue, timing, equipment and venue rules. Peripheral requirements, arrival and preparation times are communicated in advance. Players follow safety instructions; play stops where health or safety is at risk.\n\nAmendments are published through official channels with an explanation and effective time. Unspecified situations are resolved using fair play, consistent decisions and equal conditions. Results may be reviewed through the appeal process or following established fraud. Material changes to format or eligibility are communicated before taking effect."
+      ]
+    ],
+    "dota": [
+      "7. Dota 2 rules",
+      "Games are played five versus five in Captains Mode. The referee or tournament platform determines Radiant/Dire choice and first-pick priority before the draft. Selection procedures for later games are communicated to captains before the match.\n\nThe current client and announced tournament settings determine the draft, eligible heroes and selection timers. Teams check the lobby settings and roster before drafting. A restart following a draft error or disconnect requires referee approval; previous selections may need to be reproduced.\n\nA game ends when the opposing Ancient is destroyed or a surrender is confirmed by the referee. General substitution and technical-pause rules apply. Coaches and outside spectators may enter the lobby only with referee approval."
+    ],
+    "otherGame": [
+      "7. Discipline-specific rules",
+      "Each side fields five players. For Counter-Strike 2, the administration announces the map pool, veto procedure, side selection, series format, server settings and overtime and pause rules before the stage. Rules from another discipline do not apply automatically.\n\nCaptains verify the roster and server before play. Results follow the approved settings and referee confirmation. Where the discipline has not yet been announced, its specific rules are published before match participation opens."
+    ]
+  }
+}

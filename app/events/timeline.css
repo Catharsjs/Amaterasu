@@ -125,9 +125,9 @@
   padding-top: 10px;
 }
 .event-calendar-entry .event-details-link {
-  min-height: 40px;
-  padding: 10px 12px;
-  font-size: 10px;
+  min-height: 36px;
+  padding: 8px 10px;
+  font-size: 9px;
 }
 .event-calendar-entry .compact-event-footer {
   gap: 10px;

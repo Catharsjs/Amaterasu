@@ -262,8 +262,8 @@ export function EventCard({
               <Link
                 className="primary-btn event-details-link"
                 href={`/events/${id}`}
+                prefetch
                 scroll={false}
-                onNavigate={() => window.scrollTo({ top: 0, left: 0, behavior: "instant" })}
               >
                 {lang === "uk" ? "Докладніше про подію" : "About this event"}
               </Link>
@@ -327,8 +327,8 @@ export function EventCard({
         <Link
           className="primary-btn event-details-link"
           href={`/events/${id}`}
+          prefetch
           scroll={false}
-          onNavigate={() => window.scrollTo({ top: 0, left: 0, behavior: "instant" })}
         >
           {lang === "uk" ? "Докладніше про подію" : "About this event"}
         </Link>

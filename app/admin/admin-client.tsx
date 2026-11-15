@@ -33,6 +33,8 @@ import { EventRegistrationsAdmin } from "./event-registrations";
 import { DeleteContentButton } from "./delete-content-button";
 import { AdminSearch } from "./admin-search";
 import { AdminLoadingContent } from "./loading-content";
+import { EventStagesEditor } from "./event-stages-editor";
+import { currentEventStage, eventStageDate, eventStages } from "../lib/events/event-stages";
 
 type Language = "uk" | "en";
 const pageLabels: Record<string, string> = {
@@ -108,6 +110,9 @@ function normalizeRecord(source: ContentRecord): ContentRecord {
   if (record.kind === "events" && record.data.eventType === "event")
     record.data.eventType = "pubstomp";
   if (record.kind === "events") {
+    record.data.currentStage = currentEventStage(record.data);
+    for (const stage of eventStages)
+      record.data[stage.dateKey] = eventStageDate(record.data, stage);
     record.data.teamSize = 5;
     record.data.showTypeTag = true;
     if (!record.data.participantCount) {
@@ -1158,6 +1163,25 @@ export default function AdminClient({
                                   .map(renderField)}
                               </div>
                             )}
+                          </div>
+                          <div className="cms-event-field-section">
+                            <EventStagesEditor
+                              data={record.data}
+                              disabled={busy}
+                              onChange={(data) => updateRecord({ ...record, data })}
+                              issues={
+                                saveAttempted
+                                  ? [
+                                      ...new Set(
+                                        [
+                                          "currentStage",
+                                          ...eventStages.map((stage) => stage.dateKey),
+                                        ].flatMap((key) => recordIssues(record, preview, key)),
+                                      ),
+                                    ]
+                                  : []
+                              }
+                            />
                           </div>
                           <div className="cms-event-field-section">
                             {fields

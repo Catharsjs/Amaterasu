@@ -6,7 +6,7 @@ export default async function RegulationsPage({ params }: { params: Promise<{ id
   const { id } = await params;
   if (!/^-?[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) notFound();
   if (process.env.NODE_ENV === "development" && process.env.ADMIN_PREVIEW === "true")
-    return <EventDetailClient key={id} id={Number(id)} localPreview rulesOnly />;
+    return <EventDetailClient key={id} id={Number(id)} localPreview initialTab="regulations" />;
   const record = await publishedRecord("events", id);
   if (!record) notFound();
   return (
@@ -14,7 +14,7 @@ export default async function RegulationsPage({ params }: { params: Promise<{ id
       key={id}
       id={record.id}
       initialRecord={{ ...record, updatedAt: record.updatedAt.toISOString() }}
-      rulesOnly
+      initialTab="regulations"
     />
   );
 }
