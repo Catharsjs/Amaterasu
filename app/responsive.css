@@ -352,7 +352,6 @@ main:not(.cms) :where(.primary-btn, .text-btn, .account-primary, .article-back, 
   min-height: 0;
   max-height: 180px;
   border-color: transparent;
-  pointer-events: none;
   user-select: none;
   mask-image: linear-gradient(
     to bottom,

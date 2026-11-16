@@ -300,6 +300,29 @@ async function main() {
       Date.parse("2027-01-10T12:00:00Z"),
     );
     const deadline = Date.parse("2027-01-10T10:00:00Z");
+    for (const [statusManual, expected] of [
+      [true, "live"],
+      [false, "registration"],
+    ]) {
+      assert.equal(
+        (
+          await saveEvent(
+            { ...scheduledStages, status: "live", statusManual },
+            stageScheduledEvent.id,
+          )
+        ).status,
+        200,
+      );
+      const [persisted] = await database
+        .select()
+        .from(schema.siteContent)
+        .where(eq(schema.siteContent.id, stageScheduledEvent.id));
+      assert.equal(
+        persisted.data.status,
+        expected,
+        "Persist manual choices and derive automatic statuses",
+      );
+    }
     assert.equal(model.registrationOpen(stageScheduledEvent.data, deadline - 1), true);
     assert.equal(model.registrationOpen(stageScheduledEvent.data, deadline), false);
     const undatedTimes = { ...scheduledStages, name: "Optional stage times" };

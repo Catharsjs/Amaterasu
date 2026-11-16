@@ -447,8 +447,15 @@ export default function AdminClient({
         },
       };
     }
-    if (next.kind === "events")
+    if (next.kind === "events") {
+      if (
+        ["currentStage", "winnersJson", "dateMode", "eventType"].some(
+          (key) => next.data[key] !== record?.data[key],
+        )
+      )
+        next = { ...next, data: { ...next.data, statusManual: false } };
       next = { ...next, data: withEventStageStatus(withStageSchedule(next.data)) };
+    }
     setDrafts((previous) => ({ ...previous, [draftKey]: next }));
   }
   function closeEditor(clear = true, destination = adminPath(section)) {
@@ -502,7 +509,7 @@ export default function AdminClient({
             ? t("Скасувати")
             : t("До списку")}
         </button>
-        {record.id !== 0 && (
+        {record.id !== 0 && kind !== "events" && (
           <DeleteContentButton
             record={record}
             name={
@@ -773,7 +780,14 @@ export default function AdminClient({
       "aria-describedby": invalid ? `cms-error-${field.key}` : undefined,
     };
     const update = (value: string | number | boolean) =>
-      updateRecord({ ...record, data: { ...record.data, [field.key]: value } });
+      updateRecord({
+        ...record,
+        data: {
+          ...record.data,
+          [field.key]: value,
+          ...(kind === "events" && field.key === "status" ? { statusManual: true } : {}),
+        },
+      });
     if (field.type === "date")
       return (
         <DateField
@@ -982,7 +996,6 @@ export default function AdminClient({
         {field.options ? (
           <select
             {...feedback}
-            disabled={kind === "events" && field.key === "status" && !isPubstomp}
             required={field.required}
             value={String(record.data[field.key] ?? "")}
             onChange={(e) => update(e.target.value)}

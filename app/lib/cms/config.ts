@@ -163,6 +163,7 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
         options: ["USD", "UAH", "EUR"],
         defaultValue: "USD",
       },
+      f("statusManual", "Ручний статус", "checkbox"),
       f("prize", "Призовий фонд", "text", true),
       {
         key: "dateMode",

@@ -1,5 +1,14 @@
+body:has(> .event-calendar) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
 .event-calendar {
+  flex: 1 0 auto;
   padding-top: var(--site-chrome-height);
+}
+body:has(> .event-calendar) > footer#footer {
+  flex-shrink: 0;
 }
 .event-calendar-content {
   max-width: 1200px;

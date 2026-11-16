@@ -55,7 +55,6 @@ const copy = {
     newsKicker: "Голос спільноти",
     newsTitle: "Новини",
     newsSub: "Офіційні анонси, турнірні історії та обговорення нашої спільноти.",
-    forum: "Перейти до форуму",
     replies: "відповідей",
     newsEmpty: "Новин поки немає",
     newsEmptySub: "Перші офіційні матеріали Amaterasu з’являться тут після публікації.",
@@ -106,7 +105,6 @@ const copy = {
     newsKicker: "Community voice",
     newsTitle: "News",
     newsSub: "Official announcements, tournament stories and conversations from our community.",
-    forum: "Open forum",
     replies: "replies",
     newsEmpty: "No news yet",
     newsEmptySub: "The first official Amaterasu stories will appear here once published.",
@@ -417,11 +415,9 @@ export default function Home() {
                 <Link
                   className={`news-card${index === 2 ? " news-card-teaser" : ""}`}
                   key={p.slug}
-                  href={`/news/${p.slug}`}
+                  href="/news"
                   scroll={false}
                   onNavigate={() => window.scrollTo({ top: 0, left: 0, behavior: "instant" })}
-                  aria-hidden={index === 2 ? true : undefined}
-                  inert={index === 2 ? true : undefined}
                 >
                   <div className={`news-art ${p.accent}`}>
                     {p.imageUrl ? (
@@ -457,19 +453,6 @@ export default function Home() {
               </div>
             )}
           </div>
-          {posts.length > 0 && (
-            <div className="news-section-actions">
-              <Link
-                className="primary-btn news-forum-action"
-                href="/news"
-                scroll={false}
-                onNavigate={() => window.scrollTo({ top: 0, left: 0, behavior: "instant" })}
-              >
-                {t.forum}
-                <span>↗</span>
-              </Link>
-            </div>
-          )}
         </section>
 
         <section className="pantheon-section" id="pantheon">

@@ -425,6 +425,30 @@ async function main() {
   assert.ok(html.includes('href="/admin/members"'));
   assert.ok(html.includes('href="/news/published-story"'));
   const Home = load("app/page.tsx").default;
+  const homeNewsHtml = renderToString(
+    React.createElement(
+      SiteDataProvider,
+      {
+        initialData: {
+          ...initialData,
+          news: Array.from({ length: 3 }, (_, index) => ({
+            ...initialData.news[0],
+            id: index + 1,
+            slug: `home-story-${index + 1}`,
+          })),
+        },
+      },
+      React.createElement(Home),
+    ),
+  );
+  const homeNewsLinks = [...homeNewsHtml.matchAll(/<a class="news-card[^\"]*"[^>]*>/g)];
+  assert.equal(homeNewsLinks.length, 3);
+  for (const [link] of homeNewsLinks) {
+    assert.ok(link.includes('href="/news"'));
+    assert.ok(!link.includes("inert"));
+    assert.ok(!link.includes("aria-hidden"));
+  }
+  assert.ok(!homeNewsHtml.includes("news-forum-action"));
   const renderEvents = (count, statuses = []) =>
     renderToString(
       React.createElement(

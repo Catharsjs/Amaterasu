@@ -44,6 +44,7 @@ export function eventWinnerData(record: ContentRecord): ContentRecord["data"] | 
 }
 
 export function withEventStageStatus<T extends Record<string, unknown>>(data: T): T {
+  if (data.statusManual === true) return data;
   const pubstomp = data.eventType === "pubstomp" || data.eventType === "event";
   const winners = pubstomp ? null : readEventWinners(data.winnersJson);
   const completed =

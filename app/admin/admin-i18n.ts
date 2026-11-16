@@ -13,6 +13,7 @@ const english: Record<string, string> = {
   Приховати: "Hide",
   "Загальна інформація": "General information",
   Загальне: "General",
+  "Ручний статус": "Manual status",
   Етапи: "Stages",
   Переможці: "Winners",
   "Налаштування події": "Event settings",

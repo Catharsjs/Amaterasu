@@ -3950,9 +3950,16 @@ assert.equal(config.collections.news.fields.length, 7);
     state = [];
     cursor = 0;
     const blankEditor = Admin({ owner: true, preview: true, route: { section, mode: "new" } });
+    const statusSelect =
+      section === "events"
+        ? all(
+            all(blankEditor, (node) => node.type === "label" && node.key === "status")[0],
+            (node) => node.type === "select",
+          )[0]
+        : undefined;
     for (const select of all(
       blankEditor,
-      (node) => node.type === "select" && !node.props.disabled,
+      (node) => node.type === "select" && !node.props.disabled && node !== statusSelect,
     )) {
       assert.equal(select.props.value, "", `${section}: start with no selection`);
       const placeholder = all(
@@ -3963,6 +3970,21 @@ assert.equal(config.collections.news.fields.length, 7);
     }
     for (const select of all(blankEditor, (node) => node.type?.name === "CurrencySelect"))
       assert.equal(select.props.value, "", `${section}: combined fields start with no selection`);
+    if (statusSelect) {
+      assert.ok(!statusSelect.props.disabled);
+      statusSelect.props.onChange({ target: { value: "live" } });
+      assert.equal(state[0].drafts["events:new"].data.status, "live");
+      assert.equal(state[0].drafts["events:new"].data.statusManual, true);
+      cursor = 0;
+      let eventEditor = Admin({ owner: true, preview: true, route: { section, mode: "new" } });
+      all(eventEditor, (node) => node.props.id === "event-editor-tab-stages")[0].props.onClick();
+      cursor = 0;
+      eventEditor = Admin({ owner: true, preview: true, route: { section, mode: "new" } });
+      const stages = all(eventEditor, (node) => node.type === EventStagesEditor)[0];
+      stages.props.onChange({ ...stages.props.data, currentStage: "registration" });
+      assert.equal(state[0].drafts["events:new"].data.status, "registration");
+      assert.equal(state[0].drafts["events:new"].data.statusManual, false);
+    }
   }
   state = [];
   const socialActionRef = { current: null };
