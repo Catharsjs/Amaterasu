@@ -46,7 +46,7 @@ export function PartnerSliderEditor({
 }) {
   const { t } = useAdminTranslation(),
     { workspace, setWorkspace } = useDraftSession();
-  const [selected, setSelected] = useState(0),
+  const [selected, setSelected] = useState(-1),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(""),
     [editing, setEditing] = useState(startEditing);
@@ -61,10 +61,6 @@ export function PartnerSliderEditor({
     publish = (draft || saved)?.data.publish === true;
   const item = resolveSliderItems(slots, records)[selected];
   const serialized = JSON.stringify(slots);
-  const changed =
-    Boolean(draft) &&
-    (serialized !== JSON.stringify(readSliderSlots(saved?.data.slotsJson)) ||
-      publish !== Boolean(saved?.data.publish));
   useEffect(() => {
     if (editing)
       window.dispatchEvent(
@@ -158,9 +154,19 @@ export function PartnerSliderEditor({
       return false;
     }
   }
-  async function save(sourceWorkspace = workspace): Promise<EditorSaveResult> {
-    if (busy || saving.current || !editing || !validate()) return { ok: false };
-    const validated = validateSliderSlots(slots, records, preview);
+  async function save(
+    sourceWorkspace = workspace,
+    publication?: boolean,
+  ): Promise<EditorSaveResult> {
+    if (busy || saving.current || !editing) return { ok: false };
+    const visibilityOnly = publication !== undefined && Boolean(saved);
+    if (!visibilityOnly && !validate()) return { ok: false };
+    const nextPublish = publication ?? saved?.data.publish === true;
+    const validated = validateSliderSlots(
+      visibilityOnly ? readSliderSlots(saved?.data.slotsJson) : slots,
+      records,
+      preview,
+    );
     let resultWorkspace: DraftWorkspace | undefined;
     saving.current = true;
     setBusy(true);
@@ -174,16 +180,22 @@ export function PartnerSliderEditor({
           data: {
             slotsJson: JSON.stringify(validated),
             publishedSlotsJson: JSON.stringify(
-              publish ? validated : publishedSliderSlots(saved?.data),
+              publication === false
+                ? slots.map(() => ({ type: "empty" as const }))
+                : nextPublish
+                  ? validated
+                  : publishedSliderSlots(saved?.data),
             ),
-            publish,
+            publish: nextPublish,
           },
           visible: true,
           sortOrder: 0,
           updatedAt: new Date().toISOString(),
         };
         const nextDrafts = { ...sourceWorkspace.drafts };
-        delete nextDrafts[draftKey];
+        if (visibilityOnly && draft)
+          nextDrafts[draftKey] = { ...draft, data: { ...draft.data, publish: nextPublish } };
+        else delete nextDrafts[draftKey];
         const next = {
           ...sourceWorkspace,
           drafts: nextDrafts,
@@ -200,28 +212,39 @@ export function PartnerSliderEditor({
           targetKind: "advertising",
           targetId: record.id,
           targetName: t("Розподіл слотів слайдера"),
-          details: { publication: publish ? "published" : "draft" },
+          details: { publication: nextPublish ? "published" : "draft" },
         });
       } else {
         const response = await fetch("/api/admin/partner-slider", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ slots: validated, publish }),
+            body: JSON.stringify({
+              slots: validated,
+              publish: nextPublish,
+              hide: publication === false,
+            }),
           }),
           data = await response.json();
         if (!response.ok) throw new Error(data.error);
         record = data.record;
         setWorkspace((previous) => {
           const drafts = { ...previous.drafts };
-          delete drafts[draftKey];
+          if (visibilityOnly && drafts[draftKey])
+            drafts[draftKey] = {
+              ...drafts[draftKey],
+              data: { ...drafts[draftKey].data, publish: nextPublish },
+            };
+          else delete drafts[draftKey];
           return { ...previous, drafts };
         });
       }
       onSaved(record);
-      setEditing(false);
-      stopPreview();
+      if (publication === undefined) {
+        setEditing(false);
+        stopPreview();
+      }
       window.dispatchEvent(new Event("amaterasu-preview-content"));
-      setNotice(t(publish ? "Слайдер опубліковано." : "Чернетку слайдера збережено."));
+      setNotice(t(nextPublish ? "Слайдер опубліковано." : "Чернетку слайдера збережено."));
       return { ok: true, workspace: resultWorkspace };
     } catch (error) {
       setNotice(error instanceof Error ? error.message : t("Не вдалося зберегти слайдер."));
@@ -267,9 +290,7 @@ export function PartnerSliderEditor({
                     value={selected}
                     onChange={(event) => setSelected(Number(event.target.value))}
                   >
-                    <option value={-1} disabled>
-                      {t("Оберіть слот")}
-                    </option>
+                    <option value={-1}>{t("Вибрати")}</option>
                     {slots.map((_, index) => (
                       <option value={index} key={index}>
                         {t("Слот")} №{index + 1}
@@ -300,18 +321,6 @@ export function PartnerSliderEditor({
                   onNotice={setNotice}
                 />
               </fieldset>
-              {!hidePublication && (
-                <div className="cms-slider-publicity">
-                  <label className="cms-news-visibility">
-                    <input
-                      type="checkbox"
-                      checked={publish}
-                      onChange={(event) => update(slots, event.target.checked)}
-                    />
-                    <span>{t("Загальнодоступно")}</span>
-                  </label>
-                </div>
-              )}
             </>
           )}
         </div>
@@ -322,11 +331,22 @@ export function PartnerSliderEditor({
         )}
         {editing && !hideActions && (
           <div className="cms-actions">
+            <button className="cms-primary" type="submit" disabled={busy}>
+              {busy ? t("Збереження…") : t("Зберегти")}
+            </button>
+            {!hidePublication && (
+              <button
+                type="button"
+                className="cms-primary cms-publication-toggle"
+                data-published={publish}
+                disabled={busy}
+                onClick={() => void save(workspace, !publish)}
+              >
+                {t(publish ? "Приховати" : "Опублікувати")}
+              </button>
+            )}
             <button type="button" onClick={cancel}>
               {t("Скасувати")}
-            </button>
-            <button className="cms-primary" type="submit" disabled={!changed}>
-              {busy ? t("Збереження…") : t("Зберегти")}
             </button>
           </div>
         )}

@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { EffectiveRole } from "../lib/access";
 import type { ContentRecord } from "../lib/cms/config";
+import { sliderLayoutKind } from "../lib/cms/partner-slider-layout";
 import { socialDefaults } from "../lib/cms/social-defaults";
-import { sliderLayoutKind, readSliderSlots } from "../lib/cms/partner-slider-layout";
 import { AdminSidebar } from "./admin-sidebar";
 import { useAdminTranslation } from "./admin-i18n";
 import AdminClient from "./admin-client";
@@ -16,6 +16,7 @@ import { adminPath, type AdminRoute } from "./routes";
 import { DeleteContentButton } from "./delete-content-button";
 import { AdminSearch } from "./admin-search";
 import { AdminLoadingContent } from "./loading-content";
+import { useEditorToolbar } from "./use-editor-toolbar";
 import type { DraftWorkspace } from "./draft-session";
 export default function AdvertisingClient({
   role,
@@ -29,7 +30,7 @@ export default function AdvertisingClient({
   const { t } = useAdminTranslation(),
     router = useRouter(),
     { workspace, setWorkspace, ready } = useDraftSession();
-  const [records, setRecords] = useState<ContentRecord[]>([]),
+  const [records, setRecords] = useState<ContentRecord[]>(preview ? socialDefaults : []),
     [loaded, setLoaded] = useState(preview),
     [notice, setNotice] = useState("");
   const sliderActions = useRef<EditorActions>(null),
@@ -37,24 +38,51 @@ export default function AdvertisingClient({
     saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
-  async function saveAll() {
+  const [activeTab, setActiveTab] = useState("slider");
+  const toolbar = useRef<HTMLDivElement>(null),
+    editorContent = useRef<HTMLDivElement>(null);
+  useEditorToolbar(
+    toolbar,
+    editorContent,
+    ready && loaded && route.mode !== "list",
+    `${route.mode}:${route.id ?? "new"}:${activeTab}`,
+  );
+  async function saveAll(publication?: boolean) {
+    if (activeTab === "socials" && publication !== undefined) {
+      if (saving.current || !socialActions.current || socialActions.current.busy) return;
+      saving.current = true;
+      setBusy(true);
+      try {
+        await socialActions.current.save(undefined, publication);
+      } finally {
+        saving.current = false;
+        setBusy(false);
+      }
+      return;
+    }
     if (
       saving.current ||
       !sliderActions.current ||
       sliderActions.current.busy ||
-      (route.mode === "new" && (!socialActions.current || socialActions.current.busy))
+      !socialActions.current ||
+      socialActions.current.busy
     )
       return;
-    const sliderValid = sliderActions.current.validate(),
-      socialValid = socialActions.current?.validate() ?? true;
-    if (!sliderValid || !socialValid) return;
+    const visibilityOnly = publication !== undefined && Boolean(sliderSaved);
+    const sliderValid = visibilityOnly || sliderActions.current.validate(),
+      socialValid = visibilityOnly || (socialActions.current?.validate() ?? true);
+    if (!sliderValid || !socialValid) {
+      setActiveTab(!sliderValid ? "slider" : "socials");
+      return;
+    }
     saving.current = true;
     setBusy(true);
     try {
-      const social = await socialActions.current?.save();
+      const social = visibilityOnly ? undefined : await socialActions.current?.save();
       if (social && !social.ok) return;
-      const slider = await sliderActions.current.save(social?.workspace);
-      if (slider.ok) router.push(adminPath("advertising"), { scroll: false });
+      const slider = await sliderActions.current.save(social?.workspace, publication);
+      if (slider.ok && publication === undefined)
+        router.push(adminPath("advertising"), { scroll: false });
     } finally {
       saving.current = false;
       setBusy(false);
@@ -91,23 +119,6 @@ export default function AdvertisingClient({
   ];
   const sliderDraft = workspace.drafts["partner-slider:new"],
     sliderSaved = available.find((row) => row.kind === sliderLayoutKind);
-  const changed =
-    Boolean(
-      sliderDraft &&
-      (JSON.stringify(readSliderSlots(sliderDraft.data.slotsJson)) !==
-        JSON.stringify(readSliderSlots(sliderSaved?.data.slotsJson)) ||
-        Boolean(sliderDraft.data.publish) !== Boolean(sliderSaved?.data.publish)),
-    ) ||
-    Object.entries(workspace.drafts).some(
-      ([key, row]) =>
-        key.startsWith("settings:") &&
-        String(row.data.url) !==
-          String(
-            [...available, ...socialDefaults].find(
-              (item) => item.kind === "settings" && item.id === row.id,
-            )?.data.url,
-          ),
-    );
   const entries = available.filter((row) => row.kind === sliderLayoutKind),
     editing = route.mode !== "list";
   const filteredEntries = entries.filter((row) =>
@@ -118,6 +129,12 @@ export default function AdvertisingClient({
   const missing = route.mode === "edit" && loaded && !entries.some((row) => row.id === route.id);
   const editingEntry =
     route.mode === "edit" ? entries.find((row) => row.id === route.id) : undefined;
+  const published =
+    activeTab === "socials"
+      ? available.some(
+          (row) => row.kind === "settings" && row.data.name !== "Contact" && row.visible,
+        )
+      : (sliderDraft || editingEntry || sliderSaved)?.data.publish === true;
   function handleDeleted(row: ContentRecord, next: DraftWorkspace | undefined) {
     if (next) setWorkspace(next);
     setRecords((previous) =>
@@ -125,30 +142,6 @@ export default function AdvertisingClient({
     );
     setNotice("Запис видалено.");
     router.push(adminPath("advertising"), { scroll: false });
-  }
-  function updatePublicity(value: boolean) {
-    setWorkspace((previous) => {
-      const key = "partner-slider:new",
-        source = previous.drafts[key] || entries[0];
-      return {
-        ...previous,
-        drafts: {
-          ...previous.drafts,
-          [key]: {
-            id: source?.id || 0,
-            kind: sliderLayoutKind,
-            data: {
-              ...source?.data,
-              slotsJson: JSON.stringify(readSliderSlots(source?.data.slotsJson)),
-              publish: value,
-            },
-            visible: true,
-            sortOrder: 0,
-            updatedAt: "",
-          },
-        },
-      };
-    });
   }
   return (
     <>
@@ -209,69 +202,135 @@ export default function AdvertisingClient({
                 </div>
               ) : editing ? (
                 <>
-                  <div className="cms-advertising-editor-card">
-                    <PartnerSliderEditor
-                      records={available}
-                      preview={preview}
-                      startEditing
-                      hideActions
-                      hidePublication
-                      actionsRef={sliderActions}
-                      externalBusy={busy}
-                      onSubmitAll={() => void saveAll()}
-                      onSaved={() => {}}
-                    />
-                    {route.mode === "new" && (
-                      <AdminClient
-                        owner={role === "owner"}
-                        role={role}
-                        preview={preview}
-                        embeddedSocials
-                        hideActions
-                        actionsRef={socialActions}
-                        externalBusy={busy}
-                        onSubmitAll={() => void saveAll()}
-                        route={{ section: "settings", mode: "list" }}
-                      />
-                    )}
-                    <div className="cms-slider-publicity">
-                      <label className="cms-news-visibility">
-                        <input
-                          type="checkbox"
+                  <div ref={toolbar} className="cms-event-editor-toolbar">
+                    <div
+                      className="cms-event-editor-tabs"
+                      role="tablist"
+                      aria-label={t("Реклама")}
+                      onKeyDown={(event) => {
+                        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                        event.preventDefault();
+                        const next =
+                          event.key === "Home"
+                            ? "slider"
+                            : event.key === "End"
+                              ? "socials"
+                              : activeTab === "slider"
+                                ? "socials"
+                                : "slider";
+                        if (!busy) {
+                          setActiveTab(next);
+                          event.currentTarget
+                            .querySelector<HTMLButtonElement>(`#advertising-tab-${next}`)
+                            ?.focus();
+                        }
+                      }}
+                    >
+                      {[
+                        ["slider", t("Слайдер")],
+                        ["socials", t("Соцмережі")],
+                      ].map(([key, label]) => (
+                        <button
+                          type="button"
+                          role="tab"
+                          key={key}
+                          id={`advertising-tab-${key}`}
+                          aria-controls={`advertising-panel-${key}`}
+                          aria-selected={activeTab === key}
+                          tabIndex={activeTab === key ? 0 : -1}
                           disabled={busy}
-                          checked={
-                            (workspace.drafts["partner-slider:new"] || sliderSaved)?.data
-                              .publish === true
-                          }
-                          onChange={(event) => updatePublicity(event.target.checked)}
+                          onClick={() => setActiveTab(key)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="cms-actions cms-advertising-actions">
+                      <button
+                        type="button"
+                        className="cms-primary"
+                        disabled={busy}
+                        onClick={() => void saveAll()}
+                      >
+                        {t(busy ? "Збереження…" : "Зберегти")}
+                      </button>
+                      {editingEntry && (
+                        <DeleteContentButton
+                          record={editingEntry}
+                          name={t("Слайдер хедера")}
+                          preview={preview}
+                          workspace={workspace}
+                          disabled={busy}
+                          onBusyChange={setBusy}
+                          onDeleted={(next) => handleDeleted(editingEntry, next)}
                         />
-                        <span>{t("Загальнодоступно")}</span>
-                      </label>
+                      )}
+                      <button
+                        type="button"
+                        className="cms-primary cms-publication-toggle"
+                        data-published={published}
+                        disabled={busy}
+                        onClick={() => void saveAll(!published)}
+                      >
+                        {t(published ? "Приховати" : "Опублікувати")}
+                      </button>
+                      <button type="button" disabled={busy} onClick={cancelAll}>
+                        {t("Скасувати")}
+                      </button>
                     </div>
                   </div>
-                  <div className="cms-actions cms-advertising-actions">
-                    {editingEntry && (
-                      <DeleteContentButton
-                        record={editingEntry}
-                        name={t("Слайдер хедера")}
-                        preview={preview}
-                        workspace={workspace}
-                        disabled={busy}
-                        onBusyChange={setBusy}
-                        onDeleted={(next) => handleDeleted(editingEntry, next)}
-                      />
-                    )}
-                    <button type="button" disabled={busy} onClick={cancelAll}>
-                      {t("Скасувати")}
-                    </button>
-                    <button
-                      type="button"
-                      className="cms-primary"
-                      disabled={busy || !changed}
-                      onClick={() => void saveAll()}
-                    >
-                      {t(busy ? "Збереження…" : "Зберегти")}
-                    </button>
+                  <div ref={editorContent} className="cms-form-grid">
+                    <div className="cms-advertising-editor-card cms-field-wide">
+                      <div
+                        className="cms-editor-tab-panel"
+                        role="tabpanel"
+                        id="advertising-panel-slider"
+                        aria-labelledby="advertising-tab-slider"
+                        hidden={activeTab !== "slider"}
+                      >
+                        <PartnerSliderEditor
+                          records={available}
+                          preview={preview}
+                          startEditing
+                          hideActions
+                          hidePublication
+                          actionsRef={sliderActions}
+                          externalBusy={busy}
+                          onSubmitAll={() => void saveAll()}
+                          onSaved={(record) =>
+                            setRecords((previous) => [
+                              ...previous.filter((row) => row.kind !== sliderLayoutKind),
+                              record,
+                            ])
+                          }
+                        />
+                      </div>
+                      <div
+                        className="cms-editor-tab-panel"
+                        role="tabpanel"
+                        id="advertising-panel-socials"
+                        aria-labelledby="advertising-tab-socials"
+                        hidden={activeTab !== "socials"}
+                      >
+                        <AdminClient
+                          owner={role === "owner"}
+                          role={role}
+                          preview={preview}
+                          embeddedSocials
+                          onSocialRecordsChange={(rows) =>
+                            setRecords((previous) => [
+                              ...previous.filter((row) => row.kind !== "settings"),
+                              ...rows.filter((row) => row.kind === "settings"),
+                            ])
+                          }
+                          hideActions
+                          actionsRef={socialActions}
+                          externalBusy={busy}
+                          onSubmitAll={() => void saveAll()}
+                          route={{ section: "settings", mode: "list" }}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </>
               ) : (

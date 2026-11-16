@@ -43,8 +43,8 @@ export const imagePresets = {
   banner: { width: 1920, height: 720, ratio: "8:3", label: "Банер події", transparent: false },
   group: {
     width: 1800,
-    height: 1200,
-    ratio: "3:2",
+    height: 900,
+    ratio: "6:3",
     label: "Спільне фото переможців",
     transparent: false,
   },

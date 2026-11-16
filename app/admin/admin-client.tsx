@@ -4,6 +4,7 @@ import { formatAdminIssues, useAdminTranslation } from "./admin-i18n";
 
 import { appendPreviewAudit, auditTargetName } from "../lib/cms/audit";
 import { AdminSidebar } from "./admin-sidebar";
+import { useEditorToolbar } from "./use-editor-toolbar";
 import type { EffectiveRole } from "../lib/access";
 import { useEffect, useState, useRef, useImperativeHandle, type Ref } from "react";
 import type { EditorActions, EditorSaveResult } from "./editor-actions";
@@ -21,7 +22,7 @@ import { newsExcerpt } from "../lib/cms/news-excerpt";
 import { memberName, readRoster, recordIssues, type Member } from "../lib/cms/content-model";
 import { PhotoPicker, RosterEditor } from "./content-editors";
 import { AchievementRosterEditor } from "./achievement-roster-editor";
-import { achievementPlayers } from "../lib/cms/achievement-roster";
+import { achievementPlayers, parseAchievementName } from "../lib/cms/achievement-roster";
 import { SocialLogo } from "../lib/cms/social-logo";
 import { socialDefaults } from "../lib/cms/social-defaults";
 import { useDraftSession, persistDraftWorkspace } from "./draft-session";
@@ -33,6 +34,8 @@ import { DeleteContentButton } from "./delete-content-button";
 import { AdminSearch } from "./admin-search";
 import { AdminLoadingContent } from "./loading-content";
 import { EventStagesEditor } from "./event-stages-editor";
+import { EventWinnersEditor } from "./event-winners-editor";
+import { readEventWinners, withEventStageStatus } from "../lib/cms/event-winners";
 import {
   currentEventStage,
   eventStageDate,
@@ -77,12 +80,15 @@ function emptyRecord(kind: string): ContentRecord {
         Object.fromEntries(
           collections[kind].fields.map((f) => [
             f.key,
-            f.defaultValue ??
-              (f.type === "checkbox" ? false : f.type === "number" ? 0 : (f.options?.[0] ?? "")),
+            f.options && f.key !== "currentStage"
+              ? kind === "events" && f.key === "status"
+                ? "upcoming"
+                : ""
+              : (f.defaultValue ?? (f.type === "checkbox" ? false : f.type === "number" ? 0 : "")),
           ]),
         ),
     ),
-    visible: kind === "sponsors",
+    visible: false,
     sortOrder: 0,
     updatedAt: "",
   };
@@ -105,6 +111,7 @@ function normalizeRecord(source: ContentRecord): ContentRecord {
     record.data.bodyUk = record.data.excerptUk || "";
   if (
     record.kind === "news" &&
+    record.data.category !== "" &&
     !["amaterasu", "dota2", "cs2"].includes(String(record.data.category))
   )
     record.data.category = "amaterasu";
@@ -112,7 +119,7 @@ function normalizeRecord(source: ContentRecord): ContentRecord {
     record.data.excerptUk = String(
       record.data.excerptUk || newsExcerpt(String(record.data.bodyUk || "")),
     ).slice(0, 220);
-  if (record.kind === "events" && !record.data.currency) record.data.currency = "USD";
+  if (record.kind === "events" && record.data.currency === undefined) record.data.currency = "USD";
   if (record.kind === "events" && record.data.eventType === "event")
     record.data.eventType = "pubstomp";
   if (record.kind === "events") {
@@ -121,10 +128,10 @@ function normalizeRecord(source: ContentRecord): ContentRecord {
       record.data[stage.timeKey] = eventStageTime(record.data, stage);
       record.data[stage.dateKey] = eventStageDate(record.data, stage);
     }
-    record.data = withStageSchedule(record.data);
+    record.data = withEventStageStatus(withStageSchedule(record.data));
     record.data.teamSize = 5;
     record.data.showTypeTag = true;
-    if (!record.data.participantCount) {
+    if (record.data.participantCount === undefined) {
       const count =
         Number(record.data.maxParticipants || 80) /
         (record.data.registrationMode === "solo" ? 1 : 5);
@@ -134,7 +141,7 @@ function normalizeRecord(source: ContentRecord): ContentRecord {
     }
   }
   if (record.kind === "sponsors") {
-    record.data.status = record.data.status || "official";
+    record.data.status = record.data.status ?? "official";
     record.data.header = record.visible && record.data.header === true;
     record.data.partnerPage = record.visible && record.data.partnerPage !== false;
   }
@@ -157,6 +164,7 @@ export default function AdminClient({
   hideActions = false,
   externalBusy = false,
   onSubmitAll,
+  onSocialRecordsChange,
   returnToEvent = false,
 }: {
   owner: boolean;
@@ -168,6 +176,7 @@ export default function AdminClient({
   hideActions?: boolean;
   externalBusy?: boolean;
   onSubmitAll?: () => void;
+  onSocialRecordsChange?: (records: ContentRecord[]) => void;
   returnToEvent?: boolean;
 }) {
   const { t, interfaceLanguage } = useAdminTranslation();
@@ -185,9 +194,19 @@ export default function AdminClient({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const operation = useRef(false);
+  const eventToolbar = useRef<HTMLDivElement>(null);
+  const eventEditorContent = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(preview);
   const [newsQuery, setNewsQuery] = useState("");
   const [saveAttempted, setSaveAttempted] = useState(false);
+  const [eventTab, setEventTab] = useState("general");
+  const [teamTab, setTeamTab] = useState("card");
+  const [newsTab, setNewsTab] = useState("general");
+  const [teamNameDraft, setTeamNameDraft] = useState<{
+    key: string;
+    text: string;
+    signature: string;
+  } | null>(null);
   const isPage = section.startsWith("page-");
   const kind = isPage ? section + "-" + language : section;
   const draftKey = `${kind}:${route.mode === "edit" ? route.id : "new"}`;
@@ -207,13 +226,45 @@ export default function AdminClient({
   const record = editing
     ? (drafts[draftKey] ?? (sourceRecord ? normalizeRecord(sourceRecord) : undefined))
     : undefined;
-  const unchanged =
-    route.mode === "edit" &&
-    record &&
-    sourceRecord &&
-    JSON.stringify({ ...record, updatedAt: "" }) ===
-      JSON.stringify({ ...normalizeRecord(sourceRecord), updatedAt: "" });
+  const hasStickyEditor =
+    ready &&
+    (loaded || Boolean(notice)) &&
+    ["events", "news", "sponsors", "team"].includes(kind) &&
+    Boolean(record);
+  useEditorToolbar(eventToolbar, eventEditorContent, hasStickyEditor, draftKey);
   const issues = record ? recordIssues(record, preview) : [];
+  const isPubstomp = record?.data.eventType === "pubstomp" || record?.data.eventType === "event";
+  const canEditWinners =
+    !isPubstomp && Boolean(record) && currentEventStage(record!.data) === "grand-final";
+  const activeEventTab =
+    kind === "news"
+      ? newsTab
+      : kind === "team"
+        ? teamTab
+        : kind !== "events"
+          ? "general"
+          : !canEditWinners && eventTab === "winners"
+            ? "stages"
+            : eventTab;
+  const editorTabPrefix = ["team", "news"].includes(kind) ? kind : "event";
+  const eventEditorTabs =
+    kind === "events"
+      ? [
+          ["general", t("Загальне")],
+          ["stages", t("Етапи")],
+          ...(!isPubstomp ? [["winners", t("Переможці")]] : []),
+        ]
+      : kind === "team"
+        ? [
+            ["card", t("Картка")],
+            ["biography", t("Біографія")],
+          ]
+        : kind === "news"
+          ? [
+              ["general", t("Загальне")],
+              ["blocks", t("Блоки")],
+            ]
+          : [["general", t(label)]];
   const missingNewsFields =
     record && kind === "news"
       ? [
@@ -257,9 +308,9 @@ export default function AdminClient({
       String(item.data.url) !== String(items.find((original) => original.id === item.id)?.data.url),
   );
 
-  function validateSocialLinks() {
+  function validateSocialLinks(rows = changedSocialRows) {
     setSaveAttempted(true);
-    const errors = changedSocialRows.flatMap((item) =>
+    const errors = rows.flatMap((item) =>
       recordIssues(item, preview).map((issue) => `${item.data.name}: ${issue}`),
     );
     if (errors.length) {
@@ -268,10 +319,28 @@ export default function AdminClient({
     }
     return true;
   }
-  async function saveSocialLinks(sourceWorkspace = workspace): Promise<EditorSaveResult> {
+  async function saveSocialLinks(
+    sourceWorkspace = workspace,
+    publication?: boolean,
+  ): Promise<EditorSaveResult> {
     if (busy || operation.current) return { ok: false };
-    if (!changedSocialRows.length) return { ok: true, workspace: sourceWorkspace };
-    if (!validateSocialLinks()) return { ok: false };
+    const pending =
+      publication === undefined
+        ? changedSocialRows
+        : (publication ? socialRows : items.filter((item) => item.data.name !== "Contact")).map(
+            (row) => ({ ...row, visible: publication }),
+          );
+    if (!pending.length) return { ok: true, workspace: sourceWorkspace };
+    if (publication !== false && !validateSocialLinks(pending)) return { ok: false };
+    function clearSavedDrafts(previous: Record<string, ContentRecord>) {
+      const next = { ...previous };
+      for (const row of pending) {
+        const key = `settings:${row.id}`;
+        if (publication === false && next[key]) next[key] = { ...next[key], visible: false };
+        else delete next[key];
+      }
+      return next;
+    }
     let resultWorkspace: DraftWorkspace | undefined;
     operation.current = true;
     setBusy(true);
@@ -279,7 +348,7 @@ export default function AdminClient({
     try {
       if (preview) {
         const savedRecords = [...(sourceWorkspace.savedRecords || [])];
-        for (const row of changedSocialRows) {
+        for (const row of pending) {
           const saved = { ...structuredClone(row), updatedAt: new Date().toISOString() };
           const index = savedRecords.findIndex(
             (item) => item.kind === "settings" && item.id === row.id,
@@ -287,13 +356,13 @@ export default function AdminClient({
           if (index < 0) savedRecords.push(saved);
           else savedRecords[index] = saved;
         }
-        const nextDrafts = { ...sourceWorkspace.drafts };
-        for (const row of changedSocialRows) delete nextDrafts[`settings:${row.id}`];
+        const nextDrafts = clearSavedDrafts(sourceWorkspace.drafts);
         const nextWorkspace = { ...sourceWorkspace, drafts: nextDrafts, savedRecords };
         await persistDraftWorkspace(nextWorkspace);
         setWorkspace(nextWorkspace);
         resultWorkspace = nextWorkspace;
-        for (const row of changedSocialRows)
+        onSocialRecordsChange?.(savedRecords);
+        for (const row of pending)
           appendPreviewAudit({
             action: "update",
             targetKind: "settings",
@@ -301,7 +370,7 @@ export default function AdminClient({
             targetName: auditTargetName("settings", row.data),
           });
       } else {
-        for (const row of changedSocialRows) {
+        for (const row of pending) {
           const response = await fetch("/api/admin/content", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -310,13 +379,12 @@ export default function AdminClient({
           const result = await response.json();
           if (!response.ok) throw new Error(result.error);
         }
-        setRecords(await fetchRecords());
-        setDrafts((previous) => {
-          const next = { ...previous };
-          for (const row of changedSocialRows) delete next[`settings:${row.id}`];
-          return next;
-        });
+        const refreshed = await fetchRecords();
+        setRecords(refreshed);
+        onSocialRecordsChange?.(refreshed);
+        setDrafts(clearSavedDrafts);
       }
+      window.dispatchEvent(new Event("amaterasu-preview-content"));
       setNotice("Посилання збережено.");
       return { ok: true, workspace: resultWorkspace };
     } catch (error) {
@@ -379,13 +447,9 @@ export default function AdminClient({
         },
       };
     }
-    if (next.kind === "events") next = { ...next, data: withStageSchedule(next.data) };
+    if (next.kind === "events")
+      next = { ...next, data: withEventStageStatus(withStageSchedule(next.data)) };
     setDrafts((previous) => ({ ...previous, [draftKey]: next }));
-  }
-  function updatePartnerVisibility(key: "header" | "partnerPage", checked: boolean) {
-    if (!record) return;
-    const data = { ...record.data, [key]: checked };
-    updateRecord({ ...record, data, visible: data.header === true || data.partnerPage === true });
   }
   function closeEditor(clear = true, destination = adminPath(section)) {
     setWorkspace((previous) => {
@@ -399,7 +463,7 @@ export default function AdminClient({
     });
     setSaveAttempted(false);
     setNotice("");
-    router.push(destination, { scroll: destination.startsWith("/events/") });
+    router.push(destination, { scroll: false });
   }
   function handleDeleted(item: ContentRecord, next: DraftWorkspace | undefined) {
     if (next) setWorkspace(next);
@@ -409,13 +473,83 @@ export default function AdminClient({
     if (editing) closeEditor(true);
     setNotice("Запис видалено.");
   }
-  async function save() {
-    if (!record || busy || operation.current || unchanged) return;
+  function renderEditorActions() {
+    if (!record) return null;
+    return (
+      <>
+        <button
+          className="cms-primary"
+          type="submit"
+          disabled={busy}
+          aria-disabled={busy}
+          aria-describedby={saveAttempted && issues.length ? "cms-validation" : undefined}
+        >
+          {busy ? t("Збереження…") : isPage ? t("Зберегти обидві мови") : t("Зберегти")}
+        </button>
+        {!isPage && kind !== "settings" && (
+          <button
+            type="button"
+            className="cms-primary cms-publication-toggle"
+            data-published={record.visible}
+            disabled={busy}
+            onClick={() => void save(!record.visible)}
+          >
+            {t(record.visible ? "Приховати" : "Опублікувати")}
+          </button>
+        )}
+        <button type="button" disabled={busy} onClick={() => closeEditor()}>
+          {["news", "sponsors", "team", "events", "pantheon", "settings"].includes(kind)
+            ? t("Скасувати")
+            : t("До списку")}
+        </button>
+        {record.id !== 0 && (
+          <DeleteContentButton
+            record={record}
+            name={
+              record.kind === "team"
+                ? memberName(record.data as Partial<Member>)
+                : String(record.data.titleUk || record.data.name || label)
+            }
+            preview={preview}
+            workspace={workspace}
+            disabled={busy}
+            onBusyChange={setBusy}
+            onDeleted={(next) => handleDeleted(record, next)}
+          />
+        )}
+      </>
+    );
+  }
+  async function save(visibility?: boolean) {
+    const publicationAction = visibility !== undefined;
+    const savedSource = availableRecords.find(
+      (item) => item.kind === kind && item.id === record?.id && item.id !== 0,
+    );
+    const visibilityOnly = visibility === false && Boolean(savedSource);
+    const baseRecord = visibilityOnly ? normalizeRecord(savedSource!) : record;
+    const targetRecord = baseRecord
+      ? {
+          ...baseRecord,
+          visible: visibility ?? baseRecord.visible,
+          data:
+            baseRecord.kind === "sponsors" && visibility !== undefined
+              ? {
+                  ...baseRecord.data,
+                  partnerPage: visibility,
+                  header: visibility ? baseRecord.data.header === true : false,
+                }
+              : baseRecord.data,
+        }
+      : undefined;
+    if (!targetRecord || busy || operation.current) return;
     setSaveAttempted(true);
-    if (issues.length) return;
+    if (recordIssues(targetRecord, preview).length) return;
     const destination =
-      returnToEvent && record.kind === "events" && route.mode === "edit" && record.id === route.id
-        ? `/events/${record.id}`
+      returnToEvent &&
+      targetRecord.kind === "events" &&
+      route.mode === "edit" &&
+      targetRecord.id === route.id
+        ? `/events/${targetRecord.id}`
         : adminPath(section);
     if (preview) {
       operation.current = true;
@@ -427,7 +561,10 @@ export default function AdminClient({
         const auditEntries: Parameters<typeof appendPreviewAudit>[0][] = [];
         const nextDrafts = { ...workspace.drafts },
           active = { ...workspace.active };
-        const pending = isPage ? [drafts[`${section}-uk`], drafts[`${section}-en`]] : [record];
+        const pending = isPage
+          ? [drafts[`${section}-uk`], drafts[`${section}-en`]]
+          : [targetRecord];
+        let savedTarget = targetRecord;
         let nextId =
           Math.max(
             0,
@@ -455,6 +592,7 @@ export default function AdminClient({
           };
           if (index >= 0) savedRecords[index] = saved;
           else savedRecords.push(saved);
+          if (draft === targetRecord) savedTarget = saved;
           auditEntries.push({
             action: previous ? "update" : "create",
             targetKind: draft.kind,
@@ -462,15 +600,29 @@ export default function AdminClient({
             targetName: auditTargetName(draft.kind, draft.data),
           });
         }
-        for (const key of isPage ? [`${section}-uk`, `${section}-en`] : [draftKey])
-          delete nextDrafts[key];
-        delete active[section];
+        if (publicationAction && record) {
+          nextDrafts[draftKey] = {
+            ...(visibilityOnly ? record : savedTarget),
+            id: savedTarget.id,
+            visible: targetRecord.visible,
+            data: {
+              ...(visibilityOnly ? record.data : savedTarget.data),
+              ...(kind === "sponsors"
+                ? { partnerPage: targetRecord.visible, header: targetRecord.data.header }
+                : {}),
+            },
+          };
+        } else {
+          for (const key of isPage ? [`${section}-uk`, `${section}-en`] : [draftKey])
+            delete nextDrafts[key];
+          delete active[section];
+        }
         const nextWorkspace = { ...workspace, drafts: nextDrafts, active, savedRecords };
         await persistDraftWorkspace(nextWorkspace);
         setWorkspace(nextWorkspace);
         for (const entry of auditEntries) appendPreviewAudit(entry);
         window.dispatchEvent(new Event("amaterasu-preview-content"));
-        router.push(destination, { scroll: destination.startsWith("/events/") });
+        if (!publicationAction) router.push(destination, { scroll: false });
         setNewsQuery("");
         setNotice("Матеріал збережено для поточної сесії.");
         setSaveAttempted(false);
@@ -487,7 +639,8 @@ export default function AdminClient({
     setNotice("");
     try {
       // Preserve the existing storage schema while editing page translations together.
-      const pending = !isPage ? [record] : [drafts[`${section}-uk`], drafts[`${section}-en`]];
+      const pending = !isPage ? [targetRecord] : [drafts[`${section}-uk`], drafts[`${section}-en`]];
+      let savedId = targetRecord.id;
       for (const draft of pending) {
         const response = await fetch("/api/admin/content", {
           method: "POST",
@@ -496,6 +649,7 @@ export default function AdminClient({
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);
+        if (draft === targetRecord && typeof data.id === "number") savedId = data.id;
         if (isPage) {
           const refreshed = await fetchRecords();
           setRecords(refreshed);
@@ -503,8 +657,24 @@ export default function AdminClient({
           if (saved) setDrafts((previous) => ({ ...previous, [draft.kind]: saved }));
         }
       }
-      setRecords(await fetchRecords());
-      closeEditor(true, destination);
+      const refreshed = await fetchRecords();
+      setRecords(refreshed);
+      if (publicationAction && record) {
+        const saved = refreshed.find((item) => item.kind === kind && item.id === savedId);
+        const editorRecord = visibilityOnly ? record : (saved ?? targetRecord);
+        updateRecord({
+          ...editorRecord,
+          id: savedId,
+          visible: targetRecord.visible,
+          data: {
+            ...editorRecord.data,
+            ...(kind === "sponsors"
+              ? { partnerPage: targetRecord.visible, header: targetRecord.data.header }
+              : {}),
+          },
+        });
+        setSaveAttempted(false);
+      } else closeEditor(true, destination);
       setNotice("Збережено. Оновіть сторінку сайту, щоб побачити зміни.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Помилка збереження.");
@@ -513,24 +683,69 @@ export default function AdminClient({
       setBusy(false);
     }
   }
-  function renderPublishing() {
+  function renderTeamName() {
     if (!record) return null;
+    const name = {
+      firstName: String(record.data.firstName || ""),
+      nickname: String(record.data.nickname || ""),
+      lastName: String(record.data.lastName || ""),
+    };
+    const signature = JSON.stringify(name);
+    const value =
+      teamNameDraft?.key === draftKey && teamNameDraft.signature === signature
+        ? teamNameDraft.text
+        : memberName(name);
+    const errors = saveAttempted
+      ? ["firstName", "nickname", "lastName"].flatMap((key) => recordIssues(record, preview, key))
+      : [];
     return (
-      <div className="cms-publicity">
-        <label className="cms-news-visibility">
+      <div className="cms-field-validation" data-invalid={errors.length > 0}>
+        <label className="cms-field">
+          <span>
+            {t('Ім’я "Нікнейм" Прізвище')} <b>*</b>
+          </span>
           <input
-            type="checkbox"
-            checked={record.visible}
-            onChange={(e) => updateRecord({ ...record, visible: e.target.checked })}
+            id="team-member-name"
+            type="text"
+            required
+            maxLength={
+              profileLimits.firstName + profileLimits.nickname + profileLimits.lastName + 4
+            }
+            placeholder={t('Ім’я "Нікнейм" Прізвище')}
+            value={value}
+            aria-invalid={errors.length > 0}
+            aria-describedby={errors.length ? "cms-error-team-member-name" : undefined}
+            onChange={(event) => {
+              const text = event.target.value;
+              const parsed = parseAchievementName(text);
+              if (!parsed.nickname && !/["“”«»]/.test(text)) {
+                const parts = text.trim().split(/\s+/);
+                parsed.firstName = parts[0] || "";
+                parsed.lastName = parts.slice(1).join(" ");
+              }
+              setTeamNameDraft({ key: draftKey, text, signature: JSON.stringify(parsed) });
+              updateRecord({ ...record, data: { ...record.data, ...parsed } });
+            }}
           />
-          <span>{t("Загальнодоступно")}</span>
         </label>
+        {errors.length > 0 && (
+          <p className="field-error" id="cms-error-team-member-name">
+            {formatAdminIssues(errors, interfaceLanguage)}
+          </p>
+        )}
       </div>
     );
   }
   function renderField(field: Field) {
     if (!record) return null;
-    const errors = saveAttempted ? recordIssues(record, preview, field.key) : [];
+    const errors = saveAttempted
+      ? [
+          ...recordIssues(record, preview, field.key),
+          ...(kind === "sponsors" && field.key === "name"
+            ? recordIssues(record, preview, "status")
+            : []),
+        ]
+      : [];
     const id = `cms-error-${field.key}`;
     const wide = ["textarea", "image", "roster"].includes(field.type || "");
     return (
@@ -615,13 +830,6 @@ export default function AdminClient({
             required
             disabled={busy}
           />
-          <NewsBlockEditor
-            value={String(record.data[field.key] || "")}
-            onChange={update}
-            preview={preview}
-            disabled={busy}
-            onBusy={setBusy}
-          />
         </>
       );
     if (kind === "sponsors" && field.key === "descriptionUk")
@@ -636,6 +844,54 @@ export default function AdminClient({
           disabled={busy}
         />
       );
+    if (kind === "team" && field.key.startsWith("bio"))
+      return (
+        <NewsDescriptionEditor
+          key={field.key}
+          label={t(field.label)}
+          placeholder={t("Введіть біографію…")}
+          value={String(record.data[field.key] || "")}
+          onChange={update}
+          disabled={busy}
+        />
+      );
+    if (kind === "sponsors" && field.key === "name") {
+      const status = fields.find((item) => item.key === "status")!;
+      return (
+        <div className="cms-field" key="name">
+          <label htmlFor="partner-name">
+            {t(field.label)}
+            {field.required && <b> *</b>}
+          </label>
+          <div className="cms-prize-input cms-partner-name-input">
+            <input
+              id="partner-name"
+              {...feedback}
+              type="text"
+              required={field.required}
+              maxLength={field.maxLength}
+              value={String(record.data.name || "")}
+              onChange={(event) => update(event.target.value)}
+            />
+            <CurrencySelect
+              key="status"
+              label={t(status.label)}
+              options={status.options!}
+              optionLabels={Object.fromEntries(
+                Object.entries(status.optionLabels || {}).map(([value, label]) => [
+                  value,
+                  t(label),
+                ]),
+              )}
+              value={String(record.data.status || "")}
+              onChange={(value) =>
+                updateRecord({ ...record, data: { ...record.data, status: value } })
+              }
+            />
+          </div>
+        </div>
+      );
+    }
     if (kind === "events" && field.key === "prize") {
       const currency = fields.find((item) => item.key === "currency");
       return (
@@ -658,7 +914,7 @@ export default function AdminClient({
               key="currency"
               label={t("Валюта")}
               options={currency?.options || ["USD", "UAH", "EUR"]}
-              value={String(record.data.currency || currency?.defaultValue || "USD")}
+              value={String(record.data.currency || "")}
               onChange={(value) =>
                 updateRecord({
                   ...record,
@@ -680,11 +936,6 @@ export default function AdminClient({
           preview={preview}
           required={field.required}
           preset={field.imagePreset}
-          fileButtonLabel={
-            kind === "sponsors"
-              ? t("\u0414\u043e\u0434\u0430\u0442\u0438 \u0444\u0430\u0439\u043b")
-              : undefined
-          }
           onBusy={setBusy}
           onNotice={setNotice}
         />
@@ -731,9 +982,12 @@ export default function AdminClient({
         {field.options ? (
           <select
             {...feedback}
-            value={String(record.data[field.key] ?? field.defaultValue ?? field.options[0])}
+            disabled={kind === "events" && field.key === "status" && !isPubstomp}
+            required={field.required}
+            value={String(record.data[field.key] ?? "")}
             onChange={(e) => update(e.target.value)}
           >
+            <option value="">{t("Вибрати")}</option>
             {field.options.map((value) => (
               <option
                 key={value}
@@ -808,7 +1062,6 @@ export default function AdminClient({
       >
         <fieldset disabled={busy || !loaded || externalBusy}>
           <div className="cms-social-card">
-            {embeddedSocials && <h2 className="cms-social-editor-title">{t("Соцмережі")}</h2>}
             <div className="cms-social-rows">
               {socialRows.map((item) => {
                 const name = String(item.data.name),
@@ -816,28 +1069,37 @@ export default function AdminClient({
 
                 return (
                   <div className="cms-social-row" key={item.id}>
-                    <label htmlFor={inputId} className="cms-social-name">
-                      <SocialLogo name={name} imageUrl={String(item.data.imageUrl || "")} />
-                      <span>{name}</span>
-                    </label>
-                    <input
-                      aria-invalid={saveAttempted && recordIssues(item, preview, "url").length > 0}
-                      aria-describedby={
-                        saveAttempted && recordIssues(item, preview, "url").length
-                          ? `${inputId}-error`
-                          : undefined
-                      }
-                      id={inputId}
-                      type="text"
-                      required
-                      value={String(item.data.url || "")}
-                      placeholder="https://"
-                      onChange={(event) => {
-                        const next = { ...item, data: { ...item.data, url: event.target.value } };
-                        setDrafts((previous) => ({ ...previous, [`settings:${item.id}`]: next }));
-                        setNotice("");
-                      }}
-                    />
+                    <div className="cms-social-input">
+                      <label
+                        htmlFor={inputId}
+                        className="cms-social-input-icon"
+                        aria-label={name}
+                        title={name}
+                      >
+                        <SocialLogo name={name} imageUrl={String(item.data.imageUrl || "")} />
+                      </label>
+                      <input
+                        aria-label={name}
+                        aria-invalid={
+                          saveAttempted && recordIssues(item, preview, "url").length > 0
+                        }
+                        aria-describedby={
+                          saveAttempted && recordIssues(item, preview, "url").length
+                            ? `${inputId}-error`
+                            : undefined
+                        }
+                        id={inputId}
+                        type="text"
+                        required
+                        value={String(item.data.url || "")}
+                        placeholder="https://"
+                        onChange={(event) => {
+                          const next = { ...item, data: { ...item.data, url: event.target.value } };
+                          setDrafts((previous) => ({ ...previous, [`settings:${item.id}`]: next }));
+                          setNotice("");
+                        }}
+                      />
+                    </div>
                     {saveAttempted && recordIssues(item, preview, "url").length > 0 && (
                       <p id={`${inputId}-error`} className="field-error cms-social-field-error">
                         {formatAdminIssues(recordIssues(item, preview, "url"), interfaceLanguage)}
@@ -850,11 +1112,7 @@ export default function AdminClient({
           </div>
           {!hideActions && (
             <div className="cms-actions">
-              <button
-                type="submit"
-                className="cms-primary"
-                disabled={busy || !loaded || !changedSocialRows.length}
-              >
+              <button type="submit" className="cms-primary" disabled={busy || !loaded}>
                 {busy ? t("Збереження…") : t("Зберегти")}
               </button>
             </div>
@@ -1074,154 +1332,277 @@ export default function AdminClient({
                   }}
                 >
                   <fieldset disabled={busy}>
-                    <div className="cms-form-grid">
-                      {kind === "news" ? (
-                        <div className="cms-news-text-card cms-field-wide">
-                          {fields.filter((field) => field.type === "image").map(renderField)}
-                          {fields.filter((field) => field.type !== "image").map(renderField)}
-                          <div className="cms-news-writing-toolbar cms-news-publishing-footer">
-                            <label className="cms-news-visibility">
-                              <input
-                                type="checkbox"
-                                checked={record.visible}
-                                onChange={(event) =>
-                                  updateRecord({ ...record, visible: event.target.checked })
-                                }
-                              />
-                              <span>{t("Загальнодоступно")}</span>
-                            </label>
-                            <span className="cms-news-id">
-                              ID: {record.id !== 0 ? newsId(record.id) : "N/A"}
-                            </span>
+                    {hasStickyEditor && (
+                      <>
+                        <div ref={eventToolbar} className="cms-event-editor-toolbar">
+                          <div
+                            className="cms-event-editor-tabs"
+                            role="tablist"
+                            aria-label={kind === "events" ? t("Налаштування події") : t(label)}
+                            onKeyDown={(event) => {
+                              const buttons = Array.from(
+                                event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                                  '[role="tab"]:not(:disabled)',
+                                ),
+                              );
+                              const current = buttons.indexOf(
+                                document.activeElement as HTMLButtonElement,
+                              );
+                              const next =
+                                event.key === "ArrowRight"
+                                  ? (current + 1) % buttons.length
+                                  : event.key === "ArrowLeft"
+                                    ? (current + buttons.length - 1) % buttons.length
+                                    : event.key === "Home"
+                                      ? 0
+                                      : event.key === "End"
+                                        ? buttons.length - 1
+                                        : -1;
+                              if (next >= 0) {
+                                event.preventDefault();
+                                buttons[next].click();
+                                buttons[next].focus();
+                              }
+                            }}
+                          >
+                            {eventEditorTabs.map(([key, label]) => (
+                              <button
+                                type="button"
+                                role="tab"
+                                key={key}
+                                id={`${editorTabPrefix}-editor-tab-${key}`}
+                                aria-controls={`${editorTabPrefix}-editor-panel-${key}`}
+                                aria-selected={activeEventTab === key}
+                                tabIndex={activeEventTab === key ? 0 : -1}
+                                disabled={busy || (key === "winners" && !canEditWinners)}
+                                onClick={() => {
+                                  if (kind === "team") setTeamTab(key);
+                                  if (kind === "news") setNewsTab(key);
+                                  if (kind === "events" && (key !== "winners" || canEditWinners))
+                                    setEventTab(key);
+                                }}
+                              >
+                                {label}
+                              </button>
+                            ))}
                           </div>
+                          <div className="cms-actions">{renderEditorActions()}</div>
                         </div>
+                      </>
+                    )}
+                    <div
+                      ref={hasStickyEditor ? eventEditorContent : undefined}
+                      className="cms-form-grid"
+                      role={
+                        hasStickyEditor && !["events", "team", "news"].includes(kind)
+                          ? "tabpanel"
+                          : undefined
+                      }
+                      id={
+                        hasStickyEditor && !["events", "team", "news"].includes(kind)
+                          ? "event-editor-panel-general"
+                          : undefined
+                      }
+                      aria-labelledby={
+                        hasStickyEditor && !["events", "team", "news"].includes(kind)
+                          ? "event-editor-tab-general"
+                          : undefined
+                      }
+                    >
+                      {kind === "news" ? (
+                        <>
+                          <div
+                            className="cms-news-text-card cms-field-wide cms-editor-tab-panel"
+                            role="tabpanel"
+                            id="news-editor-panel-general"
+                            aria-labelledby="news-editor-tab-general"
+                            hidden={newsTab !== "general"}
+                          >
+                            {fields.filter((field) => field.type === "image").map(renderField)}
+                            {fields.filter((field) => field.type !== "image").map(renderField)}
+                            <div className="cms-news-writing-toolbar cms-news-publishing-footer">
+                              <span className="cms-news-id">
+                                ID: {record.id !== 0 ? newsId(record.id) : "N/A"}
+                              </span>
+                            </div>
+                          </div>
+                          <div
+                            className="cms-news-text-card cms-field-wide cms-editor-tab-panel"
+                            role="tabpanel"
+                            id="news-editor-panel-blocks"
+                            aria-labelledby="news-editor-tab-blocks"
+                            hidden={newsTab !== "blocks"}
+                          >
+                            {fields
+                              .filter((field) => field.key.startsWith("body"))
+                              .map((field) => (
+                                <NewsBlockEditor
+                                  key={field.key}
+                                  value={String(record.data[field.key] || "")}
+                                  onChange={(value) =>
+                                    updateRecord({
+                                      ...record,
+                                      data: { ...record.data, [field.key]: value },
+                                    })
+                                  }
+                                  preview={preview}
+                                  disabled={busy}
+                                  onBusy={setBusy}
+                                />
+                              ))}
+                          </div>
+                        </>
                       ) : kind === "sponsors" ? (
                         <div className="cms-partner-editor-card cms-field-wide">
                           <div className="cms-partner-basics">
-                            <div className="cms-partner-identity">
-                              {fields
-                                .filter((field) => ["name", "url"].includes(field.key))
-                                .map(renderField)}
-                            </div>
-                            {fields.filter((field) => field.key === "status").map(renderField)}
+                            {fields
+                              .filter((field) => ["name", "url"].includes(field.key))
+                              .map(renderField)}
                           </div>
                           <div className="cms-partner-images">
                             {fields.filter((field) => field.key === "imageUrl").map(renderField)}
                           </div>
                           {fields.filter((field) => field.key === "descriptionUk").map(renderField)}
-                          <div className="cms-partner-visibility">
-                            {(["partnerPage"] as const).map((key) => (
-                              <label className="cms-news-visibility" key={key}>
-                                <input
-                                  type="checkbox"
-                                  checked={record.data[key] === true}
-                                  onChange={(event) =>
-                                    updatePartnerVisibility(key, event.target.checked)
-                                  }
-                                />
-                                <span>
-                                  {t(
-                                    collections.sponsors.fields.find((field) => field.key === key)!
-                                      .label,
-                                  )}
-                                </span>
-                              </label>
-                            ))}
-                          </div>
                         </div>
                       ) : kind === "team" ? (
                         <div className="cms-team-editor-card cms-field-wide">
-                          <div className="cms-team-field-section cms-team-name-row">
-                            {["firstName", "lastName", "nickname", "roleUk"]
-                              .map((key) => fields.find((field) => field.key === key))
-                              .filter((field): field is Field => Boolean(field))
-                              .map(renderField)}
+                          <div
+                            className="cms-editor-tab-panel"
+                            role="tabpanel"
+                            id="team-editor-panel-card"
+                            aria-labelledby="team-editor-tab-card"
+                            hidden={teamTab !== "card"}
+                          >
+                            <div className="cms-team-field-section cms-team-name-row">
+                              {renderTeamName()}
+                              {fields.filter((field) => field.key === "roleUk").map(renderField)}
+                            </div>
+                            <div className="cms-team-field-section">
+                              {fields.filter((field) => field.type === "image").map(renderField)}
+                            </div>
                           </div>
-                          <div className="cms-team-field-section">
-                            {fields.filter((field) => field.type === "image").map(renderField)}
-                          </div>
-                          <div className="cms-team-field-section">
-                            {fields.filter((field) => field.key.startsWith("bio")).map(renderField)}
-                          </div>
-                          <div className="cms-team-publicity">
-                            <label className="cms-news-visibility">
-                              <input
-                                type="checkbox"
-                                checked={record.visible}
-                                onChange={(event) =>
-                                  updateRecord({ ...record, visible: event.target.checked })
-                                }
-                              />
-                              <span>{t("Загальнодоступно")}</span>
-                            </label>
+                          <div
+                            className="cms-editor-tab-panel"
+                            role="tabpanel"
+                            id="team-editor-panel-biography"
+                            aria-labelledby="team-editor-tab-biography"
+                            hidden={teamTab !== "biography"}
+                          >
+                            <div className="cms-team-field-section">
+                              {fields
+                                .filter((field) => field.key.startsWith("bio"))
+                                .map(renderField)}
+                            </div>
                           </div>
                         </div>
                       ) : kind === "events" ? (
                         <div className="cms-event-editor-card cms-field-wide">
-                          <div className="cms-event-field-section">
-                            <div className="cms-event-basics">
-                              {[
-                                "name",
-                                "eventType",
-                                "status",
-                                ...(record.data.eventType === "pubstomp"
-                                  ? ["location"]
-                                  : [
-                                      "prize",
-                                      "discipline",
-                                      "tournamentFormat",
-                                      "bracketFormat",
-                                      "registrationMode",
-                                      "participantCount",
-                                    ]),
-                                "dateMode",
-                              ]
-                                .map((key) => fields.find((field) => field.key === key))
-                                .filter((field): field is Field => Boolean(field))
-                                .map(renderField)}
-                            </div>
-                          </div>
-                          <div className="cms-event-field-section">
-                            <EventStagesEditor
-                              data={record.data}
-                              disabled={busy}
-                              onChange={(data) => updateRecord({ ...record, data })}
-                              issues={
-                                saveAttempted
-                                  ? [
-                                      ...new Set(
-                                        [
-                                          "currentStage",
-                                          ...eventStagesFor(record.data).map(
-                                            (stage) => stage.dateKey,
-                                          ),
-                                          ...eventStagesFor(record.data).map(
-                                            (stage) => stage.timeKey,
-                                          ),
-                                        ].flatMap((key) => recordIssues(record, preview, key)),
-                                      ),
+                          <div
+                            className="cms-event-editor-panel"
+                            role="tabpanel"
+                            id={`event-editor-panel-${activeEventTab}`}
+                            aria-labelledby={`event-editor-tab-${activeEventTab}`}
+                          >
+                            {activeEventTab === "general" && (
+                              <>
+                                <div className="cms-event-field-section">
+                                  <div className="cms-event-basics">
+                                    {[
+                                      "name",
+                                      "eventType",
+                                      "status",
+                                      ...(record.data.eventType === "pubstomp"
+                                        ? ["location"]
+                                        : [
+                                            "prize",
+                                            "discipline",
+                                            "tournamentFormat",
+                                            "bracketFormat",
+                                            "registrationMode",
+                                            "participantCount",
+                                          ]),
+                                      "dateMode",
                                     ]
-                                  : []
-                              }
-                            />
+                                      .map((key) => fields.find((field) => field.key === key))
+                                      .filter((field): field is Field => Boolean(field))
+                                      .map(renderField)}
+                                  </div>
+                                </div>
+                                <div className="cms-event-field-section">
+                                  {fields
+                                    .filter((field) => field.key.startsWith("description"))
+                                    .map(renderField)}
+                                </div>
+                                {fields
+                                  .filter(
+                                    (field) =>
+                                      field.type === "image" &&
+                                      eventFieldAvailable(field.key, record.data),
+                                  )
+                                  .map((field) => (
+                                    <div className="cms-event-field-section" key={field.key}>
+                                      {renderField(field)}
+                                    </div>
+                                  ))}
+                              </>
+                            )}
+                            {activeEventTab === "stages" && (
+                              <>
+                                <div className="cms-event-field-section">
+                                  <EventStagesEditor
+                                    data={record.data}
+                                    disabled={busy}
+                                    onChange={(data) => updateRecord({ ...record, data })}
+                                    issues={
+                                      saveAttempted
+                                        ? [
+                                            ...new Set(
+                                              [
+                                                "currentStage",
+                                                ...eventStagesFor(record.data).map(
+                                                  (stage) => stage.dateKey,
+                                                ),
+                                                ...eventStagesFor(record.data).map(
+                                                  (stage) => stage.timeKey,
+                                                ),
+                                              ].flatMap((key) =>
+                                                recordIssues(record, preview, key),
+                                              ),
+                                            ),
+                                          ]
+                                        : []
+                                    }
+                                  />
+                                </div>
+                              </>
+                            )}
+                            {activeEventTab === "winners" && (
+                              <EventWinnersEditor
+                                record={{
+                                  ...record,
+                                  data: {
+                                    ...record.data,
+                                    winnersJson: JSON.stringify({
+                                      data: {},
+                                      ...readEventWinners(record.data.winnersJson),
+                                      visible: true,
+                                    }),
+                                  },
+                                }}
+                                records={availableRecords}
+                                preview={preview}
+                                disabled={busy}
+                                onChange={(value) =>
+                                  updateRecord({
+                                    ...record,
+                                    data: { ...record.data, winnersJson: value },
+                                  })
+                                }
+                                onBusy={setBusy}
+                                onNotice={setNotice}
+                              />
+                            )}
                           </div>
-                          <div className="cms-event-field-section">
-                            {fields
-                              .filter((field) => field.key.startsWith("description"))
-                              .map(renderField)}
-                          </div>
-                          {fields
-                            .filter(
-                              (field) =>
-                                field.type === "image" &&
-                                eventFieldAvailable(field.key, record.data),
-                            )
-                            .map((field) => (
-                              <div className="cms-event-field-section" key={field.key}>
-                                {renderField(field)}
-                              </div>
-                            ))}
-                          <div className="cms-event-field-section">{renderPublishing()}</div>
                         </div>
                       ) : kind === "pantheon" ? (
                         <div className="cms-achievement-editor-card cms-field-wide">
@@ -1241,7 +1622,6 @@ export default function AdminClient({
                               .filter((field) => field.key === "groupPhotoUrl")
                               .map(renderField)}
                           </div>
-                          <div className="cms-achievement-publicity">{renderPublishing()}</div>
                         </div>
                       ) : kind === "settings" ? (
                         <div className="cms-social-editor-card cms-field-wide">
@@ -1255,9 +1635,6 @@ export default function AdminClient({
                         fields.map(renderField)
                       )}
                     </div>
-                    {!["news", "sponsors", "team", "events", "pantheon", "settings"].includes(
-                      kind,
-                    ) && renderPublishing()}
                     {saveAttempted && issues.length > 0 && (
                       <p id="cms-validation" className="cms-required-hint" role="alert">
                         {kind === "news"
@@ -1267,45 +1644,7 @@ export default function AdminClient({
                           : formatAdminIssues(issues, interfaceLanguage)}
                       </p>
                     )}
-                    <div className="cms-actions">
-                      <button
-                        className="cms-primary"
-                        type="submit"
-                        disabled={busy || Boolean(unchanged)}
-                        aria-disabled={busy || issues.length > 0}
-                        aria-describedby={
-                          saveAttempted && issues.length ? "cms-validation" : undefined
-                        }
-                      >
-                        {busy
-                          ? t("Збереження…")
-                          : isPage
-                            ? t("Зберегти обидві мови")
-                            : t("Зберегти")}
-                      </button>
-                      <button type="button" disabled={busy} onClick={() => closeEditor()}>
-                        {["news", "sponsors", "team", "events", "pantheon", "settings"].includes(
-                          kind,
-                        )
-                          ? t("Скасувати")
-                          : t("До списку")}
-                      </button>
-                      {record.id !== 0 && (
-                        <DeleteContentButton
-                          record={record}
-                          name={
-                            record.kind === "team"
-                              ? memberName(record.data as Partial<Member>)
-                              : String(record.data.titleUk || record.data.name || label)
-                          }
-                          preview={preview}
-                          workspace={workspace}
-                          disabled={busy}
-                          onBusyChange={setBusy}
-                          onDeleted={(next) => handleDeleted(record, next)}
-                        />
-                      )}
-                    </div>
+                    {!hasStickyEditor && <div className="cms-actions">{renderEditorActions()}</div>}
                   </fieldset>
                 </form>
               )}

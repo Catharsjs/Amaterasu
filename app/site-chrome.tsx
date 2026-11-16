@@ -23,7 +23,7 @@ import { BrandWordmark } from "./brand-wordmark";
 
 const chromeCopy = {
   uk: {
-    nav: ["Події", "Новини", "Пантеон", "Партнери", "Про нас"],
+    nav: ["Події", "Новини", "Партнери", "Про нас"],
     login: "Увійти",
     profile: "Профіль",
     console: "Адмінпанель",
@@ -32,7 +32,7 @@ const chromeCopy = {
     mobile: "Меню",
   },
   en: {
-    nav: ["Events", "News", "Pantheon", "Partners", "About"],
+    nav: ["Events", "News", "Partners", "About"],
     login: "Sign in",
     profile: "Profile",
     console: "Admin panel",
@@ -272,10 +272,8 @@ export function SiteHeader({
                   : index === 1
                     ? "/news"
                     : index === 2
-                      ? "/pantheon"
-                      : index === 3
-                        ? "/partners"
-                        : "/about"
+                      ? "/partners"
+                      : "/about"
               }
               scroll={false}
               onNavigate={navigate}
@@ -348,7 +346,7 @@ export function SiteFooter() {
       <Brand />
       <div className="socials">
         {content
-          .filter((r) => r.kind === "settings" && r.data.name !== "Contact")
+          .filter((r) => r.kind === "settings" && r.visible && r.data.name !== "Contact")
           .map((r) => ({
             name: String(r.data.name),
             href: String(r.data.url),

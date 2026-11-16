@@ -1,6 +1,7 @@
 import { getDb } from "../../../../db";
 import { gameProfiles } from "../../../../db/schema";
 import { getCurrentUser } from "../../../lib/auth";
+import { hasValidRequestOrigin } from "../../../lib/request-origin";
 
 type FaceitPlayer = {
   player_id: string;
@@ -10,11 +11,14 @@ type FaceitPlayer = {
 };
 
 export async function POST(request: Request) {
+  if (!hasValidRequestOrigin(request))
+    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
   try {
     const identity = await getCurrentUser();
     if (!identity) return Response.json({ error: "Потрібно увійти." }, { status: 401 });
-    const { identifier } = (await request.json()) as { identifier?: string };
-    const nickname = identifier?.trim().slice(0, 40) || "";
+    const body = await request.json().catch(() => null);
+    const nickname =
+      typeof body?.identifier === "string" ? body.identifier.trim().slice(0, 40) : "";
     if (!nickname) return Response.json({ error: "Вкажіть нікнейм FACEIT." }, { status: 400 });
     const apiKey = process.env.FACEIT_API_KEY;
     if (!apiKey)

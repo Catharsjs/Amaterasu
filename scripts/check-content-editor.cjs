@@ -24,6 +24,7 @@ let nicknameConflict = false;
 const navigations = [];
 const mediaWrites = [];
 const fakeEventRegistrations = { id: "id", eventKey: "eventKey" };
+const removedAvatars = [];
 let adminUrl = "/admin/news";
 const adminHistory = [adminUrl];
 const pushAdmin = (url) => {
@@ -250,6 +251,10 @@ function load(file) {
     if (name === "node:fs/promises")
       return {
         mkdir: async () => {},
+        rename: async () => {},
+        unlink: async (filename) => {
+          removedAvatars.push(filename);
+        },
         writeFile: async (filename, data) => {
           mediaWrites.push({ filename, size: data.length });
         },
@@ -458,7 +463,12 @@ const adminLocale = load("app/admin/admin-i18n.ts");
 const geometry = load("app/admin/crop-geometry.ts");
 const dates = load("app/admin/date-field.tsx");
 const { EventStagesEditor } = load("app/admin/event-stages-editor.tsx");
-let stageDraft = { name: "Keep this title", currentStage: "announcement", stageFinalDate: "" };
+let stageDraft = {
+  name: "Keep this title",
+  dateMode: "scheduled",
+  currentStage: "announcement",
+  stageFinalDate: "",
+};
 const renderStages = () =>
   EventStagesEditor({
     data: stageDraft,
@@ -467,6 +477,7 @@ const renderStages = () =>
     },
   });
 let stageTree = renderStages();
+assert.ok(all(stageTree, (n) => n.type === dates.DateField).every((node) => node.props.required));
 assert.equal(all(stageTree, (n) => n.type === "input" && n.props.type === "radio").length, 5);
 all(stageTree, (n) => n.type === "input" && n.props.value === "playoffs")[0].props.onChange();
 stageTree = renderStages();
@@ -508,6 +519,15 @@ assert.equal(all(stageTree, (n) => n.type === dates.DateField).length, 0);
 const soonStageFields = all(stageTree, (n) => n.type === "input" && n.props.type === "text");
 assert.equal(soonStageFields.length, 5);
 assert.ok(soonStageFields.every((n) => n.props.value === "Незабаром" && n.props.readOnly));
+const pendingStageChoices = all(stageTree, (n) => n.type === "input" && n.props.type === "radio");
+assert.equal(pendingStageChoices.find((n) => n.props.checked).props.value, "announcement");
+assert.ok(
+  pendingStageChoices
+    .filter((n) => n.props.value !== "announcement")
+    .every((n) => n.props.disabled),
+);
+assert.ok(!pendingStageChoices.find((n) => n.props.value === "announcement").props.disabled);
+pendingStageChoices.find((n) => n.props.value === "registration").props.onChange();
 assert.equal(
   JSON.stringify(stageDraft),
   soonStageData,
@@ -657,12 +677,12 @@ assert.equal(permissions.canViewMembers("admin"), true);
 assert.equal(
   all(sidebar.AdminSidebar({ section: "news", role: "editor" }), (node) => node.type === "button")
     .length,
-  3,
+  2,
 );
 assert.equal(
   all(sidebar.AdminSidebar({ section: "news", role: "admin" }), (node) => node.type === "button")
     .length,
-  8,
+  7,
 );
 assert.equal(
   all(
@@ -718,7 +738,8 @@ assert.equal(
   1,
 );
 assert.equal(
-  all(advertisingTree, (node) => node.props.className === "cms-advertising-editor-card").length,
+  all(advertisingTree, (node) => node.props.className?.includes("cms-advertising-editor-card"))
+    .length,
   1,
 );
 assert.equal(
@@ -735,6 +756,36 @@ assert.equal(
   true,
 );
 assert.equal(all(advertisingTree, (node) => node.type === Admin)[0].props.hideActions, true);
+assert.equal(all(advertisingTree, (node) => node.props.role === "tab").length, 2);
+const renderAdvertisingTabs = () => {
+  cursor = 0;
+  return Advertising({
+    role: "owner",
+    preview: true,
+    route: { section: "advertising", mode: "new" },
+  });
+};
+const panel = (tree, key) => all(tree, (node) => node.props.id === `advertising-panel-${key}`)[0];
+assert.equal(panel(advertisingTree, "slider").props.hidden, false);
+assert.equal(panel(advertisingTree, "socials").props.hidden, true);
+all(advertisingTree, (node) => node.props.id === "advertising-tab-socials")[0].props.onClick();
+advertisingTree = renderAdvertisingTabs();
+assert.equal(panel(advertisingTree, "slider").props.hidden, true);
+assert.equal(panel(advertisingTree, "socials").props.hidden, false);
+assert.equal(
+  all(advertisingTree, (node) => node.type === sliderEditor.PartnerSliderEditor).length,
+  1,
+  "Keep the slider editor mounted when switching to social links",
+);
+all(advertisingTree, (node) => node.props.id === "advertising-tab-slider")[0].props.onClick();
+advertisingTree = renderAdvertisingTabs();
+assert.equal(panel(advertisingTree, "slider").props.hidden, false);
+assert.equal(all(advertisingTree, (node) => node.type === Admin).length, 1);
+const advertisingToolbar = all(
+  advertisingTree,
+  (node) => node.props.className === "cms-event-editor-toolbar",
+)[0];
+assert.equal(all(advertisingToolbar, (node) => text(node) === "Зберегти").length, 1);
 state = [];
 cursor = 0;
 const embeddedSocialTree = Admin({
@@ -768,12 +819,13 @@ assert.equal(
   JSON.stringify(memberList.memberPages(5, 12)),
   JSON.stringify([1, "…", 4, 5, 6, "…", 12]),
 );
-function render() {
+function render(overrides = {}) {
   cursor = 0;
   return Admin({
     owner: false,
     preview: true,
     route: routes.parseAdminRoute(adminUrl.slice(7).split("/")),
+    ...overrides,
   });
 }
 function addMaterial(tree) {
@@ -797,6 +849,9 @@ const event = {
   startTime: "12:00",
   endDate: "2026-10-13",
   endTime: "14:00",
+  stageAnnouncementDate: "2026-10-13",
+  stageRegistrationDate: "2026-10-13",
+  stageRegistrationCloseDate: "2026-10-13",
 };
 assert.doesNotThrow(() => model.validateEventDates(event));
 const rangeNow = new Date("2026-10-14T12:00:00Z");
@@ -832,6 +887,19 @@ const person = {
 };
 const achievementRoster = load("app/lib/cms/achievement-roster.ts");
 const achievementEditor = load("app/admin/achievement-roster-editor.tsx");
+for (const name of [
+  "Іван Player Петренко",
+  'Іван "Player" Петренко',
+  "Іван «Player» Петренко",
+  "Іван “Player” Петренко",
+]) {
+  assert.equal(
+    JSON.stringify(achievementRoster.parseAchievementName(name)),
+    JSON.stringify({ firstName: "Іван", nickname: "Player", lastName: "Петренко" }),
+  );
+}
+assert.equal(achievementRoster.parseAchievementName('Іван "Player').nickname, "");
+assert.equal(achievementRoster.parseAchievementName("Іван Петренко").nickname, "");
 const fivePlayers = Array.from({ length: 5 }, (_, index) => ({
   ...person,
   id: `player-${index + 1}`,
@@ -840,10 +908,43 @@ const fivePlayers = Array.from({ length: 5 }, (_, index) => ({
 const achievementData = {
   name: "Team",
   tournamentUk: "Cup",
-  titleUk: "Winner",
   imageUrl: "/logo.png",
   rosterJson: JSON.stringify(fivePlayers),
 };
+assert.ok(!config.collections.pantheon.fields.some((field) => field.key.startsWith("title")));
+const { withEventStageStatus } = load("app/lib/cms/event-winners.ts");
+for (const [currentStage, status] of [
+  ["announcement", "upcoming"],
+  ["registration", "registration"],
+  ["registration-closed", "registration"],
+  ["playoffs", "live"],
+  ["grand-final", "live"],
+])
+  assert.equal(
+    withEventStageStatus({ currentStage, status: "upcoming" }).status,
+    status,
+    `The ${currentStage} stage determines the event status`,
+  );
+const finalWithWinners = {
+  currentStage: "grand-final",
+  winnersJson: JSON.stringify({ visible: true, data: achievementData }),
+};
+assert.equal(withEventStageStatus(finalWithWinners).status, "finished");
+assert.equal(
+  withEventStageStatus({
+    ...finalWithWinners,
+    winnersJson: JSON.stringify({ visible: true, data: { ...achievementData, rosterJson: "[]" } }),
+  }).status,
+  "live",
+  "Incomplete winners do not finish a tournament",
+);
+assert.equal(
+  withEventStageStatus({
+    ...finalWithWinners,
+    winnersJson: JSON.stringify({ visible: false, data: achievementData }),
+  }).status,
+  "live",
+);
 assert.equal(achievementRoster.achievementRosterIssues("[]").length, 5);
 assert.equal(achievementRoster.achievementRosterIssues(JSON.stringify(fivePlayers)).length, 0);
 assert.equal(
@@ -890,34 +991,34 @@ function renderAchievement() {
   });
 }
 let achievementTree = renderAchievement();
-assert.equal(all(achievementTree, (node) => node.props?.role === "tab").length, 5);
+assert.equal(all(achievementTree, (node) => node.props?.role === "tab").length, 0);
+assert.equal(
+  all(achievementTree, (node) => node.props.className === "cms-achievement-player").length,
+  5,
+);
+assert.equal(all(achievementTree, (node) => node.type === editors.PhotoPicker).length, 5);
 for (let index = 0; index < 5; index++) {
-  all(achievementTree, (node) => node.props?.role === "tab")[index].props.onClick();
+  all(achievementTree, (node) => node.type === "input")[index].props.onChange({
+    target: {
+      value: `First ${String.fromCharCode(65 + index)} "Nickname ${String.fromCharCode(65 + index)}" Last ${String.fromCharCode(65 + index)}`,
+    },
+  });
   achievementTree = renderAchievement();
-  for (let field = 0; field < 3; field++) {
-    all(achievementTree, (node) => node.type === "input")[field].props.onChange({
-      target: {
-        value: ["First", "Nickname", "Last"][field] + " " + String.fromCharCode(65 + index),
-      },
-    });
-    achievementTree = renderAchievement();
-  }
-  all(achievementTree, (node) => node.type === editors.PhotoPicker)[0].props.onChange(
+  all(achievementTree, (node) => node.type === editors.PhotoPicker)[index].props.onChange(
     `/player-${index}.jpg`,
   );
   achievementTree = renderAchievement();
   assert.equal(
-    all(
-      achievementTree,
-      (node) => node.props?.role === "tab" && node.props.className.includes("is-complete"),
-    ).length,
-    index + 1,
+    achievementRoster.achievementSlots(achievementValue)[index].imageUrl,
+    `/player-${index}.jpg`,
   );
 }
 assert.equal(achievementRoster.achievementRosterIssues(achievementValue, true).length, 0);
-all(achievementTree, (node) => node.props?.role === "tab")[0].props.onClick();
 achievementTree = renderAchievement();
-assert.equal(all(achievementTree, (node) => node.type === "input")[0].props.value, "First A");
+assert.equal(
+  all(achievementTree, (node) => node.type === "input")[0].props.value,
+  'First A "Nickname A" Last A',
+);
 assert.equal(
   achievementRoster.achievementSlots(
     JSON.stringify([...fivePlayers, { ...person, id: "coach", roleEn: "Coach" }]),
@@ -938,12 +1039,10 @@ assert.equal(
   ).length,
   5,
 );
-all(achievementTree, (node) => node.props?.role === "tab")[0].props.onKeyDown({
-  key: "ArrowLeft",
-  preventDefault: () => {},
-});
-achievementTree = renderAchievement();
-assert.equal(all(achievementTree, (node) => node.type === "input")[0].props.value, "First E");
+assert.equal(
+  all(achievementTree, (node) => node.type === "input")[4].props.value,
+  'First E "Nickname E" Last E',
+);
 state = [];
 cursor = 0;
 assert.equal(model.readRoster(model.validateRoster(JSON.stringify([person]))).length, 1);
@@ -1212,11 +1311,11 @@ assert.equal(
 function saveButton(tree) {
   return all(tree, (n) => n.type === "button" && n.props.type === "submit")[0];
 }
-assert.equal(saveButton(tree).props["aria-disabled"], true);
+assert.equal(saveButton(tree).props["aria-disabled"], false);
 assert.equal(all(tree, (n) => n.props.className === "cms-required-hint").length, 0);
 assert.equal(
   all(tree, (n) => n.type === "button" && n.props.type === "submit")[0].props["aria-disabled"],
-  true,
+  false,
 );
 all(tree, (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
 tree = render();
@@ -1234,12 +1333,17 @@ assert.ok(
 );
 all(tree, (n) => n.type === editors.PhotoPicker)[0].props.onChange("/assets/test.jpg");
 tree = render();
-const writingCard = all(tree, (n) => n.props.className === "cms-news-text-card cms-field-wide")[0];
+const writingCard = all(tree, (n) => n.props.id === "news-editor-panel-general")[0];
 assert.equal(all(writingCard, (n) => n.type === "button" && n.key === "en").length, 0);
 assert.equal(all(writingCard, (n) => n.type === textEditor.NewsTitleField).length, 1);
 assert.equal(all(writingCard, (n) => n.type === textEditor.NewsDescriptionEditor).length, 1);
 assert.equal(all(tree, (n) => n.props.className === "cms-translation").length, 0);
 all(tree, (n) => n.type === textEditor.NewsTitleField)[0].props.onChange("News draft");
+tree = render();
+all(
+  all(tree, (node) => node.key === "category")[0],
+  (node) => node.type === "select",
+)[0].props.onChange({ target: { value: "amaterasu" } });
 tree = render();
 all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.onChange("News body");
 tree = render();
@@ -1314,7 +1418,7 @@ assert.equal(all(tree, (n) => n.props.className === "cms-event-dates").length, 0
 const eventTypeField = all(tree, (n) => n.type === "label" && n.key === "eventType")[0];
 assert.deepEqual(
   all(eventTypeField, (n) => n.type === "option").map((node) => node.props.value),
-  ["tournament", "pubstomp"],
+  ["", "tournament", "pubstomp"],
 );
 assert.equal(all(tree, (n) => n.type === "label" && n.key === "name").length, 1);
 for (const key of [
@@ -1330,7 +1434,7 @@ for (const key of [
 const participantField = all(tree, (n) => n.type === "label" && n.key === "participantCount")[0];
 assert.deepEqual(
   all(participantField, (n) => n.type === "option").map((n) => n.props.value),
-  ["4", "8", "12", "16", "32", "64"],
+  ["", "4", "8", "12", "16", "32", "64"],
 );
 all(eventTypeField, (n) => n.type === "select")[0].props.onChange({
   target: { value: "pubstomp" },
@@ -1344,7 +1448,13 @@ assert.equal(
   "Pubstomps use stage dates instead of duplicate calendar fields",
 );
 assert.equal(all(tree, (n) => n.props.className === "cms-event-dates").length, 0);
+assert.equal(all(tree, (n) => n.type === EventStagesEditor).length, 0);
+assert.equal(all(tree, (n) => n.props.id === "event-editor-tab-winners").length, 0);
+all(tree, (n) => n.props.id === "event-editor-tab-stages")[0].props.onClick();
+tree = render();
 assert.equal(all(tree, (n) => n.type === EventStagesEditor).length, 1);
+all(tree, (n) => n.props.id === "event-editor-tab-general")[0].props.onClick();
+tree = render();
 for (const key of [
   "prize",
   "currency",
@@ -1360,12 +1470,61 @@ all(
   (n) => n.type === "select",
 )[0].props.onChange({ target: { value: "tournament" } });
 tree = render();
+assert.equal(all(tree, (n) => n.props.id === "event-editor-tab-winners").length, 1);
+assert.equal(all(tree, (n) => n.props.id === "event-editor-tab-winners")[0].props.disabled, true);
+all(tree, (n) => n.props.id === "event-editor-tab-winners")[0].props.onClick();
+tree = render();
+assert.equal(all(tree, (n) => n.props.id === "event-editor-panel-winners").length, 0);
+all(tree, (n) => n.props.id === "event-editor-tab-stages")[0].props.onClick();
+tree = render();
+const winnerStageEditor = all(tree, (n) => n.type === EventStagesEditor)[0];
+winnerStageEditor.props.onChange({
+  ...winnerStageEditor.props.data,
+  dateMode: "scheduled",
+  currentStage: "grand-final",
+});
+assert.equal(state[0].drafts["events:new"].data.status, "live");
+tree = render();
+assert.equal(all(tree, (n) => n.props.id === "event-editor-tab-winners")[0].props.disabled, false);
+const beforeViewingWinners = JSON.stringify(state[0].drafts);
+all(tree, (n) => n.props.id === "event-editor-tab-winners")[0].props.onClick();
+tree = render();
+assert.equal(
+  all(tree, (n) => n.type === load("app/admin/event-winners-editor.tsx").EventWinnersEditor).length,
+  1,
+);
+assert.equal(
+  JSON.stringify(state[0].drafts),
+  beforeViewingWinners,
+  "Opening the winners tab does not create or publish winners",
+);
+all(
+  tree,
+  (n) => n.type === load("app/admin/event-winners-editor.tsx").EventWinnersEditor,
+)[0].props.onChange(finalWithWinners.winnersJson);
+assert.equal(state[0].drafts["events:new"].data.status, "finished");
+tree = render();
+all(
+  tree,
+  (n) => n.type === load("app/admin/event-winners-editor.tsx").EventWinnersEditor,
+)[0].props.onChange("");
+assert.equal(state[0].drafts["events:new"].data.status, "live");
+winnerStageEditor.props.onChange({
+  ...state[0].drafts["events:new"].data,
+  currentStage: "playoffs",
+});
+tree = render();
+assert.equal(all(tree, (n) => n.props.id === "event-editor-tab-winners")[0].props.disabled, true);
+assert.equal(all(tree, (n) => n.props.id === "event-editor-panel-winners").length, 0);
+assert.equal(all(tree, (n) => n.props.id === "event-editor-panel-stages").length, 1);
+all(tree, (n) => n.props.id === "event-editor-tab-general")[0].props.onClick();
+tree = render();
 const currencyField = all(
   tree,
   (n) => n.key === "currency" && typeof n.props.onChange === "function",
 )[0];
 assert.ok(currencyField);
-assert.equal(currencyField.props.value, "USD");
+assert.equal(currencyField.props.value, "");
 currencyField.props.onChange("EUR");
 tree = render();
 assert.equal(state[0].drafts["events:new"].data.currency, "EUR");
@@ -1415,12 +1574,14 @@ assert.equal(all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].pr
 assert.equal(all(tree, (n) => n.type === textEditor.NewsTitleField)[0].props.value, "");
 assert.equal(all(tree, (n) => n.type === editors.PhotoPicker)[0].props.value, "");
 assert.equal(
-  all(tree, (n) => n.type === "input" && n.props.type === "checkbox")[0].props.checked,
+  all(tree, (n) => n.props.className === "cms-primary cms-publication-toggle")[0].props[
+    "data-published"
+  ],
   false,
 );
 assert.equal(
   all(tree, (n) => n.type === "button" && n.props.type === "submit")[0].props["aria-disabled"],
-  true,
+  false,
 );
 state[0] = uncancelledWorkspace;
 tree = render();
@@ -1530,6 +1691,7 @@ const partnerRecord = {
   kind: "sponsors",
   data: {
     name: "Partner",
+    status: "official",
     imageUrl: "/assets/main.png",
     url: "https://example.com",
     header: true,
@@ -1605,6 +1767,9 @@ assert.equal(config.collections.news.fields.length, 7);
       status: "registration",
       ...event,
       startDate: "1006-01-01",
+      stageAnnouncementDate: "1006-01-01",
+      stageRegistrationDate: "1006-01-01",
+      stageRegistrationCloseDate: "1006-01-01",
       descriptionUk: "Description",
     }),
   );
@@ -1629,9 +1794,26 @@ assert.equal(config.collections.news.fields.length, 7);
       status: "registration",
       ...event,
       descriptionUk: "Description",
+      winnersJson: JSON.stringify({ visible: true, data: achievementData }),
     }),
   );
   assert.equal(response.status, 200);
+  assert.equal(writes.length, 2);
+  assert.equal(JSON.parse(writes[1].values.data.winnersJson).data.name, achievementData.name);
+  assert.equal(writes[1].values.data.status, "finished", "The server finishes events with winners");
+  response = await api.POST(
+    request("events", {
+      name: "Invalid winners",
+      status: "registration",
+      ...event,
+      descriptionUk: "Description",
+      winnersJson: JSON.stringify({
+        visible: true,
+        data: { ...achievementData, rosterJson: "[]" },
+      }),
+    }),
+  );
+  assert.equal(response.status, 400, "Tournament winners must have a complete five-player roster");
   assert.equal(writes.length, 2);
   response = await api.POST(request("pantheon", achievementData));
   assert.equal(response.status, 200);
@@ -1806,13 +1988,13 @@ assert.equal(config.collections.news.fields.length, 7);
   assert.equal(all(tree, (n) => n.type === textEditor.NewsDescriptionEditor).length, 1);
   assert.equal(all(tree, (n) => n.props.className === "cms-publishing").length, 0);
   const partnerControl = (key) =>
-    all(
-      all(tree, (n) => n.type === "label" && n.key === key)[0],
-      (n) => n.type === "input" || n.type === "select",
-    )[0];
+    all(all(tree, (n) => n.key === key)[0], (n) => n.type === "input" || n.type === "select")[0];
   partnerControl("name").props.onChange({ target: { value: "Partner test" } });
   tree = render();
-  partnerControl("status").props.onChange({ target: { value: "technical" } });
+  all(
+    tree,
+    (node) => node.key === "status" && typeof node.props.onChange === "function",
+  )[0].props.onChange("technical");
   tree = render();
   partnerControl("url").props.onChange({ target: { value: "https://example.com" } });
   tree = render();
@@ -1822,12 +2004,8 @@ assert.equal(config.collections.news.fields.length, 7);
     "**Partner** description",
   );
   tree = render();
-  partnerControl("partnerPage").props.onChange({ target: { checked: false } });
-  tree = render();
   assert.equal(state[0].drafts["sponsors:new"].visible, false);
-  partnerControl("partnerPage").props.onChange({ target: { checked: true } });
-  tree = render();
-  assert.equal(state[0].drafts["sponsors:new"].visible, true);
+  assert.equal(all(tree, (n) => n.type === "input" && n.props.type === "checkbox").length, 0);
   assert.equal(saveButton(tree).props["aria-disabled"], false);
   assert.equal(crop.imagePresets.partner.width, 600);
   assert.equal(crop.imagePresets.partner.height, 300);
@@ -1844,10 +2022,10 @@ assert.equal(config.collections.news.fields.length, 7);
     )[0].props.text,
     "**Partner** description",
   );
-  all(tree, (n) => n.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
+  all(tree, (n) => n.props.className === "cms-primary cms-publication-toggle")[0].props.onClick();
   await new Promise((resolve) => setImmediate(resolve));
   tree = render();
-  assert.equal(adminUrl, "/admin/partners");
+  assert.equal(adminUrl, "/admin/partners/new", "Publishing a new entry keeps its editor open");
   const savedPartner = state[0].savedRecords.find((row) => row.kind === "sponsors");
   assert.equal(savedPartner.data.status, "technical");
   assert.equal(savedPartner.data.header, false);
@@ -1855,6 +2033,35 @@ assert.equal(config.collections.news.fields.length, 7);
   assert.equal(savedPartner.data.sliderImageUrl, "");
   assert.equal(savedPartner.visible, true);
   assert.equal(savedPartner.data.descriptionUk, "**Partner** description");
+  assert.equal(state[0].drafts["sponsors:new"].id, savedPartner.id);
+  for (const visible of [false, true]) {
+    all(tree, (n) => n.props.className === "cms-primary cms-publication-toggle")[0].props.onClick();
+    await new Promise((resolve) => setImmediate(resolve));
+    tree = render();
+    assert.equal(adminUrl, "/admin/partners/new");
+    const saved = state[0].savedRecords.filter((row) => row.kind === "sponsors");
+    assert.equal(saved.length, 1, "Repeated publication toggles must not duplicate new entries");
+    assert.equal(saved[0].visible, visible);
+  }
+  adminUrl = `/admin/partners/${savedPartner.id}/edit`;
+  tree = render();
+  assert.equal(saveButton(tree).props.disabled, false, "Save stays available without changes");
+  partnerControl("name").props.onChange({ target: { value: "Unsaved partner name" } });
+  tree = render();
+  all(tree, (n) => n.props.className === "cms-primary cms-publication-toggle")[0].props.onClick();
+  await new Promise((resolve) => setImmediate(resolve));
+  tree = render();
+  const hiddenPartner = state[0].savedRecords.find((row) => row.id === savedPartner.id);
+  assert.equal(hiddenPartner.visible, false);
+  assert.equal(hiddenPartner.data.name, "Partner test", "Hide does not save pending edits");
+  assert.equal(partnerControl("name").props.value, "Unsaved partner name");
+  assert.equal(adminUrl, `/admin/partners/${savedPartner.id}/edit`);
+  all(tree, (n) => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  tree = render();
+  const updatedPartner = state[0].savedRecords.find((row) => row.id === savedPartner.id);
+  assert.equal(updatedPartner.visible, false, "Save preserves hidden visibility");
+  assert.equal(updatedPartner.data.name, "Unsaved partner name");
   response = await api.POST(
     request("sponsors", {
       name: "Partner",
@@ -1881,7 +2088,7 @@ assert.equal(config.collections.news.fields.length, 7);
     all(tree, (node) => node.type === "button" && node.props.type === "submit")[0].props[
       "aria-disabled"
     ],
-    true,
+    false,
   );
   all(tree, (node) => node.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
   await new Promise((resolve) => setImmediate(resolve));
@@ -1936,9 +2143,20 @@ assert.equal(config.collections.news.fields.length, 7);
     assert.ok(frame(empty));
     assert.ok(frame(selected));
     assert.deepEqual(frame(empty).props.style, frame(selected).props.style);
-    assert.equal(all(empty, (n) => n.type === "input" && !n.props.hidden).length, 1);
+    assert.equal(all(empty, (n) => n.type === "input" && !n.props.hidden).length, 0);
     assert.equal(all(selected, (n) => n.type === "input" && !n.props.hidden).length, 0);
     assert.equal(all(selected, (n) => n.type === "img").length, 1);
+    let uploadClicks = 0;
+    all(empty, (n) => n.type === "input" && n.props.type === "file")[0].props.ref.current = {
+      click: () => {
+        uploadClicks++;
+      },
+    };
+    all(
+      empty,
+      (n) => n.type === "button" && n.props.className === "cms-pick-file",
+    )[0].props.onClick();
+    assert.equal(uploadClicks, 1, "Every image preset keeps file upload without a URL field");
   }
   state = [];
   cursor = 0;
@@ -2227,11 +2445,11 @@ assert.equal(config.collections.news.fields.length, 7);
   assert.equal((await registerApi.POST(registrationRequest(profileData))).status, 409);
   nicknameConflict = false;
   const sliderApi = load("app/api/admin/partner-slider/route.ts");
-  const sliderRequest = (slots, publish = false) =>
+  const sliderRequest = (slots, publish = false, hide = false) =>
     new Request("http://localhost:3000/api/admin/partner-slider", {
       method: "POST",
       headers: { origin: "http://localhost:3000", "Content-Type": "application/json" },
-      body: JSON.stringify({ slots, publish }),
+      body: JSON.stringify({ slots, publish, hide }),
     });
   for (const identity of [
     null,
@@ -2302,6 +2520,15 @@ assert.equal(config.collections.news.fields.length, 7);
     ),
     false,
   );
+  const hiddenResponse = await sliderApi.POST(sliderRequest(autoSlots, false, true));
+  assert.equal(hiddenResponse.status, 200);
+  const hiddenRecord = (await hiddenResponse.json()).record;
+  assert.equal(hiddenRecord.data.publish, false);
+  assert.equal(
+    sliderModel.publishedSliderSlots(hiddenRecord.data).every((slot) => slot.type === "empty"),
+    true,
+  );
+  assert.equal((await sliderApi.POST(sliderRequest(autoSlots, true, true))).status, 400);
   sliderDbRecords = null;
   state = [];
   sliderTree = renderSliderEditor();
@@ -2326,17 +2553,32 @@ assert.equal(config.collections.news.fields.length, 7);
     (node) => node.type === "button" && text(node) === "Редагувати слайдер",
   )[0].props.onClick();
   sliderTree = renderSliderEditor();
+  all(sliderTree, (node) => node.type === "select")[0].props.onChange({ target: { value: "0" } });
+  sliderTree = renderSliderEditor();
   all(sliderTree, (node) => node.type === editors.PhotoPicker)[0].props.onChange(
     "/preview-custom.png",
   );
   sliderTree = renderSliderEditor();
   all(
     sliderTree,
-    (node) => node.type === "input" && node.props.type === "checkbox",
-  )[0].props.onChange({ target: { checked: true } });
-  sliderTree = renderSliderEditor();
-  all(sliderTree, (node) => node.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
+    (node) => node.props.className === "cms-primary cms-publication-toggle",
+  )[0].props.onClick();
   await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(
+    JSON.stringify(sliderModel.publishedSliderSlots(sliderSaved.data)).includes(
+      "/preview-custom.png",
+    ),
+    false,
+  );
+  assert.equal(sliderSaved.data.publish, true);
+  assert.equal(
+    state[0].drafts["partner-slider:new"].data.slotsJson.includes("/preview-custom.png"),
+    true,
+  );
+  sliderTree = renderSliderEditor();
+  all(sliderTree, (node) => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sliderSaved.data.publish, true, "Saving slider edits keeps publication unchanged");
   assert.equal(
     JSON.stringify(sliderModel.publishedSliderSlots(sliderSaved.data)).includes(
       "/preview-custom.png",
@@ -3003,6 +3245,68 @@ assert.equal(config.collections.news.fields.length, 7);
     200,
     "Article images retain their original proportions",
   );
+  const avatarApi = load("app/api/profile/avatar/route.ts");
+  const gameApis = [load("app/api/games/cs2/route.ts"), load("app/api/games/dota2/route.ts")];
+  const profileProxyRequest = (body, origin = publicOrigin) =>
+    new Request("http://app:3000/api/profile", {
+      method: "PATCH",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  assert.equal((await profileApi.PATCH(profileProxyRequest(profileData))).status, 200);
+  for (const origin of ["https://foreign.test", "null", ""]) {
+    assert.equal((await profileApi.PATCH(profileProxyRequest(profileData, origin))).status, 403);
+    for (const handler of [avatarApi.POST, ...gameApis.map((api) => api.POST)]) {
+      assert.equal(
+        (
+          await handler(
+            new Request("http://app:3000/api/profile", {
+              method: "POST",
+              headers: { Origin: origin },
+            }),
+          )
+        ).status,
+        403,
+      );
+    }
+  }
+  for (const gameApi of gameApis) {
+    for (const body of [null, {}, { identifier: 12345 }, { identifier: [] }]) {
+      const request = new Request("http://app:3000/api/games/test", {
+        method: "POST",
+        headers: { Origin: publicOrigin, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      assert.equal(
+        (await gameApi.POST(request)).status,
+        400,
+        "Invalid game identifiers must not cause a server error",
+      );
+    }
+  }
+  const avatarRequest = () => {
+    const form = new FormData();
+    form.set(
+      "avatar",
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "avatar.png", { type: "image/png" }),
+    );
+    return new Request("http://app:3000/api/profile/avatar", {
+      method: "POST",
+      headers: { Origin: publicOrigin },
+      body: form,
+    });
+  };
+  authIdentity = { ...authIdentity, avatarKey: "avatars/1.jpg" };
+  nicknameConflict = true;
+  assert.equal((await avatarApi.POST(avatarRequest())).status, 500);
+  assert.equal(
+    removedAvatars.length,
+    0,
+    "A failed database update must preserve the previous avatar",
+  );
+  nicknameConflict = false;
+  assert.equal((await avatarApi.POST(avatarRequest())).status, 200);
+  assert.equal(removedAvatars.length, 1, "Remove the old avatar only after saving its replacement");
   for (const kind of ["news", "team", "sponsors", "events", "pantheon", "settings"]) {
     const validation = await api.POST(
       adminRequest("content", "POST", { kind, data: {}, visible: false, sortOrder: 0 }),
@@ -3204,7 +3508,7 @@ assert.equal(config.collections.news.fields.length, 7);
   );
   state = [];
   cursor = 0;
-  const publishedSliderTree = sliderEditor.PartnerSliderEditor({
+  const publishedSliderProps = {
     records: [
       ...sliderFixtures,
       {
@@ -3223,10 +3527,18 @@ assert.equal(config.collections.news.fields.length, 7);
     preview: true,
     startEditing: true,
     onSaved() {},
+  };
+  let publishedSliderTree = sliderEditor.PartnerSliderEditor(publishedSliderProps);
+  all(publishedSliderTree, (node) => node.type === "select")[0].props.onChange({
+    target: { value: "0" },
   });
+  cursor = 0;
+  publishedSliderTree = sliderEditor.PartnerSliderEditor(publishedSliderProps);
   assert.equal(
-    all(publishedSliderTree, (node) => node.type === "input" && node.props.type === "checkbox")[0]
-      .props.checked,
+    all(
+      publishedSliderTree,
+      (node) => node.props.className === "cms-primary cms-publication-toggle",
+    )[0].props["data-published"],
     true,
   );
   all(publishedSliderTree, (node) => node.type === editors.PhotoPicker)[0].props.onChange(
@@ -3313,9 +3625,13 @@ assert.equal(config.collections.news.fields.length, 7);
     "Adding a block clears the type selection",
   );
   assert.match(text(all(blockTree, (node) => node.type === "header")[0]), /^1\./);
-  all(blockTree, (node) => node.type === "input" && node.props.type === "url")[0].props.onChange({
-    target: { value: "https://example.com/article.png" },
-  });
+  assert.equal(
+    all(blockTree, (node) => node.type === "input" && node.props.type === "url").length,
+    0,
+  );
+  const existingArticle = readNewsDocument(articleBody);
+  existingArticle.blocks[0].imageUrl = "https://example.com/article.png";
+  articleBody = load("app/lib/cms/news-blocks.ts").writeNewsDocument(existingArticle);
   blockTree = renderBlocks();
   all(blockTree, (node) => typeof node.props.onLoad === "function")[0].props.onLoad({
     currentTarget: { naturalWidth: 1200, naturalHeight: 800 },
@@ -3344,6 +3660,404 @@ assert.equal(config.collections.news.fields.length, 7);
   )[0].props.onClick();
   assert.equal(readNewsDocument(articleBody).blocks.length, 1);
   assert.equal(readNewsDocument(articleBody).intro, "Original description");
+  const { EventWinnersEditor } = load("app/admin/event-winners-editor.tsx");
+  state = [];
+  let winnersValue = "";
+  const renderWinners = () => {
+    cursor = 0;
+    return EventWinnersEditor({
+      record: {
+        id: 12,
+        kind: "events",
+        visible: true,
+        sortOrder: 0,
+        updatedAt: "",
+        data: { name: "Test Cup", winnersJson: winnersValue },
+      },
+      records: [],
+      preview: true,
+      disabled: false,
+      onChange: (value) => {
+        winnersValue = value;
+      },
+      onBusy: () => {},
+      onNotice: () => {},
+    });
+  };
+  let winnersTree = renderWinners();
+  assert.equal(
+    all(
+      winnersTree,
+      (node) => node.props.className === "cms-achievement-editor-card cms-field-wide",
+    ).length,
+    0,
+  );
+  assert.equal(
+    all(winnersTree, (node) => node.type === "input" && node.props.type === "checkbox").length,
+    0,
+  );
+  const { EventStagesEditor } = load("app/admin/event-stages-editor.tsx");
+  cursor = 0;
+  const stageWinnerTree = EventStagesEditor({
+    data: { name: "Test Cup", currentStage: "grand-final" },
+    onChange: () => {},
+  });
+  assert.equal(
+    all(stageWinnerTree, (node) => node.type === "button").length,
+    0,
+    "Stage cards no longer create winners",
+  );
+  state = [];
+  adminUrl = "/admin/events/701/edit";
+  render();
+  const incompleteEvent = {
+    id: 701,
+    kind: "events",
+    visible: false,
+    sortOrder: 0,
+    updatedAt: "",
+    data: {
+      ...Object.fromEntries(
+        config.collections.events.fields.map((field) => [field.key, field.defaultValue ?? ""]),
+      ),
+      name: "Completed cup",
+      location: "Online",
+      status: "finished",
+      currentStage: "grand-final",
+      prize: "1000",
+      descriptionUk: "Tournament description",
+      winnersJson: JSON.stringify({
+        visible: true,
+        data: {
+          ...achievementData,
+          rosterJson: JSON.stringify(
+            fivePlayers.map((member) => ({ ...member, nickname: "", lastName: "" })),
+          ),
+        },
+      }),
+    },
+  };
+  const completedEvent = {
+    ...incompleteEvent,
+    data: {
+      ...incompleteEvent.data,
+      bannerUrl: "/completed-banner.png",
+      stageAnnouncementDate: "2026-11-12",
+      stageRegistrationDate: "2026-11-13",
+      stageRegistrationCloseDate: "2026-11-14",
+      stagePlayoffsDate: "2026-11-15",
+      stageFinalDate: "2026-11-16",
+      winnersJson: JSON.stringify({ visible: true, data: achievementData }),
+    },
+  };
+  assert.ok(model.recordIssues(incompleteEvent, true).length > 0);
+  assert.equal(model.recordIssues(completedEvent, true).length, 0);
+  state[0] = {
+    ...state[0],
+    savedRecords: [incompleteEvent],
+    drafts: { "events:701": completedEvent },
+  };
+  tree = render({ returnToEvent: true });
+  all(
+    tree,
+    (node) => node.props.className === "cms-primary cms-publication-toggle",
+  )[0].props.onClick();
+  await new Promise((resolve) => setImmediate(resolve));
+  const publishedEvent = state[0].savedRecords.find((row) => row.id === 701);
+  assert.equal(publishedEvent.visible, true, "Publish validates the completed editor draft");
+  assert.equal(publishedEvent.data.bannerUrl, completedEvent.data.bannerUrl);
+  assert.equal(publishedEvent.data.stageFinalDate, completedEvent.data.stageFinalDate);
+  assert.equal(publishedEvent.data.winnersJson, completedEvent.data.winnersJson);
+  assert.equal(state[0].drafts["events:701"].visible, true);
+  assert.equal(adminUrl, "/admin/events/701/edit", "Publishing keeps the event editor open");
+  tree = render({ returnToEvent: true });
+  const navigationCount = adminHistory.length;
+  all(
+    tree,
+    (node) => node.props.className === "cms-primary cms-publication-toggle",
+  )[0].props.onClick();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state[0].savedRecords.find((row) => row.id === 701).visible, false);
+  assert.equal(adminHistory.length, navigationCount, "Hiding does not navigate");
+  state = [];
+  adminUrl = "/admin/events/new";
+  render({ preview: false });
+  state[4] = true;
+  state[0] = {
+    ...state[0],
+    drafts: { "events:new": { ...completedEvent, id: 0 } },
+  };
+  const previousFetch = testFetch;
+  let persistedEvent;
+  const postedIds = [];
+  testFetch = async (url, options) => {
+    assert.equal(url, "/api/admin/content");
+    if (options.method === "POST") {
+      const body = JSON.parse(options.body);
+      postedIds.push(body.id);
+      persistedEvent = { ...body, id: body.id || 801, updatedAt: "" };
+      return Response.json({ ok: true, id: persistedEvent.id });
+    }
+    return Response.json({ records: persistedEvent ? [persistedEvent] : [] });
+  };
+  const productionNavigationCount = adminHistory.length;
+  for (const visible of [true, false, true]) {
+    tree = render({ preview: false });
+    all(
+      tree,
+      (node) => node.props.className === "cms-primary cms-publication-toggle",
+    )[0].props.onClick();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(persistedEvent.visible, visible);
+    assert.equal(state[0].drafts["events:new"].id, 801);
+    assert.equal(adminHistory.length, productionNavigationCount);
+  }
+  assert.deepEqual(postedIds, [undefined, 801, 801]);
+  testFetch = previousFetch;
+  for (const section of ["news", "sponsors", "team"]) {
+    state = [];
+    cursor = 0;
+    const singleTabProps = {
+      owner: true,
+      preview: true,
+      route: { section, mode: "new" },
+    };
+    let singleTabTree = Admin(singleTabProps);
+    const tabs = all(singleTabTree, (node) => node.props.role === "tab");
+    assert.equal(tabs.length, section === "sponsors" ? 1 : 2);
+    tabs[0].props.onClick();
+    cursor = 0;
+    singleTabTree = Admin(singleTabProps);
+    assert.equal(
+      all(singleTabTree, (node) => node.props.role === "tabpanel" && !node.props.hidden).length,
+      1,
+    );
+    const toolbar = all(
+      singleTabTree,
+      (node) => node.props.className === "cms-event-editor-toolbar",
+    )[0];
+    assert.equal(
+      all(toolbar, (node) => node.type === "button" && node.props.type === "submit").length,
+      1,
+    );
+    assert.equal(
+      all(toolbar, (node) => node.props.className === "cms-primary cms-publication-toggle").length,
+      1,
+    );
+    assert.equal(all(singleTabTree, (node) => node.props.className === "cms-actions").length, 1);
+    if (section === "news") {
+      const general = () =>
+        all(singleTabTree, (node) => node.props.id === "news-editor-panel-general")[0];
+      const blocks = () =>
+        all(singleTabTree, (node) => node.props.id === "news-editor-panel-blocks")[0];
+      assert.equal(
+        all(
+          general(),
+          (node) => node.type === load("app/admin/news-block-editor.tsx").NewsBlockEditor,
+        ).length,
+        0,
+      );
+      all(general(), (node) => node.type === textEditor.NewsDescriptionEditor)[0].props.onChange(
+        "News introduction",
+      );
+      cursor = 0;
+      singleTabTree = Admin(singleTabProps);
+      all(singleTabTree, (node) => node.props.id === "news-editor-tab-blocks")[0].props.onClick();
+      cursor = 0;
+      singleTabTree = Admin(singleTabProps);
+      assert.equal(general().props.hidden, true);
+      assert.equal(blocks().props.hidden, false);
+      const blockEditor = all(
+        blocks(),
+        (node) => node.type === load("app/admin/news-block-editor.tsx").NewsBlockEditor,
+      )[0];
+      const newsDocument = load("app/lib/cms/news-blocks.ts");
+      const document = newsDocument.readNewsDocument(blockEditor.props.value);
+      assert.equal(document.intro, "News introduction");
+      document.blocks.push({
+        id: "test-block",
+        type: "text",
+        text: "Additional content",
+        imageUrl: "",
+      });
+      blockEditor.props.onChange(newsDocument.writeNewsDocument(document));
+      all(singleTabTree, (node) => node.props.id === "news-editor-tab-general")[0].props.onClick();
+      cursor = 0;
+      singleTabTree = Admin(singleTabProps);
+      all(general(), (node) => node.type === textEditor.NewsDescriptionEditor)[0].props.onChange(
+        "Updated introduction",
+      );
+      const savedDocument = newsDocument.readNewsDocument(state[0].drafts["news:new"].data.bodyUk);
+      assert.equal(savedDocument.intro, "Updated introduction");
+      assert.equal(savedDocument.blocks[0].text, "Additional content");
+    }
+    if (section === "team") {
+      const nameRow = all(
+        singleTabTree,
+        (node) => node.props.className === "cms-team-field-section cms-team-name-row",
+      )[0];
+      assert.equal(all(nameRow, (node) => node.type === "input").length, 2);
+      const nameInput = () => all(singleTabTree, (node) => node.props.id === "team-member-name")[0];
+      for (const [text, nickname, lastName] of [
+        ['Іван "Player" Петренко', "Player", "Петренко"],
+        ["Іван Петренко", "", "Петренко"],
+        ['Іван "', "", ""],
+      ]) {
+        nameInput().props.onChange({ target: { value: text } });
+        cursor = 0;
+        singleTabTree = Admin(singleTabProps);
+        assert.equal(nameInput().props.value, text, "Preserve partially typed names");
+        assert.equal(state[0].drafts["team:new"].data.nickname, nickname);
+        assert.equal(state[0].drafts["team:new"].data.lastName, lastName);
+      }
+      nameInput().props.onChange({ target: { value: 'Іван "Player" Петренко' } });
+      cursor = 0;
+      singleTabTree = Admin(singleTabProps);
+      all(
+        all(singleTabTree, (node) => node.key === "roleUk")[0],
+        (node) => node.type === "input",
+      )[0].props.onChange({ target: { value: "Менеджер" } });
+      assert.equal(state[0].drafts["team:new"].data.firstName, "Іван");
+      assert.equal(state[0].drafts["team:new"].data.roleUk, "Менеджер");
+      all(
+        singleTabTree,
+        (node) => node.props.id === "team-editor-tab-biography",
+      )[0].props.onClick();
+      cursor = 0;
+      singleTabTree = Admin(singleTabProps);
+      assert.equal(
+        all(singleTabTree, (node) => node.props.id === "team-editor-panel-card")[0].props.hidden,
+        true,
+      );
+      assert.equal(
+        all(singleTabTree, (node) => node.props.id === "team-editor-panel-biography")[0].props
+          .hidden,
+        false,
+      );
+      all(
+        singleTabTree,
+        (node) => node.type === textEditor.NewsDescriptionEditor && node.key === "bioUk",
+      )[0].props.onChange("**Біографія** учасника");
+      all(singleTabTree, (node) => node.props.id === "team-editor-tab-card")[0].props.onClick();
+      cursor = 0;
+      singleTabTree = Admin(singleTabProps);
+      assert.equal(nameInput().props.value, 'Іван "Player" Петренко');
+      assert.equal(state[0].drafts["team:new"].data.bioUk, "**Біографія** учасника");
+      assert.equal(state[0].drafts["team:new"].data.roleUk, "Менеджер");
+    }
+  }
+  for (const section of ["news", "sponsors", "events"]) {
+    state = [];
+    cursor = 0;
+    const blankEditor = Admin({ owner: true, preview: true, route: { section, mode: "new" } });
+    for (const select of all(
+      blankEditor,
+      (node) => node.type === "select" && !node.props.disabled,
+    )) {
+      assert.equal(select.props.value, "", `${section}: start with no selection`);
+      const placeholder = all(
+        select,
+        (node) => node.type === "option" && node.props.value === "",
+      )[0];
+      assert.equal(text(placeholder), "Вибрати");
+    }
+    for (const select of all(blankEditor, (node) => node.type?.name === "CurrencySelect"))
+      assert.equal(select.props.value, "", `${section}: combined fields start with no selection`);
+  }
+  state = [];
+  const socialActionRef = { current: null };
+  const socialEditorProps = {
+    owner: true,
+    preview: true,
+    embeddedSocials: true,
+    actionsRef: socialActionRef,
+    route: { section: "settings", mode: "list" },
+  };
+  cursor = 0;
+  let socialEditor = Admin(socialEditorProps);
+  all(socialEditor, (node) => node.type === "input")[0].props.onChange({
+    target: { value: "https://discord.gg/new-link" },
+  });
+  cursor = 0;
+  socialEditor = Admin(socialEditorProps);
+  const socialNavigationCount = adminHistory.length;
+  await socialActionRef.current.save(undefined, false);
+  assert.equal(
+    state[0].savedRecords.filter((row) => row.kind === "settings" && !row.visible).length,
+    5,
+  );
+  assert.ok(state[0].drafts["settings:-100"], "Hiding keeps pending link edits");
+  assert.ok(!state[0].savedRecords.some((row) => row.data.name === "Contact"));
+  cursor = 0;
+  Admin(socialEditorProps);
+  await socialActionRef.current.save(undefined, true);
+  assert.equal(state[0].savedRecords.filter((row) => row.visible).length, 5);
+  assert.equal(
+    state[0].savedRecords.find((row) => row.data.name === "Discord").data.url,
+    "https://discord.gg/new-link",
+  );
+  assert.equal(adminHistory.length, socialNavigationCount);
+  state = [];
+  cursor = 0;
+  const advertisingProps = {
+    role: "owner",
+    preview: true,
+    route: { section: "advertising", mode: "new" },
+  };
+  let socialAdvertising = Advertising(advertisingProps);
+  all(socialAdvertising, (node) => node.props.id === "advertising-tab-socials")[0].props.onClick();
+  for (const publication of [false, true]) {
+    cursor = 0;
+    socialAdvertising = Advertising(advertisingProps);
+    const toggle = all(
+      socialAdvertising,
+      (node) => node.props.className === "cms-primary cms-publication-toggle",
+    )[0];
+    assert.equal(toggle.props["data-published"], !publication);
+    const socialProps = all(
+      socialAdvertising,
+      (node) => node.type === Admin && node.props.embeddedSocials,
+    )[0].props;
+    let requested;
+    socialProps.actionsRef.current = {
+      busy: false,
+      save: async (_workspace, value) => {
+        requested = value;
+        socialProps.onSocialRecordsChange(
+          load("app/lib/cms/social-defaults.ts").socialDefaults.map((row) => ({
+            ...row,
+            visible: value,
+          })),
+        );
+        return { ok: true };
+      },
+    };
+    toggle.props.onClick();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(
+      requested,
+      publication,
+      "Social publication works independently of slider actions",
+    );
+  }
+  assert.equal(adminHistory.length, socialNavigationCount);
+  winnersValue = JSON.stringify({ visible: true, data: {} });
+  winnersTree = renderWinners();
+  assert.equal(
+    all(
+      winnersTree,
+      (node) => node.props.className === "cms-achievement-editor-card cms-field-wide",
+    ).length,
+    1,
+  );
+  all(winnersTree, (node) => node.type === "input")[0].props.onChange({
+    target: { value: "Champion team" },
+  });
+  assert.equal(JSON.parse(winnersValue).data.tournamentUk, "Test Cup");
+  assert.equal(
+    all(winnersTree, (node) => node.type === achievementEditor.AchievementRosterEditor).length,
+    1,
+  );
   console.log(
     "PASS: members show an empty state without demo users, distinguish empty searches and render real registered users.",
   );

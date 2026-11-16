@@ -3,6 +3,7 @@ import { useContent } from "./use-content";
 import { useLanguage } from "../../use-language";
 import { EventCard, PartnerCard, PantheonCard, TeamCard } from "./content-views";
 import type { Member } from "./content-model";
+import { pantheonRecords } from "./event-winners";
 export function ContentList({
   kind,
   pantheonActionLabel,
@@ -10,7 +11,8 @@ export function ContentList({
   kind: string;
   pantheonActionLabel?: string;
 }) {
-  const records = useContent().filter(
+  const content = useContent();
+  const records = (kind === "pantheon" ? pantheonRecords(content) : content).filter(
     (r) => r.kind === kind && (kind !== "sponsors" || r.data.partnerPage !== false),
   );
   const { lang } = useLanguage();
@@ -25,7 +27,7 @@ export function ContentList({
             <PartnerCard key={record.id} data={record.data} lang={lang} />
           ) : kind === "pantheon" ? (
             <PantheonCard
-              key={record.id}
+              key={`${record.data.eventId ? "event" : "legacy"}-${record.id}`}
               data={record.data}
               id={record.id}
               lang={lang}

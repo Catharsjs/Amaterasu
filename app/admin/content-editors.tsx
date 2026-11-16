@@ -12,12 +12,11 @@ export function PhotoPicker({
   value,
   onChange,
   preview,
-  required,
   preset = "portrait",
+  showFrameInfo = true,
+  uploadLabel = "Завантажити зображення",
   onBusy,
   onNotice,
-  note,
-  fileButtonLabel,
 }: {
   label: string;
   value: string;
@@ -25,22 +24,16 @@ export function PhotoPicker({
   preview: boolean;
   required?: boolean;
   preset?: ImagePreset;
+  showFrameInfo?: boolean;
+  uploadLabel?: string;
   onBusy: (value: boolean) => void;
   onNotice: (value: string) => void;
   note?: string;
-  fileButtonLabel?: string;
 }) {
   const { t } = useAdminTranslation();
   const [cropImage, setCropImage] = useState<HTMLImageElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dimensions = imagePresets[preset];
-  const socialNote =
-    preset === "social"
-      ? t(
-          "Лише SVG до 5 МБ. Прозорий фон, пропорції 1:1. На сайті логотип відображатиметься білим. Обрізання не потрібне.",
-        )
-      : "";
-  const hasUploadedFile = value.startsWith("data:image/") || value.startsWith("/api/media/");
   async function openCrop(source: string) {
     const image = await new Promise<HTMLImageElement>((resolve, reject) => {
       const img = new globalThis.Image();
@@ -123,92 +116,62 @@ export function PhotoPicker({
   }
   return (
     <div className="cms-photo-picker cms-field-wide" role="group" aria-label={t(label)}>
-      <h3 className="cms-photo-title">
-        {t(label)}
-        {required && <span> *</span>}
-      </h3>
-      <p className="cms-image-recommendation">
-        <span>
-          <b>
-            {dimensions.width} × {dimensions.height} px
-          </b>{" "}
-          · {dimensions.ratio}
-        </span>
-        <span className="cms-image-format-note">
-          {preset === "social" ? null : t("JPG / PNG / WebP до 5 МБ.")}
-          {preset === "social"
-            ? null
-            : dimensions.transparent
-              ? t(" Для логотипа рекомендований прозорий PNG.")
-              : t(" Після вибору файлу налаштуйте обрізання.")}
-          {socialNote && <> {socialNote}</>}
-          {note && <> {note}</>}
-        </span>
-      </p>
-      <div className="cms-image-frame-stage">
-        <div
-          className={`cms-selected-image cms-image-frame cms-selected-image-${preset}`}
-          style={{ aspectRatio: `${dimensions.width} / ${dimensions.height}` }}
-        >
-          {imageSource(value) ? (
-            <Image
-              src={imageSource(value)}
-              alt={t(label)}
-              width={dimensions.width}
-              height={dimensions.height}
-              unoptimized
-            />
-          ) : (
-            <span className="cms-image-frame-ratio" aria-hidden="true">
-              {dimensions.ratio}
-            </span>
-          )}
-        </div>
-      </div>
-      <div className={`cms-image-source-row${hasUploadedFile ? " cms-image-source-row-file" : ""}`}>
-        {!hasUploadedFile && (
-          <label className="cms-field">
-            <input
-              aria-label={t("Посилання на зображення")}
-              value={value.startsWith("data:") ? "" : value}
-              required={required && !value}
-              placeholder={t("Посилання на зображення")}
-              onChange={(event) => onChange(event.target.value)}
-            />
-          </label>
-        )}
-        <div className="cms-image-buttons">
-          <button
-            className="cms-pick-file"
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
+      <div className={`cms-image-upload-shell cms-image-upload-${preset}`}>
+        <div className="cms-image-frame-stage">
+          <div
+            className={`cms-selected-image cms-image-frame cms-selected-image-${preset}`}
+            style={{ aspectRatio: `${dimensions.width} / ${dimensions.height}` }}
           >
-            {value || cropImage
-              ? t("Вибрати інше зображення")
-              : fileButtonLabel || t("Вибрати файл")}
-          </button>
-          {value && (
-            <button
-              className="cms-pick-file cms-remove-image"
-              type="button"
-              onClick={() => onChange("")}
-            >
-              {t("Прибрати зображення")}
-            </button>
-          )}
+            {imageSource(value) ? (
+              <Image
+                src={imageSource(value)}
+                alt={t(label)}
+                width={dimensions.width}
+                height={dimensions.height}
+                unoptimized
+              />
+            ) : showFrameInfo ? (
+              <span className="cms-image-frame-ratio" aria-hidden="true">
+                <span className="cms-image-frame-label">{t(label)}</span>
+                <small>
+                  {dimensions.width} × {dimensions.height} px ({dimensions.ratio})
+                </small>
+              </span>
+            ) : null}
+          </div>
         </div>
-        <input
-          ref={fileInputRef}
-          hidden
-          type="file"
-          accept={preset === "social" ? ".svg,image/svg+xml" : "image/jpeg,image/png,image/webp"}
-          aria-label={t(`Вибрати файл: ${t(label)}`)}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void pick(file);
-            event.target.value = "";
-          }}
-        />
+        <div className="cms-image-source-row cms-image-source-row-file">
+          <div className="cms-image-buttons">
+            <button
+              className="cms-pick-file"
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {t(uploadLabel)}
+            </button>
+            {value && (
+              <button
+                className="cms-pick-file cms-remove-image"
+                type="button"
+                onClick={() => onChange("")}
+              >
+                {t("Прибрати зображення")}
+              </button>
+            )}
+          </div>
+          <input
+            ref={fileInputRef}
+            hidden
+            type="file"
+            accept={preset === "social" ? ".svg,image/svg+xml" : "image/jpeg,image/png,image/webp"}
+            aria-label={t(`Вибрати файл: ${t(label)}`)}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void pick(file);
+              event.target.value = "";
+            }}
+          />
+        </div>
       </div>
       {cropImage && (
         <ImageCropper

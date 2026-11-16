@@ -132,7 +132,7 @@
 .event-calendar-entry .compact-event-footer {
   gap: 10px;
 }
-.event-calendar-entry .compact-event-footer > .content-event-prize {
+.event-calendar-entry .compact-event-footer > .content-event-prize:not(.content-event-location) {
   font-size: clamp(20px, 1.6vw, 24px);
 }
 .event-calendar-empty {

@@ -1,6 +1,7 @@
 import { getDb } from "../../../../db";
 import { gameProfiles } from "../../../../db/schema";
 import { getCurrentUser } from "../../../lib/auth";
+import { hasValidRequestOrigin } from "../../../lib/request-origin";
 
 function rankName(rankTier: number | null) {
   if (!rankTier) return "Без рейтингу";
@@ -20,11 +21,13 @@ function rankName(rankTier: number | null) {
 }
 
 export async function POST(request: Request) {
+  if (!hasValidRequestOrigin(request))
+    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
   try {
     const identity = await getCurrentUser();
     if (!identity) return Response.json({ error: "Потрібно увійти." }, { status: 401 });
-    const { identifier } = (await request.json()) as { identifier?: string };
-    const accountId = identifier?.trim() || "";
+    const body = await request.json().catch(() => null);
+    const accountId = typeof body?.identifier === "string" ? body.identifier.trim() : "";
     if (!/^\d{5,12}$/.test(accountId))
       return Response.json({ error: "Вкажіть числовий OpenDota Account ID." }, { status: 400 });
 

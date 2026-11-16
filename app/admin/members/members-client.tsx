@@ -36,7 +36,7 @@ export default function MembersClient({
   };
   const [serverRows, setRows] = useState<MemberRow[]>([]);
   const [query, setQuery] = useState(""),
-    [sort, setSort] = useState("newest"),
+    [sort, setSort] = useState(""),
     [page, setPage] = useState(1),
     [pageSize, setPageSize] = useState(0);
   const [serverTotal, setTotal] = useState(0),
@@ -212,6 +212,7 @@ export default function MembersClient({
                     setPage(1);
                   }}
                 >
+                  <option value="">{copy("Вибрати", "Select")}</option>
                   <option value="newest">{copy("Спочатку нові", "Newest first")}</option>
                   <option value="oldest">{copy("Спочатку давні", "Oldest first")}</option>
                   <option value="name">{copy("За ім’ям", "By name")}</option>
@@ -220,7 +221,7 @@ export default function MembersClient({
                   type="button"
                   onClick={() => {
                     setQuery("");
-                    setSort("newest");
+                    setSort("");
                     setPage(1);
                   }}
                 >

@@ -159,7 +159,7 @@ export default function LogsClient({
                     setPage(1);
                   }}
                 >
-                  <option value="">{copy("Усі дії", "All actions")}</option>
+                  <option value="">{copy("Вибрати", "Select")}</option>
                   {Object.entries(actions).map(([value, label]) => (
                     <option value={value} key={value}>
                       {label}
@@ -174,7 +174,7 @@ export default function LogsClient({
                     setPage(1);
                   }}
                 >
-                  <option value="">{copy("Усі розділи", "All sections")}</option>
+                  <option value="">{copy("Вибрати", "Select")}</option>
                   {Object.entries(kinds).map(([value, label]) => (
                     <option value={value} key={value}>
                       {label}

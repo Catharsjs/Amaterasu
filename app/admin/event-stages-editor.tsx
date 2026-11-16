@@ -27,11 +27,11 @@ export function EventStagesEditor({
   const active = currentEventStage(data);
   const soon = data.dateMode === "soon";
   const eventStages = eventStagesFor(data);
+  const activeIndex = eventStages.findIndex((stage) => stage.key === active);
   return (
     <div className="cms-event-stages" role="group" aria-labelledby={`${id}-title`}>
       <div className="cms-event-stages-heading">
         <h2 id={`${id}-title`}>{t("Поточний етап")}</h2>
-        <p>{t("Дати необов’язкові. Обраний етап буде активним у шляху події.")}</p>
       </div>
       <div className="cms-event-stages-list" role="radiogroup" aria-labelledby={`${id}-title`}>
         {eventStages.map((stage, index) => {
@@ -52,18 +52,29 @@ export function EventStagesEditor({
               .sort()
               .at(-1) || undefined;
           return (
-            <div className="cms-event-stage" key={stage.key} data-active={active === stage.key}>
-              <label className="cms-event-stage-choice">
-                <input
-                  type="radio"
-                  name={`${id}-active-stage`}
-                  value={stage.key}
-                  checked={active === stage.key}
-                  disabled={disabled}
-                  onChange={() => onChange({ ...data, currentStage: stage.key })}
-                />
-                <span>{label}</span>
-              </label>
+            <div
+              className="cms-event-stage"
+              key={stage.key}
+              data-active={active === stage.key}
+              data-completed={index < activeIndex}
+              style={{ animationDelay: `${index * 0.32}s` }}
+            >
+              <div className="cms-event-stage-details">
+                <label className="cms-event-stage-choice">
+                  <input
+                    type="radio"
+                    name={`${id}-active-stage`}
+                    value={stage.key}
+                    checked={active === stage.key}
+                    disabled={disabled || (soon && stage.key !== "announcement")}
+                    onChange={() => {
+                      if (!soon || stage.key === "announcement")
+                        onChange({ ...data, currentStage: stage.key });
+                    }}
+                  />
+                  <span>{label}</span>
+                </label>
+              </div>
               {soon ? (
                 <div className="cms-field cms-date-field">
                   <label htmlFor={`${id}-${stage.key}-date`}>{label}</label>
@@ -79,6 +90,7 @@ export function EventStagesEditor({
                 <div className="cms-event-stage-schedule">
                   <DateField
                     label={label}
+                    required={data.dateMode === "scheduled"}
                     value={eventStageDate(data, stage)}
                     min={min}
                     disabled={disabled}

@@ -32,6 +32,7 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
       f("titleEn", "Заголовок EN"),
       {
         key: "category",
+        required: true,
         label: "Тематика",
         options: ["amaterasu", "dota2", "cs2"],
         optionLabels: { amaterasu: "Загальні новини", dota2: "Dota 2", cs2: "Counter Strike 2" },
@@ -49,6 +50,7 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
       {
         key: "status",
         label: "Статус",
+        required: true,
         options: ["general", "official", "technical", "information"],
         optionLabels: {
           general: "Генеральний партнер",
@@ -82,7 +84,7 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
       f("roleUk", "Посада UA", "text", true),
       f("roleEn", "Посада EN"),
       photo("imageUrl", "Фотографія", "portrait"),
-      f("bioUk", "Біографія UA", "textarea"),
+      f("bioUk", "Біографія", "textarea"),
       f("bioEn", "Біографія EN", "textarea"),
     ],
   },
@@ -185,6 +187,7 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
       ...eventStages.map((stage) => f(stage.timeKey, `${stage.uk} — Час`, "time")),
       f("descriptionUk", "Опис", "textarea", true),
       photo("bannerUrl", "Банер", "banner", true),
+      f("winnersJson", "Переможці турніру"),
     ],
   },
   pantheon: {
@@ -194,8 +197,6 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
       f("nameEn", "Назва команди EN"),
       f("tournamentUk", "Назва турніру UA", "text", true),
       f("tournamentEn", "Назва турніру EN"),
-      f("titleUk", "Титул UA", "text", true),
-      f("titleEn", "Титул EN"),
       photo("imageUrl", "Логотип команди", "logo", true),
       {
         key: "rosterJson",
@@ -204,7 +205,7 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
         required: true,
         defaultValue: "[]",
       },
-      photo("groupPhotoUrl", "Спільне фото переможців (необов’язково)", "group"),
+      photo("groupPhotoUrl", "Спільне фото переможців", "group"),
     ],
   },
   settings: {
@@ -229,6 +230,7 @@ export function canManageContent(user: { email: string; role: string }, owner: b
 }
 export function eventFieldAvailable(key: string, data: Record<string, unknown>) {
   const pubstomp = data.eventType === "pubstomp" || data.eventType === "event";
+  if (key === "winnersJson") return !pubstomp;
   if (["stagePlayoffsDate", "stagePlayoffsTime", "stageFinalDate", "stageFinalTime"].includes(key))
     return !pubstomp;
   if (["stageMainDate", "stageMainTime"].includes(key)) return pubstomp;

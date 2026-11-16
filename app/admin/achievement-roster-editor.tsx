@@ -1,13 +1,12 @@
 "use client";
+import { useId, useState } from "react";
 import { profileLimits } from "../lib/auth-validation";
-
-import { useId, useRef, useState, type KeyboardEvent } from "react";
 import {
   achievementSlots,
   achievementRosterValue,
-  missingMemberFields,
+  parseAchievementName,
 } from "../lib/cms/achievement-roster";
-import type { Member } from "../lib/cms/content-model";
+import { memberName, type Member } from "../lib/cms/content-model";
 import { useAdminTranslation } from "./admin-i18n";
 import { PhotoPicker } from "./content-editors";
 
@@ -27,104 +26,80 @@ export function AchievementRosterEditor({
   onNotice: (value: string) => void;
 }) {
   const { t } = useAdminTranslation();
-  const [active, setActive] = useState(0);
-  const id = useId(),
-    tabs = useRef<HTMLDivElement>(null);
-  const slots = achievementSlots(value),
-    member = slots[active];
-  const required = true;
-  function update(key: keyof Member, text: string) {
+  const id = useId();
+  const [nameDrafts, setNameDrafts] = useState<Record<string, { text: string; signature: string }>>(
+    {},
+  );
+  const slots = achievementSlots(value);
+  function update(index: number, changes: Partial<Member>) {
     onChange(
       achievementRosterValue(
-        slots.map((row, index) => (index === active ? { ...row, [key]: text } : row)),
+        slots.map((row, slot) => (slot === index ? { ...row, ...changes } : row)),
       ),
     );
   }
-  function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    let next: number | undefined;
-    if (event.key === "ArrowRight") next = (index + 1) % slots.length;
-    if (event.key === "ArrowLeft") next = (index + slots.length - 1) % slots.length;
-    if (event.key === "Home") next = 0;
-    if (event.key === "End") next = slots.length - 1;
-    if (next !== undefined) {
-      event.preventDefault();
-      setActive(next);
-      tabs.current?.querySelector<HTMLButtonElement>(`[data-slot="${next}"]`)?.focus();
-    }
-  }
   return (
     <div className="cms-achievement-roster">
-      <div
-        ref={tabs}
-        className="cms-achievement-tabs"
-        role="tablist"
-        aria-label={t("Учасники команди")}
-      >
-        {slots.map((row, index) => {
-          const complete = missingMemberFields(row, preview).length === 0;
+      <div className="cms-achievement-roster-heading">
+        <h3>{t("Склад переможців")}</h3>
+        <p id={`${id}-guidance`}>{t("Ім’я «Нікнейм» Прізвище · Фото 600 × 750 px (4:5)")}</p>
+      </div>
+      <div className="cms-achievement-players">
+        {slots.map((member, index) => {
+          const signature = JSON.stringify({
+            firstName: member.firstName,
+            nickname: member.nickname,
+            lastName: member.lastName,
+          });
+          const nameValue =
+            nameDrafts[member.id]?.signature === signature
+              ? nameDrafts[member.id].text
+              : memberName(member);
           return (
-            <button
-              type="button"
-              key={row.id}
-              role="tab"
-              id={`${id}-tab-${index}`}
-              aria-controls={`${id}-member`}
-              aria-selected={active === index}
-              aria-label={`${t(`Гравець №${index + 1}`)}${complete ? ` — ${t("Заповнено")}` : ""}`}
-              tabIndex={active === index ? 0 : -1}
-              data-slot={index}
-              disabled={disabled}
-              className={`cms-achievement-tab${active === index ? " is-active" : ""}${complete ? " is-complete" : ""}`}
-              onClick={() => setActive(index)}
-              onKeyDown={(event) => navigate(event, index)}
+            <section
+              className="cms-achievement-player"
+              key={member.id}
+              aria-labelledby={`${id}-player-${index}`}
             >
-              <span>{t(`Гравець №${index + 1}`)}</span>
-            </button>
+              <h3 id={`${id}-player-${index}`}>
+                {t("Гравець")} {index + 1}
+              </h3>
+              <label className="cms-field">
+                <input
+                  aria-label={`${t("Гравець")} ${index + 1} — ${t("Ім’я, нікнейм та прізвище")}`}
+                  aria-describedby={`${id}-guidance`}
+                  disabled={disabled}
+                  required
+                  maxLength={
+                    profileLimits.firstName + profileLimits.nickname + profileLimits.lastName + 4
+                  }
+                  placeholder={t('Ім’я "Нікнейм" Прізвище')}
+                  value={nameValue}
+                  onChange={(event) => {
+                    const text = event.target.value;
+                    const parsed = parseAchievementName(text);
+                    setNameDrafts((previous) => ({
+                      ...previous,
+                      [member.id]: { text, signature: JSON.stringify(parsed) },
+                    }));
+                    update(index, parsed);
+                  }}
+                />
+              </label>
+              <PhotoPicker
+                label={t("Фотографія")}
+                required
+                value={member.imageUrl || ""}
+                preset="portrait"
+                uploadLabel="Завантажити фото"
+                preview={preview}
+                onChange={(url) => update(index, { imageUrl: url })}
+                onBusy={onBusy}
+                onNotice={onNotice}
+              />
+            </section>
           );
         })}
-      </div>
-      <div
-        id={`${id}-member`}
-        role="tabpanel"
-        aria-labelledby={`${id}-tab-${active}`}
-        className="cms-achievement-member-panel"
-      >
-        <div className="cms-achievement-member-fields">
-          {(
-            [
-              ["firstName", "Ім’я"],
-              ["nickname", "Нікнейм"],
-              ["lastName", "Прізвище"],
-            ] as const
-          ).map(([key, label]) => (
-            <label className="cms-field" key={key}>
-              <span>
-                {t(label)}
-                {required && <b> *</b>}
-              </span>
-              <input
-                disabled={disabled}
-                required={required}
-                maxLength={profileLimits[key]}
-                value={member[key] || ""}
-                onChange={(event) => update(key, event.target.value)}
-              />
-            </label>
-          ))}
-        </div>
-        <div className="cms-achievement-member-photo">
-          <PhotoPicker
-            key={member.id}
-            label={t("Фотографія")}
-            required={required}
-            value={member.imageUrl || ""}
-            preset="portrait"
-            preview={preview}
-            onChange={(url) => update("imageUrl", url)}
-            onBusy={onBusy}
-            onNotice={onNotice}
-          />
-        </div>
       </div>
     </div>
   );

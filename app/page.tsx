@@ -5,15 +5,15 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSiteData } from "./site-data";
 import { useLanguage } from "./use-language";
-import { ContentList } from "./lib/cms/content-list";
 import { usePageCopy, useContent } from "./lib/cms/use-content";
 import { SiteFooter } from "./site-chrome";
-import { EventCard, TeamCard } from "./lib/cms/content-views";
+import { EventCard, PantheonCard, TeamCard } from "./lib/cms/content-views";
 import type { Member } from "./lib/cms/content-model";
 import Image from "next/image";
 import { newsText } from "./lib/cms/news-localization";
 import { newsExcerpt } from "./lib/cms/news-excerpt";
 import { categoryName } from "./news/news-data";
+import { latestTournamentWinners } from "./lib/cms/event-winners";
 
 type PostItem = {
   tag: string;
@@ -61,7 +61,6 @@ const copy = {
     newsEmptySub: "Перші офіційні матеріали Amaterasu з’являться тут після публікації.",
     pantheonKicker: "Зала слави",
     pantheonTitle: "Пантеон",
-    pantheonLink: "Перейти до Пантеону",
     pantheonSub: "Тут назавжди залишаться імена тих, хто підняв над головою чемпіонський кубок.",
     empty: "Перша легенда ще не визначена",
     emptySub: "Можливо, саме твоє ім’я з’явиться тут після наступного фіналу.",
@@ -113,7 +112,6 @@ const copy = {
     newsEmptySub: "The first official Amaterasu stories will appear here once published.",
     pantheonKicker: "Hall of fame",
     pantheonTitle: "Pantheon",
-    pantheonLink: "Go to Pantheon",
     pantheonSub:
       "The names of those who raised the championship trophy above their heads will live here forever.",
     empty: "The first legend is yet to be crowned",
@@ -184,6 +182,7 @@ export default function Home() {
   const [filter, setFilter] = useState(0);
   const [scrollY, setScrollY] = useState(0);
   const content = useContent();
+  const latestWinners = latestTournamentWinners(content);
   const events = content.filter((r) => r.kind === "events");
   const team = content.filter((r) => r.kind === "team");
   const { news } = useSiteData();
@@ -482,8 +481,12 @@ export default function Home() {
               </div>
               <SectionDescription text={pantheonIntro} />
             </div>
-            {content.some((r) => r.kind === "pantheon") ? (
-              <ContentList kind="pantheon" pantheonActionLabel={t.pantheonLink} />
+            {latestWinners ? (
+              <section className="section cms-public-list">
+                <div className="content-pantheon-list">
+                  <PantheonCard data={latestWinners.data} id={latestWinners.id} lang={lang} />
+                </div>
+              </section>
             ) : (
               <div className="empty-throne">
                 <div className="laurel">

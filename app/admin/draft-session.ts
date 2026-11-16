@@ -203,7 +203,9 @@ export async function readPreviewPublishedRecords() {
   }
   return (restoreWorkspace(stored).savedRecords || [])
     .filter(
-      (row) => row.visible && ["news", "events", "sponsors", sliderLayoutKind].includes(row.kind),
+      (row) =>
+        (row.visible || row.kind === "settings") &&
+        ["news", "events", "sponsors", "settings", sliderLayoutKind].includes(row.kind),
     )
     .map(publicSliderRecord);
 }

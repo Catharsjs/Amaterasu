@@ -39,7 +39,7 @@ export function eventRoadmap(data: ContentData, lang: "uk" | "en") {
   const configured =
     Boolean(data.currentStage) ||
     eventStagesFor(data).some((stage) => Object.hasOwn(data, stage.dateKey));
-  if (custom.length && !configured)
+  if (custom.length && !configured && !soon)
     return custom.slice(0, 8).map((line) => {
       const [label, ...caption] = line.split("|");
       return {

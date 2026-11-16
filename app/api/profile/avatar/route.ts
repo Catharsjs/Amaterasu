@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { users } from "../../../../db/schema";
 import { getCurrentUser } from "../../../lib/auth";
+import { hasValidRequestOrigin } from "../../../lib/request-origin";
+import { randomUUID } from "node:crypto";
 
 export const runtime = "nodejs";
 
@@ -55,6 +57,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!hasValidRequestOrigin(request))
+    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
   try {
     const user = await getCurrentUser();
     if (!user) return Response.json({ error: "Потрібно увійти." }, { status: 401 });
@@ -75,19 +79,19 @@ export async function POST(request: Request) {
     const relativeKey = `avatars/${user.id}.${extension}`;
     const directory = path.join(uploadRoot(), "avatars");
     const finalPath = path.join(uploadRoot(), relativeKey);
-    const temporaryPath = `${finalPath}.tmp-${Date.now()}`;
+    const temporaryPath = `${finalPath}.tmp-${randomUUID()}`;
     await mkdir(directory, { recursive: true });
     await writeFile(temporaryPath, bytes, { flag: "wx" });
     await rename(temporaryPath, finalPath);
 
-    if (user.avatarKey && user.avatarKey !== relativeKey) {
-      const previous = safeAvatarPath(user.avatarKey);
-      if (previous) await unlink(previous).catch(() => undefined);
-    }
     await getDb()
       .update(users)
       .set({ avatarKey: relativeKey, updatedAt: new Date() })
       .where(eq(users.id, user.id));
+    if (user.avatarKey && user.avatarKey !== relativeKey) {
+      const previous = safeAvatarPath(user.avatarKey);
+      if (previous) await unlink(previous).catch(() => undefined);
+    }
     return Response.json({ avatarKey: relativeKey });
   } catch (error) {
     console.error("Avatar upload failed", error);

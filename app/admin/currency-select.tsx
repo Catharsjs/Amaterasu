@@ -1,18 +1,23 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useAdminTranslation } from "./admin-i18n";
 
 export function CurrencySelect({
   value,
   options,
+  optionLabels,
   label,
   onChange,
 }: {
   value: string;
   options: string[];
+  optionLabels?: Record<string, string>;
   label: string;
   onChange: (value: string) => void;
 }) {
+  const { t } = useAdminTranslation();
+  const choices = ["", ...options.filter(Boolean)];
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const root = useRef<HTMLDivElement>(null);
@@ -27,11 +32,11 @@ export function CurrencySelect({
     return () => window.removeEventListener("pointerdown", dismiss);
   }, [open]);
   const show = () => {
-    setActive(Math.max(0, options.indexOf(value)));
+    setActive(Math.max(0, choices.indexOf(value)));
     setOpen(true);
   };
   const choose = (index: number) => {
-    onChange(options[index]);
+    onChange(choices[index]);
     setOpen(false);
     trigger.current?.focus({ preventScroll: true });
   };
@@ -44,8 +49,8 @@ export function CurrencySelect({
           event.key === "Home"
             ? 0
             : event.key === "End"
-              ? options.length - 1
-              : (active + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length,
+              ? choices.length - 1
+              : (active + (event.key === "ArrowDown" ? 1 : -1) + choices.length) % choices.length,
         );
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
@@ -77,14 +82,14 @@ export function CurrencySelect({
         onKeyDown={onKeyDown}
         onClick={() => (open ? setOpen(false) : show())}
       >
-        {value}
+        {value ? optionLabels?.[value] || value : t("Вибрати")}
         <svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true">
           <path d="m1 1 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
       </button>
       {open && (
         <div className="cms-currency-options" id={`${id}-list`} role="listbox" aria-label={label}>
-          {options.map((option, index) => (
+          {choices.map((option, index) => (
             <button
               key={option}
               type="button"
@@ -97,7 +102,7 @@ export function CurrencySelect({
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => choose(index)}
             >
-              {option}
+              {option ? optionLabels?.[option] || option : t("Вибрати")}
             </button>
           ))}
         </div>

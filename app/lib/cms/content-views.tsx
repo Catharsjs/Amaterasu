@@ -265,12 +265,14 @@ export function EventCard({
                 prefetch
                 scroll={false}
               >
-                {lang === "uk" ? "Докладніше про подію" : "About this event"}
+                {lang === "uk" ? "Докладніше" : "Details"}
               </Link>
             )}
             {(prize || location) && (
               <div
                 className={`content-event-prize${location ? " content-event-location" : ""}`}
+                data-long-location={location.length > 28 || undefined}
+                title={location || undefined}
                 aria-label={
                   location
                     ? lang === "uk"
@@ -330,7 +332,7 @@ export function EventCard({
           prefetch
           scroll={false}
         >
-          {lang === "uk" ? "Докладніше про подію" : "About this event"}
+          {lang === "uk" ? "Докладніше" : "Details"}
         </Link>
       )}
       {(prize || location) && (
@@ -432,7 +434,7 @@ export function PantheonCard({
           )}
           <div className="pantheon-team-copy">
             <h3>{String(lang === "en" ? data.nameEn || data.name || "" : data.name || "")}</h3>
-            <strong className="pantheon-title">{localized(data, "title", lang)}</strong>
+            <strong className="pantheon-title">Tournament Champion</strong>
           </div>
         </div>
         <p className="kicker pantheon-tournament-name">{localized(data, "tournament", lang)}</p>
@@ -443,7 +445,7 @@ export function PantheonCard({
             key={member.id}
             member={member}
             lang={lang}
-            href={`/pantheon/${id}/${member.id}`}
+            href={`/pantheon/${data.eventId ? `event-${data.eventId}` : id}/${member.id}`}
           />
         ))}
       </div>
@@ -453,7 +455,7 @@ export function PantheonCard({
             src={groupPhoto}
             alt={`${lang === "uk" ? "Спільне фото переможців" : "Winners’ group photo"} — ${String(lang === "en" ? data.nameEn || data.name || "" : data.name || "")}`}
             width={1800}
-            height={1200}
+            height={900}
             unoptimized
           />
         </figure>

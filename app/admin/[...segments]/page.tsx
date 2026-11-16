@@ -17,6 +17,7 @@ export default async function AdminContentPage({
   const { segments } = await params;
   const route = parseAdminRoute(segments);
   if (!route) notFound();
+  if (route.section === "pantheon") redirect("/admin/events");
   const query = await searchParams;
   const returnToEvent =
     route.section === "events" && route.mode === "edit" && query?.from === "event";

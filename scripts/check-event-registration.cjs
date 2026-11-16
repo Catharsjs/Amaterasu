@@ -170,7 +170,7 @@ async function main() {
     );
     assert.equal(
       model.registrationOpen({ eventType: "tournament", dateMode: "soon", status: "registration" }),
-      true,
+      false,
     );
     identity = { ...people[0], role: "editor" };
     for (const currentStage of ["announcement", "registration-closed", "playoffs", "grand-final"])
@@ -191,7 +191,7 @@ async function main() {
         status: "registration",
         currentStage: "registration",
       }),
-      true,
+      false,
     );
     const soonData = {
       name: "Soon tournament",
@@ -251,10 +251,50 @@ async function main() {
     const stageScheduledEvent = (await database.select().from(schema.siteContent)).find(
       (row) => row.data.name === scheduledStages.name,
     );
+    const stagesModel = load("app/lib/events/event-stages.ts");
+    const contentModel = load("app/lib/cms/content-model.ts");
+    for (const eventType of ["tournament", "pubstomp"]) {
+      const complete = {
+        ...scheduledStages,
+        eventType,
+        location: "Kyiv",
+        stageMainDate: "2027-01-11",
+      };
+      for (const stage of stagesModel.eventStagesFor(complete)) {
+        const missingDate = { ...complete, [stage.dateKey]: "" };
+        const errors = contentModel.recordIssues({ ...stageScheduledEvent, data: missingDate });
+        assert.ok(errors.includes(`Заповніть: ${stage.uk}`));
+        const rejected = await saveEvent(missingDate, stageScheduledEvent.id);
+        assert.equal(rejected.status, 400, `${eventType}: ${stage.uk} requires a date`);
+        assert.ok((await rejected.json()).error.includes(stage.uk));
+      }
+    }
     assert.equal(stageScheduledEvent.data.startDate, "2027-01-10");
     assert.equal(stageScheduledEvent.data.startTime, "14:00");
     assert.equal(stageScheduledEvent.data.endDate, "2027-01-10");
     assert.equal(stageScheduledEvent.data.endTime, "19:00");
+    for (const [currentStage, status] of [
+      ["announcement", "upcoming"],
+      ["registration", "registration"],
+      ["registration-closed", "registration"],
+      ["playoffs", "live"],
+      ["grand-final", "live"],
+    ]) {
+      assert.equal(
+        (
+          await saveEvent(
+            { ...scheduledStages, currentStage, status: "upcoming" },
+            stageScheduledEvent.id,
+          )
+        ).status,
+        200,
+      );
+      const [persisted] = await database
+        .select()
+        .from(schema.siteContent)
+        .where(eq(schema.siteContent.id, stageScheduledEvent.id));
+      assert.equal(persisted.data.status, status, `Persist the status for ${currentStage}`);
+    }
     assert.equal(
       model.eventStartTime(stageScheduledEvent.data),
       Date.parse("2027-01-10T12:00:00Z"),
@@ -309,7 +349,11 @@ async function main() {
       "stagePlayoffsDate",
       "stageFinalDate",
     ])
-      assert.equal(savedStages.data[key], stageData[key], `Persist ${key}`);
+      assert.equal(
+        savedStages.data[key],
+        key === "currentStage" ? "announcement" : stageData[key],
+        `Persist ${key}`,
+      );
     assert.equal(
       (await saveEvent({ ...stageData, currentStage: "registration-closed" }, soonEvent.id)).status,
       200,
@@ -317,7 +361,7 @@ async function main() {
     const closedStageRecord = (await database.select().from(schema.siteContent)).find(
       (row) => row.id === soonEvent.id,
     );
-    assert.equal(closedStageRecord.data.currentStage, "registration-closed");
+    assert.equal(closedStageRecord.data.currentStage, "announcement");
     assert.equal((await saveEvent(stageData, soonEvent.id)).status, 200);
     assert.equal(
       (await saveEvent({ ...stageData, stageFinalDate: "2027-01-02" }, soonEvent.id)).status,
@@ -419,8 +463,8 @@ async function main() {
     );
     assert.equal(
       (await post(soonEvent, people[10], solo)).status,
-      200,
-      "An undated event accepts entries when the organiser opens registration",
+      409,
+      "Coming soon events remain at announcement and cannot accept registrations",
     );
     assert.equal(
       model.registrationRemaining(now + 3600000, now, "uk"),

@@ -19,7 +19,9 @@ export function AdminSidebar({
   const { t } = useAdminTranslation(),
     router = useRouter();
   const sections = Object.entries(collections)
-    .filter(([key]) => !key.startsWith("page-") && canManageSection(role, key))
+    .filter(
+      ([key]) => key !== "pantheon" && !key.startsWith("page-") && canManageSection(role, key),
+    )
     .map(([key, config]) => ({
       key: key === "settings" ? "advertising" : key,
       label: key === "settings" ? "Реклама" : config.label,
@@ -27,6 +29,11 @@ export function AdminSidebar({
     }));
   if (canViewMembers(role))
     sections.unshift({ key: "members", label: t("Учасники"), path: "/admin/members" });
+  const eventsIndex = sections.findIndex((item) => item.key === "events");
+  if (eventsIndex >= 0) {
+    const [events] = sections.splice(eventsIndex, 1);
+    sections.splice(Math.min(1, sections.length), 0, events);
+  }
   if (canViewMembers(role)) sections.push({ key: "logs", label: t("Логи"), path: "/admin/logs" });
   const slug = ["members", "logs"].includes(section)
     ? section.toUpperCase()

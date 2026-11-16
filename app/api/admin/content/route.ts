@@ -18,6 +18,7 @@ import {
 import { writeAudit } from "../../../lib/cms/audit-server";
 import { auditTargetName } from "../../../lib/cms/audit";
 import { newsExcerpt } from "../../../lib/cms/news-excerpt";
+import { withEventStageStatus } from "../../../lib/cms/event-winners";
 import {
   eventStageDate,
   eventStageTime,
@@ -118,6 +119,12 @@ async function mutate(request: Request, remove: boolean) {
       const data: Record<string, string | number | boolean> = {};
       let inputData = { ...body.data };
       if (kind === "events") {
+        if (inputData.dateMode === "soon" && inputData.status === "finished")
+          throw new Error(
+            "Щоб завершити подію, виберіть конкретну дату початку замість «Незабаром».",
+          );
+        // Resolve legacy stage selection before deriving the status from it.
+        inputData.currentStage ??= currentEventStage(inputData);
         if (["playoffs", "grand-final", "main-event"].includes(inputData.currentStage))
           inputData.currentStage = currentEventStage(inputData);
         for (const stage of eventStagesFor(inputData)) {
@@ -126,7 +133,7 @@ async function mutate(request: Request, remove: boolean) {
           if (!Object.hasOwn(inputData, stage.dateKey))
             inputData[stage.dateKey] = eventStageDate(body.data, stage);
         }
-        inputData = withStageSchedule(inputData);
+        inputData = withEventStageStatus(withStageSchedule(inputData));
       }
       for (const field of collections[kind].fields) {
         if (kind === "events" && !eventFieldAvailable(field.key, body.data)) continue;
@@ -284,7 +291,7 @@ async function mutate(request: Request, remove: boolean) {
         targetId,
         targetName: auditTargetName(kind, data),
       });
-      return Response.json({ ok: true });
+      return Response.json({ ok: true, id: targetId });
     });
   } catch (error) {
     console.error("Content mutation failed", error);

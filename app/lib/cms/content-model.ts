@@ -8,6 +8,7 @@ import {
 } from "../events/event-stages";
 import { newsDocumentIssues } from "./news-blocks";
 import { achievementRosterIssues } from "./achievement-roster";
+import { readEventWinners, eventWinnerData } from "./event-winners";
 import { socialSvgSource } from "./social-svg";
 import { profileLimits, namePattern, normalizeName } from "../auth-validation";
 
@@ -133,6 +134,13 @@ export function recordIssues(
   const issues: string[] = [];
   const eventStages = eventStagesFor(record.data);
   if (record.kind === "events") record = { ...record, data: withStageSchedule(record.data) };
+  if (record.kind === "events" && record.data.dateMode === "scheduled")
+    for (const stage of eventStages)
+      if (
+        (!fieldKey || ["dateMode", "currentStage", stage.dateKey].includes(fieldKey)) &&
+        !eventStageDate(record.data, stage).trim()
+      )
+        issues.push(`Заповніть: ${stage.uk}`);
   if (
     record.kind === "events" &&
     record.data.status === "finished" &&
@@ -156,6 +164,17 @@ export function recordIssues(
     )
       continue;
     const value = record.data[field.key];
+    if (record.kind === "events" && field.key === "winnersJson" && value) {
+      const winners = readEventWinners(value);
+      if (!winners) issues.push("Некоректні дані переможців турніру.");
+      else if (winners.visible)
+        issues.push(
+          ...recordIssues(
+            { ...record, kind: "pantheon", data: eventWinnerData(record)! },
+            allowPreviewImages,
+          ),
+        );
+    }
     if (field.maxLength && String(value || "").length > field.maxLength)
       issues.push(`${field.label}: максимум ${field.maxLength} символів.`);
     if (record.kind === "news" && field.key.startsWith("body"))
@@ -287,7 +306,8 @@ export function recordIssues(
     try {
       validateEventDates(record.data);
     } catch (error) {
-      issues.push(error instanceof Error ? error.message : "Перевірте дати події.");
+      const message = error instanceof Error ? error.message : "Перевірте дати події.";
+      if (!issues.includes(message)) issues.push(message);
     }
   }
   return issues;
@@ -312,6 +332,9 @@ export function validateEventDates(data: ContentData, now = new Date()) {
   if (data.dateMode === "soon" && data.status === "finished")
     throw new Error("Щоб завершити подію, виберіть конкретну дату початку замість «Незабаром».");
   if (data.dateMode === "soon") return;
+  if (data.dateMode === "scheduled")
+    for (const stage of eventStagesFor(data))
+      if (!eventStageDate(data, stage).trim()) throw new Error(`Заповніть: ${stage.uk}`);
   if (staged && !data.startDate) throw new Error("Вкажіть дату хоча б одного етапу.");
   for (const key of ["startDate", "endDate"])
     if (!validDate(String(data[key] ?? ""))) throw new Error("Оберіть коректні дати події.");

@@ -79,6 +79,33 @@
   border: 1px solid var(--line);
   background: radial-gradient(ellipse at 95% 0, #360b0b66, transparent 65%), #100909;
 }
+.event-winners {
+  width: 100%;
+  margin-block: 36px;
+}
+.event-winners .content-pantheon-card {
+  width: 100%;
+  padding: 28px;
+}
+.event-winners .pantheon-roster {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+.event-winners .pantheon-roster .person-photo {
+  height: auto;
+  aspect-ratio: 4 / 5;
+}
+.event-winners .pantheon-roster .person-card h3 {
+  font-size: clamp(13px, 1.3vw, 18px);
+}
+@media (max-width: 800px) {
+  .event-winners .pantheon-roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .event-winners .content-pantheon-card {
+    padding: 16px;
+  }
+}
 .event-detail-section-label > span {
   color: var(--red);
   font-size: 10px;

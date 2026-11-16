@@ -11,6 +11,7 @@ import {
   isNicknameConflict,
 } from "../../lib/auth-validation";
 import { effectiveRole } from "../../lib/access";
+import { hasValidRequestOrigin } from "../../lib/request-origin";
 
 export const runtime = "nodejs";
 
@@ -28,7 +29,7 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    if (request.headers.get("origin") !== new URL(request.url).origin)
+    if (!hasValidRequestOrigin(request))
       return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
     const identity = await getCurrentUser();
     if (!identity) return Response.json({ error: "Потрібно увійти." }, { status: 401 });

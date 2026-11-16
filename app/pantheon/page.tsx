@@ -1,6 +1,8 @@
 "use client";
 
-import { usePageCopy } from "../lib/cms/use-content";
+import { useContent, usePageCopy } from "../lib/cms/use-content";
+import { ContentList } from "../lib/cms/content-list";
+import { pantheonRecords } from "../lib/cms/event-winners";
 import { SiteFooter } from "../site-chrome";
 import { useLanguage } from "../use-language";
 import { PageMasthead } from "../page-masthead";
@@ -33,21 +35,26 @@ const copy = {
 export default function PantheonPage() {
   const { lang } = useLanguage();
   const t = usePageCopy("pantheon", copy[lang], lang);
+  const hasWinners = pantheonRecords(useContent()).length > 0;
 
   return (
     <>
       <main className="history-page">
         <PageMasthead theme="pantheon" eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 
-        <section className="history-timeline history-timeline-empty" id="year-2026">
-          <div className="history-line" aria-hidden="true" />
-          <div className="history-future">
-            <div>
-              <h3>{t.beginning}</h3>
-              <p>{t.beginningText}</p>
+        {hasWinners ? (
+          <ContentList kind="pantheon" />
+        ) : (
+          <section className="history-timeline history-timeline-empty" id="year-2026">
+            <div className="history-line" aria-hidden="true" />
+            <div className="history-future">
+              <div>
+                <h3>{t.beginning}</h3>
+                <p>{t.beginningText}</p>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
       </main>
       <SiteFooter />
     </>

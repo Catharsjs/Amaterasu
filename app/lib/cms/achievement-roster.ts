@@ -2,6 +2,20 @@ import type { Member } from "./content-model";
 import { safeUrl } from "./config";
 import { namePattern, normalizeName } from "../auth-validation";
 
+export function parseAchievementName(value: string) {
+  const match = /^\s*(.*?)\s*["“«](.*?)["”»]\s*(.*?)\s*$/.exec(value);
+  if (match)
+    return { firstName: match[1].trim(), nickname: match[2].trim(), lastName: match[3].trim() };
+  const parts = value.trim().split(/\s+/);
+  if (parts.length >= 3 && !/["“”«»]/.test(value))
+    return {
+      firstName: parts[0],
+      nickname: parts.slice(1, -1).join(" "),
+      lastName: parts.at(-1)!,
+    };
+  return { firstName: value.trim(), nickname: "", lastName: "" };
+}
+
 function emptyMember(index: number): Member {
   return {
     id: `player-${index + 1}`,

@@ -53,6 +53,11 @@ export async function POST(request: Request) {
     const body = await request.json();
     if (typeof body.publish !== "boolean")
       return Response.json({ error: "Вкажіть загальнодоступність слайдера." }, { status: 400 });
+    if (
+      (body.hide !== undefined && typeof body.hide !== "boolean") ||
+      (body.hide === true && body.publish)
+    )
+      return Response.json({ error: "Некоректна дія публікації." }, { status: 400 });
     return await getDb().transaction(async (db) => {
       await db.execute(sql`select pg_advisory_xact_lock(hashtext('partner-slider-layout'))`);
       const partners = await db.select().from(siteContent).where(eq(siteContent.kind, "sponsors"));
@@ -70,7 +75,11 @@ export async function POST(request: Request) {
         data: {
           slotsJson: JSON.stringify(slots),
           publishedSlotsJson: JSON.stringify(
-            body.publish ? slots : publishedSliderSlots(previous?.data),
+            body.hide === true
+              ? slots.map(() => ({ type: "empty" }))
+              : body.publish
+                ? slots
+                : publishedSliderSlots(previous?.data),
           ),
           publish: body.publish,
         },

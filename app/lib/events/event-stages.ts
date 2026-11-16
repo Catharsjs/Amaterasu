@@ -54,6 +54,7 @@ export function eventStagesFor(data: Record<string, unknown>): readonly EventSta
 }
 
 export function currentEventStage(data: Record<string, unknown>): EventStageKey {
+  if (data.dateMode === "soon") return "announcement";
   const stages = eventStagesFor(data);
   const pubstomp = stages.at(-1)?.key === "main-event";
   if (pubstomp && ["playoffs", "grand-final"].includes(String(data.currentStage)))
@@ -124,6 +125,11 @@ export function withStageSchedule<T extends Record<string, unknown>>(data: T): T
   if (data.dateMode === "soon")
     return {
       ...normalized,
+      currentStage:
+        data.currentStage === undefined ||
+        allEventStages.some((stage) => stage.key === data.currentStage)
+          ? "announcement"
+          : data.currentStage,
       startDate: "",
       startTime: "",
       endDate: "",

@@ -138,6 +138,20 @@ async function main() {
   );
   assert.equal(localRecords[0].id, localEvent.id);
   assert.equal(localRecords[0].data.bannerUrl, localEvent.data.bannerUrl);
+  localWorkspace.savedRecords.push({
+    ...localEvent,
+    id: -100,
+    kind: "settings",
+    visible: false,
+    data: { name: "Discord", url: "https://discord.gg/test" },
+  });
+  assert.equal(
+    (await localDrafts.readPreviewPublishedRecords()).find((row) => row.kind === "settings")
+      .visible,
+    false,
+    "Hidden social links override default preview links",
+  );
+  localWorkspace.savedRecords.pop();
   const { previewNews } = load("app/lib/cms/preview-news.ts");
   const newsBlocks = load("app/lib/cms/news-blocks.ts");
   const articleDocument = {
@@ -290,7 +304,21 @@ async function main() {
   assert.equal(safeCopy.section.title, "Updated");
   assert.equal(fallback.section.title, "Original");
   assert.equal(Object.prototype.polluted, undefined);
-  const { SiteHeader } = load("app/site-chrome.tsx");
+  const { SiteHeader, SiteFooter } = load("app/site-chrome.tsx");
+  const socialLinks = load("app/lib/cms/social-defaults.ts").socialDefaults;
+  const hiddenSocialFooter = renderToString(
+    React.createElement(
+      SiteDataProvider,
+      {
+        initialData: {
+          ...initialData,
+          records: socialLinks.map((row) => ({ ...row, visible: false })),
+        },
+      },
+      React.createElement(SiteFooter),
+    ),
+  );
+  assert.ok(!hiddenSocialFooter.includes('aria-label="Discord"'));
   const NewsClient = load("app/news/news-client.tsx").default;
   for (const count of [0, 20, 21, 45]) {
     const forum = renderToString(
@@ -545,6 +573,146 @@ async function main() {
   const { EventDetailContent, default: EventDetailClient } = load(
     "app/events/event-detail-client.tsx",
   );
+  const { readEventWinners, pantheonRecords, eventWinnerData, latestTournamentWinners } = load(
+    "app/lib/cms/event-winners.ts",
+  );
+  const winnersData = {
+    name: "Champion team",
+    tournamentUk: "Test cup",
+    titleUk: "Champions",
+    rosterJson: "[]",
+    imageUrl: "/assets/test.png",
+    groupPhotoUrl: "/assets/group.png",
+  };
+  const withWinners = {
+    ...detailRecord,
+    visible: true,
+    data: {
+      ...detailRecord.data,
+      eventType: "tournament",
+      winnersJson: JSON.stringify({ visible: true, data: winnersData, legacyId: 73 }),
+    },
+  };
+  assert.equal(readEventWinners("{broken"), null);
+  assert.equal(eventWinnerData(withWinners).name, "Champion team");
+  assert.equal(
+    eventWinnerData({ ...withWinners, data: { ...withWinners.data, name: "Renamed Cup" } })
+      .tournamentUk,
+    "Renamed Cup",
+    "Winners always use the current tournament name",
+  );
+  assert.equal(
+    eventWinnerData({ ...withWinners, data: { ...withWinners.data, eventType: "pubstomp" } }),
+    null,
+  );
+  const winnerCards = pantheonRecords([
+    withWinners,
+    { ...detailRecord, id: 73, kind: "pantheon", visible: true, data: winnersData },
+  ]);
+  assert.equal(winnerCards.length, 1, "Imported winners appear once on the homepage");
+  assert.equal(winnerCards[0].data.eventId, withWinners.id);
+  const completedWinner = (id, date, team) => ({
+    ...withWinners,
+    id,
+    data: {
+      ...withWinners.data,
+      status: "finished",
+      stageFinalDate: date,
+      stageFinalTime: "18:00",
+      winnersJson: JSON.stringify({ visible: true, data: { ...winnersData, name: team } }),
+    },
+  });
+  const olderWinner = completedWinner(900, "2026-10-01", "Previous champions");
+  const newerWinner = completedWinner(100, "2026-11-01", "Latest champions");
+  olderWinner.updatedAt = "2026-12-01T12:00:00Z";
+  for (const records of [
+    [olderWinner, newerWinner],
+    [newerWinner, olderWinner],
+  ])
+    assert.equal(latestTournamentWinners(records).data.name, "Latest champions");
+  const unpublishedWinner = { ...newerWinner, visible: false };
+  const liveWinner = { ...newerWinner, data: { ...newerWinner.data, status: "live" } };
+  const unannouncedWinner = {
+    ...newerWinner,
+    data: { ...newerWinner.data, winnersJson: "" },
+  };
+  for (const candidate of [unpublishedWinner, liveWinner, unannouncedWinner]) {
+    assert.equal(latestTournamentWinners([candidate]), undefined);
+    assert.equal(latestTournamentWinners([olderWinner, candidate]).id, olderWinner.id);
+  }
+  const renderHomePantheon = (records) => {
+    const home = renderToString(
+      React.createElement(
+        SiteDataProvider,
+        { initialData: { ...initialData, records } },
+        React.createElement(Home),
+      ),
+    );
+    return home.slice(home.indexOf('id="pantheon"'), home.indexOf('id="team"'));
+  };
+  assert.ok(renderHomePantheon([olderWinner]).includes("Previous champions"));
+  const latestHomePantheon = renderHomePantheon([olderWinner, newerWinner]);
+  assert.ok(latestHomePantheon.includes("Latest champions"));
+  assert.ok(!latestHomePantheon.includes("Previous champions"));
+  assert.equal(
+    (latestHomePantheon.match(/class="content-pantheon-card"/g) || []).length,
+    1,
+    "New champions replace the previous team on the homepage",
+  );
+  const winnersHtml = renderToString(
+    React.createElement(EventDetailContent, { record: withWinners, lang: "en" }),
+  );
+  assert.ok(
+    winnersHtml.indexOf('class="event-winners"') < winnersHtml.indexOf('class="event-roadmap"'),
+  );
+  assert.ok(winnersHtml.includes("Champion team"));
+  assert.ok(winnersHtml.includes('class="pantheon-title">Tournament Champion</strong>'));
+  assert.ok(winnersHtml.includes("/assets/group.png"));
+  const hiddenWinners = {
+    ...withWinners,
+    data: {
+      ...withWinners.data,
+      winnersJson: JSON.stringify({ visible: false, data: winnersData, legacyId: 73 }),
+    },
+  };
+  assert.equal(pantheonRecords([hiddenWinners]).length, 0);
+  const PantheonPage = load("app/pantheon/page.tsx").default;
+  const renderPantheon = (records) =>
+    renderToString(
+      React.createElement(
+        SiteDataProvider,
+        { initialData: { ...initialData, records } },
+        React.createElement(PantheonPage),
+      ),
+    );
+  assert.equal(
+    (renderPantheon([olderWinner, newerWinner]).match(/class="content-pantheon-card"/g) || [])
+      .length,
+    2,
+    "The full Pantheon page retains previous champions",
+  );
+  const pantheonHtml = renderPantheon([
+    withWinners,
+    { ...detailRecord, id: 73, kind: "pantheon", visible: true, data: winnersData },
+  ]);
+  assert.equal(
+    (pantheonHtml.match(/class="content-pantheon-card"/g) || []).length,
+    1,
+    "The Pantheon page displays tournament winners once, including imported entries",
+  );
+  assert.ok(pantheonHtml.includes("Champion team"));
+  assert.ok(pantheonHtml.includes("/assets/group.png"));
+  assert.ok(!pantheonHtml.includes("history-timeline-empty"));
+  for (const records of [[], [hiddenWinners], [{ ...withWinners, visible: false }]]) {
+    const emptyPantheon = renderPantheon(records);
+    assert.ok(emptyPantheon.includes("history-timeline-empty"));
+    assert.ok(!emptyPantheon.includes('class="content-pantheon-card"'));
+  }
+  assert.ok(
+    !renderToString(
+      React.createElement(EventDetailContent, { record: hiddenWinners, lang: "en" }),
+    ).includes('class="event-winners"'),
+  );
   const { canManageSection } = load("app/lib/access.ts");
   for (const role of ["guest", "user", "editor", "admin", "owner"]) {
     const allowed = role !== "guest" && canManageSection(role, "events");
@@ -754,6 +922,24 @@ async function main() {
   );
   assert.ok(!regularEvent.includes("event-tab-bracket"), "Pubstomps have no tournament bracket");
   const { eventRoadmap, eventGameLogo, eventConditions } = load("app/events/event-detail-model.ts");
+  const { currentEventStage, withStageSchedule, allEventStages } = load(
+    "app/lib/events/event-stages.ts",
+  );
+  for (const eventType of ["tournament", "pubstomp"]) {
+    for (const stage of allEventStages) {
+      const pending = {
+        eventType,
+        dateMode: "soon",
+        currentStage: stage.key,
+        stageAnnouncementDate: "2027-01-01",
+      };
+      assert.equal(currentEventStage(pending), "announcement");
+      assert.equal(withStageSchedule(pending).currentStage, "announcement");
+      const pendingRoadmap = eventRoadmap(pending, "en");
+      assert.equal(pendingRoadmap[0].current, true);
+      assert.equal(pendingRoadmap.filter((step) => step.current).length, 1);
+    }
+  }
   const pubstompRoadmap = eventRoadmap(
     {
       eventType: "pubstomp",

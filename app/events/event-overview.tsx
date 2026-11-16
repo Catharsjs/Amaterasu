@@ -6,7 +6,8 @@ import type { ContentRecord } from "../lib/cms/config";
 import { safeUrl } from "../lib/cms/config";
 import { publishedPartners } from "../lib/cms/partners";
 import { eventRegulations } from "../lib/events/event-regulations";
-import { FormattedText } from "../lib/cms/content-views";
+import { FormattedText, PantheonCard } from "../lib/cms/content-views";
+import { eventWinnerData } from "../lib/cms/event-winners";
 import { eventSchedule, eventStatus, imageSource, localized } from "../lib/cms/content-model";
 import {
   eventPrize,
@@ -46,6 +47,7 @@ export function EventDetailContent({
   const banner = imageSource(String(data.bannerUrl || ""));
   const logo = eventGameLogo(data);
   const tournament = isTournament(data);
+  const winners = tournament ? eventWinnerData(record) : null;
   const roadmap = eventRoadmap(data, lang);
   const activeStage = roadmap.findIndex((step) => step.current);
   const regulations = eventRegulations(data, lang);
@@ -162,6 +164,18 @@ export function EventDetailContent({
           >
             {tab === "home" && (
               <>
+                {winners && (
+                  <section
+                    className="event-winners"
+                    aria-label={uk ? "Переможці турніру" : "Tournament winners"}
+                  >
+                    <PantheonCard
+                      data={{ ...winners, eventId: record.id }}
+                      id={record.id}
+                      lang={lang}
+                    />
+                  </section>
+                )}
                 <section className="event-roadmap" aria-labelledby="event-roadmap-title">
                   <div className="event-detail-section-label">
                     <h2 id="event-roadmap-title">{uk ? "Шлях події" : "Event roadmap"}</h2>

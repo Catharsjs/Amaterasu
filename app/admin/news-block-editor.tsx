@@ -157,101 +157,70 @@ export function NewsBlockEditor({
           <div className={`cms-news-block-content cms-news-block-${block.type}`}>
             {block.type !== "text" && (
               <div className="cms-news-block-image">
-                <span className="cms-news-block-image-title">
-                  {uk ? "Зображення" : "Image"} <b>*</b>
-                </span>
-                <p className="cms-news-block-image-note">
-                  JPG / PNG / WebP · {uk ? "до 5 МБ" : "up to 5 MB"}
-                </p>
-                <div className="cms-image-frame-stage">
-                  <div className="cms-selected-image cms-image-frame cms-news-block-image-frame">
-                    {imageSource(block.imageUrl) ? (
-                      <Image
-                        src={block.imageUrl}
-                        alt={block.alt}
-                        width={block.width || 800}
-                        height={block.height || 600}
-                        unoptimized
-                        onLoad={(event) => {
-                          const image = event.currentTarget;
-                          if (validNewsImageSize(image.naturalWidth, image.naturalHeight)) {
-                            if (
-                              block.width !== image.naturalWidth ||
-                              block.height !== image.naturalHeight
-                            )
-                              change(block.id, {
-                                width: image.naturalWidth,
-                                height: image.naturalHeight,
-                              });
-                            setError("");
-                          } else {
+                <div className="cms-news-block-upload">
+                  <div className="cms-image-frame-stage">
+                    <div className="cms-selected-image cms-image-frame cms-news-block-image-frame">
+                      {imageSource(block.imageUrl) ? (
+                        <Image
+                          src={block.imageUrl}
+                          alt={block.alt}
+                          width={block.width || 800}
+                          height={block.height || 600}
+                          unoptimized
+                          onLoad={(event) => {
+                            const image = event.currentTarget;
+                            if (validNewsImageSize(image.naturalWidth, image.naturalHeight)) {
+                              if (
+                                block.width !== image.naturalWidth ||
+                                block.height !== image.naturalHeight
+                              )
+                                change(block.id, {
+                                  width: image.naturalWidth,
+                                  height: image.naturalHeight,
+                                });
+                              setError("");
+                            } else {
+                              setError(
+                                uk
+                                  ? "Допустимі пропорції зображення — від 1:3 до 3:1."
+                                  : "Allowed image ratios range from 1:3 to 3:1.",
+                              );
+                              if (block.width || block.height)
+                                change(block.id, { width: 0, height: 0 });
+                            }
+                          }}
+                          onError={() => {
                             setError(
                               uk
-                                ? "Допустимі пропорції зображення — від 1:3 до 3:1."
-                                : "Allowed image ratios range from 1:3 to 3:1.",
+                                ? "Не вдалося завантажити зображення за посиланням."
+                                : "Cannot load the image from this URL.",
                             );
                             if (block.width || block.height)
                               change(block.id, { width: 0, height: 0 });
-                          }
-                        }}
-                        onError={() => {
-                          setError(
-                            uk
-                              ? "Не вдалося завантажити зображення за посиланням."
-                              : "Cannot load the image from this URL.",
-                          );
-                          if (block.width || block.height)
-                            change(block.id, { width: 0, height: 0 });
-                        }}
-                      />
-                    ) : (
-                      <svg
-                        width="40"
-                        height="40"
-                        viewBox="0 0 32 32"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1"
-                        aria-hidden="true"
-                      >
-                        <path d="M4 4h24v24H4zM4 23l8-8 6 6 4-4 6 6" />
-                        <circle cx="21" cy="11" r="3" />
-                      </svg>
-                    )}
+                          }}
+                        />
+                      ) : (
+                        <span className="cms-image-frame-ratio" aria-hidden="true">
+                          <span className="cms-image-frame-label">
+                            {uk ? "Зображення" : "Image"}
+                          </span>
+                          <small>64–8192 px (1:3 — 3:1)</small>
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="cms-news-block-image-source">
-                  <input
-                    type="url"
-                    aria-label={uk ? "Посилання на зображення" : "Image URL"}
-                    placeholder={
-                      block.imageUrl.startsWith("data:")
-                        ? uk
-                          ? "Зображення завантажено"
-                          : "Image uploaded"
-                        : "https://"
-                    }
-                    value={block.imageUrl.startsWith("data:") ? "" : block.imageUrl}
-                    disabled={disabled}
-                    onChange={(event) => {
-                      setError("");
-                      change(block.id, {
-                        imageUrl: event.target.value.trim(),
-                        width: 0,
-                        height: 0,
-                      });
-                    }}
-                  />
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => {
-                      target.current = block.id;
-                      fileInput.current?.click();
-                    }}
-                  >
-                    {uk ? "Завантажити" : "Upload"}
-                  </button>
+                  <div className="cms-news-block-image-source">
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        target.current = block.id;
+                        fileInput.current?.click();
+                      }}
+                    >
+                      {uk ? "Завантажити зображення" : "Upload image"}
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -281,9 +250,7 @@ export function NewsBlockEditor({
           value={selectedType}
           onChange={(event) => setSelectedType(event.target.value as NewsBlockType | "")}
         >
-          <option value="" disabled>
-            {uk ? "Оберіть тип блоку" : "Choose a block type"}
-          </option>
+          <option value="">{uk ? "Вибрати" : "Select"}</option>
           {newsBlockTypes.map((type) => (
             <option key={type} value={type}>
               {labels[type]}
