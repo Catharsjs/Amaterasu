@@ -144,6 +144,8 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
         required: true,
       },
       f("location", "Локація", "text", true),
+      { ...f("tournamentName", "Турнір", "text", true), maxLength: 200 },
+      photo("tournamentLogoUrl", "Логотип турніру", "logo"),
       {
         key: "status",
         required: true,
@@ -235,13 +237,12 @@ export function eventFieldAvailable(key: string, data: Record<string, unknown>) 
   if (["stagePlayoffsDate", "stagePlayoffsTime", "stageFinalDate", "stageFinalTime"].includes(key))
     return !pubstomp;
   if (["stageMainDate", "stageMainTime"].includes(key)) return pubstomp;
-  if (key === "location") return pubstomp;
+  if (["location", "tournamentName", "tournamentLogoUrl"].includes(key)) return pubstomp;
   return (
     !pubstomp ||
     ![
       "prize",
       "currency",
-      "discipline",
       "tournamentFormat",
       "bracketFormat",
       "registrationMode",

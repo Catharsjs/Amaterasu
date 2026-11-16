@@ -1505,7 +1505,7 @@ export default function AdminClient({
                                       "eventType",
                                       "status",
                                       ...(record.data.eventType === "pubstomp"
-                                        ? ["location"]
+                                        ? ["location", "tournamentName", "discipline"]
                                         : [
                                             "prize",
                                             "discipline",
@@ -1582,7 +1582,6 @@ export default function AdminClient({
                                     }),
                                   },
                                 }}
-                                records={availableRecords}
                                 preview={preview}
                                 disabled={busy}
                                 onChange={(value) =>

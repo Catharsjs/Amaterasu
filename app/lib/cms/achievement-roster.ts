@@ -69,7 +69,7 @@ export function missingMemberFields(member: Member, allowPreviewImages = false) 
   const validImage = /^data:image\/(png|jpeg|webp);base64,/.test(image)
     ? allowPreviewImages
     : /^(https?:\/\/|\/(?!\/))/.test(image) && safeUrl(image);
-  if (!validImage) missing.push("фотографію");
+  if (image && !validImage) missing.push("фотографію");
   return missing;
 }
 export function achievementRosterValue(slots: Member[]) {

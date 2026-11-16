@@ -258,6 +258,7 @@ async function main() {
         ...scheduledStages,
         eventType,
         location: "Kyiv",
+        tournamentName: "The International 2027",
         stageMainDate: "2027-01-11",
       };
       for (const stage of stagesModel.eventStagesFor(complete)) {
@@ -404,13 +405,14 @@ async function main() {
     assert.equal(soonEvent.data.teamSize, 5, "Team rosters are fixed at five players");
     const pubstompResponse = await saveEvent({
       name: "Local pubstomp",
+      tournamentName: "The International 2027",
       eventType: "pubstomp",
       status: "upcoming",
       dateMode: "soon",
       descriptionUk: "Watch the finals together",
       bannerUrl: "/assets/test.png",
       location: "Kyiv, gaming club",
-      discipline: "invalid-hidden-value",
+      discipline: "dota2",
       participantCount: "invalid-hidden-value",
       prize: "9999",
     });
@@ -419,6 +421,11 @@ async function main() {
       (row) => row.data.name === "Local pubstomp",
     );
     assert.equal(pubstomp.data.location, "Kyiv, gaming club");
+    assert.equal(pubstomp.data.discipline, "dota2");
+    assert.equal(pubstomp.data.tournamentName, "The International 2027");
+    const missingTournament = await saveEvent({ ...pubstomp.data, tournamentName: "" });
+    assert.equal(missingTournament.status, 400, "Pubstomps require a tournament name");
+    assert.match((await missingTournament.json()).error, /Турнір/);
     assert.equal(pubstomp.data.prize, undefined);
     assert.equal(pubstomp.data.participantCount, undefined);
     assert.equal(pubstomp.data.showTypeTag, true);
@@ -427,6 +434,7 @@ async function main() {
         await saveEvent({
           ...scheduledStages,
           name: "Scheduled pubstomp",
+          tournamentName: "The International 2027",
           eventType: "pubstomp",
           location: "Kyiv, gaming club",
         })
@@ -445,6 +453,7 @@ async function main() {
     const mainEventResponse = await saveEvent({
       ...scheduledStages,
       name: "Main event pubstomp",
+      tournamentName: "The International 2027",
       eventType: "pubstomp",
       location: "Kyiv",
       currentStage: "grand-final",

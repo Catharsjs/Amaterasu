@@ -47,6 +47,7 @@ export function EventDetailContent({
   const banner = imageSource(String(data.bannerUrl || ""));
   const logo = eventGameLogo(data);
   const tournament = isTournament(data);
+  const tournamentLogo = imageSource(String(data.tournamentLogoUrl || ""));
   const winners = tournament ? eventWinnerData(record) : null;
   const roadmap = eventRoadmap(data, lang);
   const activeStage = roadmap.findIndex((step) => step.current);
@@ -206,26 +207,52 @@ export function EventDetailContent({
                     ))}
                   </ol>
                 </section>
-                {banner && !tournament && (
-                  <figure className="event-detail-banner">
-                    <Image src={banner} alt={name} width={1920} height={720} unoptimized />
-                  </figure>
-                )}
                 <section className="event-about-grid">
-                  {tournament && (
-                    <div className="event-about-media">
-                      {banner && (
-                        <figure className="event-detail-banner">
-                          <Image src={banner} alt={name} width={1920} height={720} unoptimized />
-                        </figure>
+                  <div className="event-about-media">
+                    {banner && (
+                      <figure className="event-detail-banner">
+                        <Image src={banner} alt={name} width={1920} height={720} unoptimized />
+                      </figure>
+                    )}
+                    <dl className="event-tournament-facts">
+                      {!tournament && (
+                        <div>
+                          <dt>{uk ? "Турнір" : "Tournament"}</dt>
+                          <dd className="event-discipline-value">
+                            {tournamentLogo && (
+                              <Image
+                                src={tournamentLogo}
+                                alt=""
+                                width={16}
+                                height={16}
+                                unoptimized
+                              />
+                            )}
+                            {String(data.tournamentName || "—")}
+                          </dd>
+                        </div>
                       )}
-                      <dl className="event-tournament-facts">
+                      {tournament ? (
                         <div>
                           <dt>{uk ? "Призовий фонд" : "Prize pool"}</dt>
                           <dd className="event-detail-prize">
+                            {data.prize && <span className="event-prize-icon" aria-hidden="true" />}
                             {data.prize ? eventPrize(data) : "—"}
                           </dd>
                         </div>
+                      ) : (
+                        <div>
+                          <dt>{uk ? "Локація" : "Location"}</dt>
+                          <dd className="event-discipline-value">
+                            <span
+                              className="event-prize-icon event-location-icon"
+                              aria-hidden="true"
+                            />
+                            <span>{String(data.location || "—")}</span>
+                          </dd>
+                        </div>
+                      )}
+                      {(tournament || settings.discipline) && (
                         <div>
                           <dt>{uk ? "Дисципліна" : "Game"}</dt>
                           <dd className="event-discipline-value">
@@ -239,28 +266,33 @@ export function EventDetailContent({
                                   : "To be announced"}
                           </dd>
                         </div>
-                        <div>
-                          <dt>{uk ? "Формат турніру" : "Tournament format"}</dt>
-                          <dd>
-                            {String(
-                              data.tournamentFormat || (uk ? "Буде оголошено" : "To be announced"),
-                            )}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{uk ? "Формат сітки" : "Bracket format"}</dt>
-                          <dd>
-                            {(uk ? bracketLabelsUk : bracketLabels)[
-                              data.bracketFormat as keyof typeof bracketLabels
-                            ] || "—"}
-                          </dd>
-                        </div>
-                        <div>
-                          <EventRegistrationDate data={data} lang={lang} />
-                        </div>
-                      </dl>
-                    </div>
-                  )}
+                      )}
+                      {tournament && (
+                        <>
+                          <div>
+                            <dt>{uk ? "Формат турніру" : "Tournament format"}</dt>
+                            <dd>
+                              {String(
+                                data.tournamentFormat ||
+                                  (uk ? "Буде оголошено" : "To be announced"),
+                              )}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>{uk ? "Формат сітки" : "Bracket format"}</dt>
+                            <dd>
+                              {(uk ? bracketLabelsUk : bracketLabels)[
+                                data.bracketFormat as keyof typeof bracketLabels
+                              ] || "—"}
+                            </dd>
+                          </div>
+                        </>
+                      )}
+                      <div>
+                        <EventRegistrationDate data={data} lang={lang} />
+                      </div>
+                    </dl>
+                  </div>
                   <div className="event-about-copy">
                     <div className="event-detail-section-label">
                       <h2>
@@ -281,12 +313,6 @@ export function EventDetailContent({
                         lang={lang}
                         canEdit={canEdit}
                       />
-                    )}
-                    {!tournament && data.location && (
-                      <p className="event-pubstomp-location">
-                        <strong>{uk ? "Локація: " : "Location: "}</strong>
-                        {String(data.location)}
-                      </p>
                     )}
                   </div>
                 </section>

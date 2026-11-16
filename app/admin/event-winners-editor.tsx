@@ -7,7 +7,6 @@ import { useAdminTranslation } from "./admin-i18n";
 
 export function EventWinnersEditor({
   record,
-  records,
   preview,
   disabled,
   onChange,
@@ -15,15 +14,13 @@ export function EventWinnersEditor({
   onNotice,
 }: {
   record: ContentRecord;
-  records: ContentRecord[];
   preview: boolean;
   disabled: boolean;
   onChange: (value: string) => void;
   onBusy: (busy: boolean) => void;
   onNotice: (notice: string) => void;
 }) {
-  const { t, interfaceLanguage } = useAdminTranslation();
-  const uk = interfaceLanguage === "uk";
+  const { t } = useAdminTranslation();
   const saved = readEventWinners(record.data.winnersJson);
   const doc = {
     ...saved,
@@ -44,32 +41,8 @@ export function EventWinnersEditor({
   };
   const update = (key: string, value: string) =>
     onChange(JSON.stringify({ ...doc, data: { ...doc.data, [key]: value } }));
-  const legacy = records.filter((row) => row.kind === "pantheon");
   return (
     <div className="cms-event-winners-editor">
-      {doc.visible && legacy.length > 0 && (
-        <label className="cms-field">
-          <span>
-            {uk ? "Перенести наявний запис пантеону" : "Import an existing Pantheon entry"}
-          </span>
-          <select
-            value=""
-            disabled={disabled}
-            onChange={(event) => {
-              const row = legacy.find((row) => row.id === Number(event.target.value));
-              if (row)
-                onChange(JSON.stringify({ visible: true, data: row.data, legacyId: row.id }));
-            }}
-          >
-            <option value="">{uk ? "Вибрати" : "Select"}</option>
-            {legacy.map((row) => (
-              <option key={row.id} value={row.id}>
-                {String(row.data.name || "")} — {String(row.data.tournamentUk || "")}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       {doc.visible && (
         <div className="cms-achievement-editor-card cms-field-wide">
           <div className="cms-achievement-section cms-achievement-team">

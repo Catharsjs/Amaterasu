@@ -11,7 +11,6 @@ export function isTournament(data: ContentData) {
   return data.eventType ? data.eventType === "tournament" : Boolean(data.prize || data.gameLogoUrl);
 }
 export function eventGameLogo(data: ContentData) {
-  if (!isTournament(data)) return "";
   return data.discipline === "dota2"
     ? "/assets/games/dota2.svg"
     : data.discipline === "cs2"

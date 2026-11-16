@@ -88,7 +88,6 @@ export function AchievementRosterEditor({
               </label>
               <PhotoPicker
                 label={t("Фотографія")}
-                required
                 value={member.imageUrl || ""}
                 preset="portrait"
                 uploadLabel="Завантажити фото"

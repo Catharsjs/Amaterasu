@@ -67,12 +67,7 @@ export default function NewsArticleClient({ slug }: { slug: string }) {
       <main className="article-page">
         <section className="article-layout">
           <aside className="article-facts">
-            <Link
-              className="article-back"
-              href="/news"
-              scroll={false}
-              onNavigate={() => window.scrollTo({ top: 0, left: 0, behavior: "instant" })}
-            >
+            <Link className="article-back" href="/news" scroll={false}>
               <span>←</span>
               {t.back}
             </Link>

@@ -425,6 +425,33 @@ async function main() {
   assert.ok(html.includes('href="/admin/members"'));
   assert.ok(html.includes('href="/news/published-story"'));
   const Home = load("app/page.tsx").default;
+  const homeNavigation = loader(
+    {
+      ...React,
+      useState: (value) => [value, () => {}],
+      useRef: (value) => ({ current: value }),
+      useEffect() {},
+      useLayoutEffect() {},
+    },
+    {},
+    {
+      "./site-data": { useSiteData: () => initialData },
+      "./lib/cms/use-content": {
+        useContent: () => initialData.records,
+        usePageCopy: (_page, fallback) => fallback,
+      },
+    },
+  )("app/page.tsx").default();
+  const homeNewsLink = findHeaderNode(homeNavigation, (node) =>
+    node.props?.className?.startsWith("news-card"),
+  );
+  assert.equal(homeNewsLink.props.href, "/news");
+  assert.equal(homeNewsLink.props.scroll, false);
+  assert.equal(
+    homeNewsLink.props.onNavigate,
+    undefined,
+    "Keep the outgoing homepage at its current scroll position",
+  );
   const homeNewsHtml = renderToString(
     React.createElement(
       SiteDataProvider,
@@ -608,6 +635,21 @@ async function main() {
     imageUrl: "/assets/test.png",
     groupPhotoUrl: "/assets/group.png",
   };
+  const photoLessPlayers = Array.from({ length: 5 }, (_, index) => ({
+    id: `player-${index + 1}`,
+    firstName: "First",
+    nickname: "Player",
+    lastName: "Last",
+    imageUrl: "",
+  }));
+  const winnersWithoutPhotos = renderToString(
+    React.createElement(load("app/lib/cms/content-views.tsx").PantheonCard, {
+      id: 1,
+      lang: "en",
+      data: { ...winnersData, rosterJson: JSON.stringify(photoLessPlayers) },
+    }),
+  );
+  assert.equal((winnersWithoutPhotos.match(/class="person-photo-placeholder"/g) || []).length, 5);
   const withWinners = {
     ...detailRecord,
     visible: true,
@@ -978,6 +1020,43 @@ async function main() {
   assert.equal(pubstompRoadmap.at(-1).current, true);
   assert.ok(pubstompRoadmap.at(-1).caption.includes("18:00"));
   assert.ok(!pubstompRoadmap.some((stage) => /Плей-офф|Гранд фінал/.test(stage.label)));
+  for (const lang of ["uk", "en"]) {
+    const pubstomp = renderToString(
+      React.createElement(EventDetailContent, {
+        record: {
+          ...detailRecord,
+          data: {
+            ...detailRecord.data,
+            eventType: "pubstomp",
+            location: "Lviv, Victoria Gardens Multiplex",
+            tournamentName: "The International 2027",
+          },
+        },
+        lang,
+      }),
+    );
+    assert.ok(pubstomp.includes("Lviv, Victoria Gardens Multiplex"));
+    assert.ok(pubstomp.includes("The International 2027"));
+    assert.ok(pubstomp.includes(`<dt>${lang === "uk" ? "Турнір" : "Tournament"}</dt>`));
+    assert.ok(pubstomp.includes(lang === "uk" ? "Локація" : "Location"));
+    assert.equal((pubstomp.match(/class="event-detail-banner"/g) || []).length, 1);
+    assert.ok(
+      /class="event-about-media"[\s\S]*class="event-detail-banner"[\s\S]*class="event-tournament-facts"[\s\S]*class="event-about-copy"/.test(
+        pubstomp,
+      ),
+    );
+    for (const text of [
+      "Призовий фонд",
+      "Prize pool",
+      "Формат турніру",
+      "Tournament format",
+      "Формат сітки",
+      "Bracket format",
+      "event-participation-block",
+      "event-registration-cta",
+    ])
+      assert.ok(!pubstomp.includes(text), `Pubstomps exclude ${text}`);
+  }
   const { eventRegulations } = load("app/lib/events/event-regulations.ts");
   const rulesData = {
     ...detailRecord.data,
@@ -1057,7 +1136,10 @@ async function main() {
     eventGameLogo({ eventType: "tournament", discipline: "cs2", gameLogoUrl: "/old.png" }),
     "/assets/games/cs2.svg",
   );
-  assert.equal(eventGameLogo({ eventType: "pubstomp", discipline: "dota2" }), "");
+  assert.equal(
+    eventGameLogo({ eventType: "pubstomp", discipline: "dota2" }),
+    "/assets/games/dota2.svg",
+  );
   const fallbackRoadmap = eventRoadmap(
     { startDate: "2027-01-01", endDate: "2027-01-02", status: "live" },
     "en",

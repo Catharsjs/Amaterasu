@@ -90,7 +90,6 @@ export default function NewsClient() {
                     className="forum-news-card"
                     href={`/news/${post.slug}`}
                     scroll={false}
-                    onNavigate={() => window.scrollTo({ top: 0, left: 0, behavior: "instant" })}
                     key={post.id}
                     aria-label={`${t.read}: ${title}`}
                   >

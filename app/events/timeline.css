@@ -128,7 +128,7 @@ body:has(> .event-calendar) > footer#footer {
 .event-calendar-entry .compact-event-title {
   margin-top: 8px;
   gap: 10px;
-  font-size: clamp(18px, 1.6vw, 22px);
+  font-size: clamp(17px, 1.45vw, 20px);
 }
 .event-calendar-entry .compact-event-meta {
   padding-top: 10px;

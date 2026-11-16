@@ -8,7 +8,6 @@ import {
   eventStatus,
   imageSource,
   localized,
-  memberInitials,
   memberName,
   readRoster,
 } from "./content-model";
@@ -109,6 +108,21 @@ export function FormattedText({ text }: { text: string }) {
   }
   return <div className="formatted-content">{blocks}</div>;
 }
+function PersonPhotoPlaceholder() {
+  return (
+    <svg
+      className="person-photo-placeholder"
+      viewBox="0 0 64 80"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      aria-hidden="true"
+    >
+      <circle cx="32" cy="22" r="13" />
+      <path d="M8 72v-8a24 24 0 0 1 48 0v8" />
+    </svg>
+  );
+}
 export function TeamCard({
   member,
   href,
@@ -124,11 +138,7 @@ export function TeamCard({
   const body = (
     <>
       <div className="person-photo">
-        {member.imageUrl ? (
-          <Photo src={member.imageUrl} alt={name} />
-        ) : (
-          <span>{memberInitials(member) || "A"}</span>
-        )}
+        {member.imageUrl ? <Photo src={member.imageUrl} alt={name} /> : <PersonPhotoPlaceholder />}
       </div>
       <h3>{name}</h3>
       <p>{lang === "en" ? member.roleEn || member.roleUk : member.roleUk}</p>
@@ -161,7 +171,7 @@ export function MemberProfile({
           {member.imageUrl ? (
             <Photo src={member.imageUrl} alt={memberName(member)} />
           ) : (
-            <span>{memberInitials(member) || "A"}</span>
+            <PersonPhotoPlaceholder />
           )}
         </div>
         <div>

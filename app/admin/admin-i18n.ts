@@ -317,6 +317,7 @@ const english: Record<string, string> = {
   Титул: "Title",
   "Логотип команди / гри": "Team / game logo",
   "Логотип команди": "Team logo",
+  "Логотип турніру": "Tournament logo",
   "Учасники команди": "Team members",
   Соцмережа: "Social network",
   "Контактний email": "Contact email",

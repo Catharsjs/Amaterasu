@@ -947,6 +947,31 @@ assert.equal(
 );
 assert.equal(achievementRoster.achievementRosterIssues("[]").length, 5);
 assert.equal(achievementRoster.achievementRosterIssues(JSON.stringify(fivePlayers)).length, 0);
+const playersWithoutPhotos = fivePlayers.map((member) => ({ ...member, imageUrl: "" }));
+assert.equal(
+  achievementRoster.achievementRosterIssues(JSON.stringify(playersWithoutPhotos)).length,
+  0,
+);
+assert.equal(
+  model.recordIssues({
+    id: 0,
+    kind: "pantheon",
+    visible: true,
+    sortOrder: 0,
+    data: { ...achievementData, rosterJson: JSON.stringify(playersWithoutPhotos) },
+  }).length,
+  0,
+);
+assert.equal(
+  withEventStageStatus({
+    ...finalWithWinners,
+    winnersJson: JSON.stringify({
+      visible: true,
+      data: { ...achievementData, rosterJson: JSON.stringify(playersWithoutPhotos) },
+    }),
+  }).status,
+  "finished",
+);
 assert.equal(
   achievementRoster.achievementRosterIssues(JSON.stringify(fivePlayers.slice(0, 4))).length,
   1,
@@ -1442,6 +1467,7 @@ all(eventTypeField, (n) => n.type === "select")[0].props.onChange({
 tree = render();
 assert.equal(all(tree, (n) => n.type === "label" && n.key === "regulationsUk").length, 0);
 assert.equal(all(tree, (n) => n.type === "label" && n.key === "location").length, 1);
+assert.equal(all(tree, (n) => n.type === "label" && n.key === "tournamentName").length, 1);
 assert.equal(
   all(tree, (n) => n.type === dates.DateField).length,
   0,
@@ -1455,10 +1481,10 @@ tree = render();
 assert.equal(all(tree, (n) => n.type === EventStagesEditor).length, 1);
 all(tree, (n) => n.props.id === "event-editor-tab-general")[0].props.onClick();
 tree = render();
+assert.equal(all(tree, (n) => n.type === "label" && n.key === "discipline").length, 1);
 for (const key of [
   "prize",
   "currency",
-  "discipline",
   "registrationMode",
   "bracketFormat",
   "tournamentFormat",
