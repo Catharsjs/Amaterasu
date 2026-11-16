@@ -509,21 +509,6 @@ export default function AdminClient({
             ? t("Скасувати")
             : t("До списку")}
         </button>
-        {record.id !== 0 && kind !== "events" && (
-          <DeleteContentButton
-            record={record}
-            name={
-              record.kind === "team"
-                ? memberName(record.data as Partial<Member>)
-                : String(record.data.titleUk || record.data.name || label)
-            }
-            preview={preview}
-            workspace={workspace}
-            disabled={busy}
-            onBusyChange={setBusy}
-            onDeleted={(next) => handleDeleted(record, next)}
-          />
-        )}
       </>
     );
   }
@@ -1258,11 +1243,6 @@ export default function AdminClient({
                 </div>
               ) : !record ? (
                 <>
-                  {kind === "events" && (
-                    <Link className="cms-event-history-link" href="/admin/event-history">
-                      {t("Історія реєстрацій")} ↗
-                    </Link>
-                  )}
                   <div className="cms-list">
                     {items.map((item) => (
                       <div className="cms-content-row" key={item.id}>

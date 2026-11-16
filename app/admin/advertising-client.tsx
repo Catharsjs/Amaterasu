@@ -254,17 +254,6 @@ export default function AdvertisingClient({
                       >
                         {t(busy ? "Збереження…" : "Зберегти")}
                       </button>
-                      {editingEntry && (
-                        <DeleteContentButton
-                          record={editingEntry}
-                          name={t("Слайдер хедера")}
-                          preview={preview}
-                          workspace={workspace}
-                          disabled={busy}
-                          onBusyChange={setBusy}
-                          onDeleted={(next) => handleDeleted(editingEntry, next)}
-                        />
-                      )}
                       <button
                         type="button"
                         className="cms-primary cms-publication-toggle"
