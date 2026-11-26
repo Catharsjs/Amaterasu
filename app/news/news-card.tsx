@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { FormattedText } from "../lib/cms/content-views";
 import { newsText } from "../lib/cms/news-localization";
 import { categoryName, newsLabels, type NewsPost } from "./news-data";
@@ -39,6 +40,14 @@ export function NewsCard({
         className="forum-news-image"
         style={{ backgroundImage: `url(${post.imageUrl || "/assets/japanese-landscape.png"})` }}
       >
+        <Image
+          className="forum-news-mobile-image"
+          src={post.imageUrl || "/assets/japanese-landscape.png"}
+          alt=""
+          width={1200}
+          height={630}
+          unoptimized
+        />
         {!compact && post.category !== "amaterasu" && (
           <b className="news-game-tag">{categoryName(post.category, lang)}</b>
         )}

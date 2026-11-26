@@ -363,7 +363,10 @@ export function SiteFooter() {
             </a>
           ))}
       </div>
-      <p>© 2026 AMATERASU ESPORTS — {t.rights}</p>
+      <p>
+        © 2026 AMATERASU ESPORTS — <span className="footer-rights-full">{t.rights}</span>
+        <span className="footer-rights-mobile">All rights reserved.</span>
+      </p>
     </footer>
   );
 }

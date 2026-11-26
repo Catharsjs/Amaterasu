@@ -1747,6 +1747,129 @@ footer#footer {
   }
 }
 
+.footer-rights-mobile {
+  display: none;
+}
+
+/* Phone layouts stay isolated from the desktop composition. */
+@media (max-width: 760px) {
+  .home-page .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 16px;
+  }
+  .home-page .hero-content {
+    width: 100%;
+    max-width: none;
+  }
+  .home-page .hero h1.hero-title {
+    width: 100%;
+    font-size: clamp(30px, 11cqw, 72px);
+    line-height: 1.02;
+  }
+  .home-page .hero-title > span,
+  .home-page .hero-title > strong {
+    white-space: normal;
+  }
+  .home-page .hero-lead {
+    width: 100%;
+    max-width: none;
+    padding-inline-start: 0;
+    white-space: normal;
+  }
+  .home-page .hero .eyebrow {
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    line-height: 1.6;
+  }
+  .home-page .hero .eyebrow > span {
+    flex-shrink: 0;
+    width: 20px;
+  }
+  .home-page .hero-actions {
+    width: 100%;
+    max-width: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .home-page .hero-bottom {
+    width: 100%;
+    min-width: 0;
+  }
+  .home-page .hero-actions > .primary-btn {
+    min-width: 0;
+    padding: 14px 10px;
+    gap: 8px;
+    font-size: clamp(8px, 2.1vw, 11px);
+    letter-spacing: 0.06em;
+  }
+  .home-page .landscape-section {
+    display: none;
+  }
+  .home-page .pantheon-roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: 12px;
+    overflow: visible;
+    padding: 0;
+  }
+  .home-page .team-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .home-page .team-grid:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home-page :is(.pantheon-roster, .team-grid) .person-card h3 {
+    font-size: 13px;
+    margin: 14px 10px 8px;
+    overflow-wrap: anywhere;
+  }
+  .home-page :is(.pantheon-roster, .team-grid) .person-card p {
+    margin-inline: 10px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+  footer#footer {
+    display: flex;
+    justify-content: center;
+    min-height: 56px;
+    padding: 18px 16px;
+  }
+  footer#footer > .brand,
+  footer#footer .socials,
+  footer#footer .footer-rights-full {
+    display: none;
+  }
+  footer#footer .footer-rights-mobile {
+    display: inline;
+  }
+  footer#footer > p {
+    width: 100%;
+    margin: 0;
+    font-size: 9px;
+    line-height: 1.6;
+    text-align: center;
+  }
+  :is(.home-page, .news-page) .forum-news-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :is(.home-page, .news-page) .forum-news-card .forum-news-image {
+    width: 100%;
+    min-height: 0;
+    height: auto;
+    aspect-ratio: auto;
+    background-image: none !important;
+    --news-image-fade-direction: 180deg;
+  }
+  :is(.home-page, .news-page) .forum-news-card .forum-news-mobile-image {
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: auto;
+  }
+}
+
 @media (min-width: 1200px) and (min-height: 700px) {
   .account-shell.auth-shell-wide .auth-card.auth-card-single {
     width: min(640px, 100%);

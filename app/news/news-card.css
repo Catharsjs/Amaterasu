@@ -11,6 +11,9 @@
 .forum-news-card.compact-news-card {
   --news-card-scale: 0.8;
 }
+.forum-news-mobile-image {
+  display: none;
+}
 .forum-news-card .forum-news-image {
   min-height: calc(270px * var(--news-card-scale));
 }
