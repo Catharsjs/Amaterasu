@@ -48,6 +48,7 @@ export function NewsVideo({
       height={height}
       className={allowSeeking ? undefined : "news-video-passive"}
       controls={allowSeeking}
+      loop={!allowSeeking}
       muted
       playsInline
       preload="metadata"

@@ -79,6 +79,10 @@
   font-size: 14px;
   line-height: 1.75;
 }
+.page-masthead-news .page-masthead-inner {
+  grid-template-columns: minmax(0, 1fr);
+  text-align: center;
+}
 @media (max-width: 800px) {
   .page-masthead-inner {
     grid-template-columns: minmax(0, 1fr);
