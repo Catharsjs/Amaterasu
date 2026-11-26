@@ -226,8 +226,8 @@ export default function AdminClient({
     (loaded || Boolean(notice)) &&
     ["events", "news", "sponsors", "team"].includes(kind) &&
     Boolean(record);
-  useEditorToolbar(eventToolbar, eventEditorContent, hasStickyEditor, draftKey);
   const issues = record ? recordIssues(record, preview) : [];
+  useEditorToolbar(eventToolbar, eventEditorContent, hasStickyEditor, draftKey);
   const isPubstomp = record?.data.eventType === "pubstomp" || record?.data.eventType === "event";
   const canEditWinners =
     !isPubstomp && Boolean(record) && currentEventStage(record!.data) === "grand-final";

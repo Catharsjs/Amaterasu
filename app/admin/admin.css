@@ -234,16 +234,39 @@
   border-bottom: 1px solid transparent;
   background: transparent;
 }
-.cms .cms-form-grid[data-faded="true"] {
-  -webkit-mask-image: linear-gradient(
+.cms .cms-event-editor-toolbar::before,
+.cms .cms-event-editor-toolbar::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--cms-toolbar-opacity, 0);
+  transition: opacity 240ms ease-out;
+}
+.cms .cms-event-editor-toolbar::before {
+  inset: 0;
+  background: var(--black);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cms .cms-event-editor-toolbar::before,
+  .cms .cms-event-editor-toolbar::after {
+    transition: none;
+  }
+}
+.cms .cms-event-editor-toolbar::after {
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 36px;
+  background: linear-gradient(
     to bottom,
-    transparent var(--cms-editor-fade-end),
-    #000 calc(var(--cms-editor-fade-end) + 48px)
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent var(--cms-editor-fade-end),
-    #000 calc(var(--cms-editor-fade-end) + 48px)
+    #080505 0%,
+    #080505f0 12%,
+    #080505c2 28%,
+    #08050580 48%,
+    #0805053d 68%,
+    #0805050f 86%,
+    #08050500 100%
   );
 }
 .cms .cms-event-editor-toolbar .cms-event-editor-tabs {

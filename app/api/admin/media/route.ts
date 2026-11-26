@@ -8,6 +8,7 @@ import { canManageContent } from "../../../lib/cms/config";
 import { validateSocialSvg } from "../../../lib/cms/social-svg";
 import { validNewsImageSize } from "../../../lib/cms/news-blocks";
 import { imageDimensions } from "../../../lib/cms/image-dimensions";
+import { newsVideoTypes, newsVideoLimit } from "../../../lib/cms/news-media";
 export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
@@ -17,12 +18,26 @@ export async function POST(request: Request) {
   try {
     const form = await request.formData(),
       file = form.get("file"),
-      social = form.get("purpose") === "social";
+      social = form.get("purpose") === "social",
+      newsBlock = form.get("purpose") === "news-block",
+      video = file instanceof File && newsBlock && newsVideoTypes.includes(file.type);
+    if (newsBlock && !canManageSection(effectiveRole(user.email, user.role), "news"))
+      return Response.json({ error: "Доступ заборонено." }, { status: 403 });
     if (social && !canManageSection(effectiveRole(user.email, user.role), "settings"))
       return Response.json({ error: "Доступ заборонено." }, { status: 403 });
-    if (!(file instanceof File) || file.size < 12 || file.size > 5 * 1024 * 1024)
+    if (
+      !(file instanceof File) ||
+      file.size < 12 ||
+      file.size > (video ? newsVideoLimit : 5 * 1024 * 1024)
+    )
       return Response.json(
-        { error: social ? "Оберіть SVG до 5 МБ." : "Оберіть JPG, PNG або WebP до 5 МБ." },
+        {
+          error: social
+            ? "Оберіть SVG до 5 МБ."
+            : video
+              ? "Оберіть MP4 або WebM до 50 МБ."
+              : "Оберіть JPG, PNG або WebP до 5 МБ.",
+        },
         { status: 400 },
       );
     if (social) {
@@ -44,6 +59,26 @@ export async function POST(request: Request) {
       return Response.json({ url: `/api/media/${name}` });
     }
     const b = Buffer.from(await file.arrayBuffer());
+    if (video) {
+      const mp4 =
+        file.type === "video/mp4" &&
+        b.toString("ascii", 4, 8) === "ftyp" &&
+        /^(isom|iso[2-9]|mp4[12]|avc1|M4V |dash)$/.test(b.toString("ascii", 8, 12));
+      const webm =
+        file.type === "video/webm" &&
+        b.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])) &&
+        b.subarray(0, 4096).includes(Buffer.from("webm"));
+      if (!mp4 && !webm)
+        return Response.json(
+          { error: "Некоректний формат відео. Оберіть MP4 або WebM." },
+          { status: 400 },
+        );
+      const name = `${randomUUID()}.${mp4 ? "mp4" : "webm"}`;
+      const root = path.join(process.cwd(), "data", "uploads", "content");
+      await mkdir(root, { recursive: true });
+      await writeFile(path.join(root, name), b, { flag: "wx" });
+      return Response.json({ url: `/api/media/${name}` });
+    }
     const ext =
       file.type === "image/png" &&
       b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
@@ -73,6 +108,6 @@ export async function POST(request: Request) {
     return Response.json({ url: `/api/media/${name}` });
   } catch (error) {
     console.error(error);
-    return Response.json({ error: "Не вдалося завантажити зображення." }, { status: 500 });
+    return Response.json({ error: "Не вдалося завантажити файл." }, { status: 500 });
   }
 }

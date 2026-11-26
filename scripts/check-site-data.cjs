@@ -215,6 +215,39 @@ async function main() {
   assert.equal(newsBlocks.validNewsImageSize(100, 2000), false);
   assert.equal(newsBlocks.validNewsImageSize(2000, 100), false);
   assert.equal(newsBlocks.validNewsImageSize(1200, 800), true);
+  for (const mediaType of ["image", "video"]) {
+    const captioned = {
+      intro: "Article description",
+      blocks: [
+        {
+          ...articleDocument.blocks[0],
+          mediaType,
+          imageUrl: mediaType === "video" ? "/api/media/clip.mp4" : "/assets/test.png",
+          mediaTitle: "Media title",
+          mediaCaption: "Media caption",
+        },
+      ],
+    };
+    const value = newsBlocks.writeNewsDocument(captioned);
+    assert.equal(newsBlocks.newsDocumentIssues(value).length, 0);
+    const markup = renderToString(
+      React.createElement(load("app/news/news-body.tsx").NewsBody, { value }),
+    );
+    const mediaIndex = markup.indexOf(mediaType === "video" ? "<video" : "<img");
+    assert.ok(markup.indexOf("Media title") < mediaIndex);
+    assert.ok(markup.indexOf("<figcaption>Media caption</figcaption>") > mediaIndex);
+    captioned.blocks[0].mediaTitle = "";
+    captioned.blocks[0].mediaCaption = "";
+    const emptyValue = newsBlocks.writeNewsDocument(captioned);
+    assert.equal(newsBlocks.newsDocumentIssues(emptyValue).length, 0);
+    const emptyMarkup = renderToString(
+      React.createElement(load("app/news/news-body.tsx").NewsBody, { value: emptyValue }),
+    );
+    assert.ok(!emptyMarkup.includes("news-media-title"));
+    assert.ok(!emptyMarkup.includes("figcaption"));
+    captioned.blocks[0].mediaTitle = "x".repeat(201);
+    assert.ok(newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(captioned)).length);
+  }
   const badDocument = structuredClone(articleDocument);
   badDocument.blocks[0].imageUrl = "javascript:alert(1)";
   assert.ok(newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(badDocument)).length);
@@ -224,6 +257,128 @@ async function main() {
     newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(badDocument), true).length,
     0,
   );
+  for (const type of ["image", "image-text-right", "image-text-left"]) {
+    const videoDocument = {
+      intro: "Video article",
+      blocks: [
+        {
+          id: "video",
+          type,
+          text: type === "image" ? "" : "Video details",
+          imageUrl: "/api/media/test.mp4",
+          mediaType: "video",
+          alt: "Highlights",
+          width: 1920,
+          height: 1080,
+        },
+      ],
+    };
+    const value = newsBlocks.writeNewsDocument(videoDocument);
+    assert.equal(newsBlocks.newsDocumentIssues(value).length, 0);
+    assert.equal(newsBlocks.readNewsDocument(value).blocks[0].mediaType, "video");
+    const videoHtml = renderToString(
+      React.createElement(load("app/news/news-body.tsx").NewsBody, { value }),
+    );
+    assert.ok(videoHtml.includes("<video"));
+    assert.ok(!videoHtml.includes('controls=""'));
+    assert.ok(videoHtml.includes('muted=""'));
+    assert.ok(videoHtml.includes('class="news-video-passive"'));
+    assert.ok(videoHtml.includes('tabindex="-1"'));
+    assert.ok(videoHtml.includes('preload="metadata"'));
+    assert.ok(!videoHtml.includes("<img"));
+    assert.equal(videoHtml.includes("Video details"), type !== "image");
+    const block = videoDocument.blocks[0];
+    block.allowSeeking = true;
+    const controlledHtml = renderToString(
+      React.createElement(load("app/news/news-body.tsx").NewsBody, {
+        value: newsBlocks.writeNewsDocument(videoDocument),
+      }),
+    );
+    assert.ok(controlledHtml.includes('controls=""'));
+    assert.ok(!controlledHtml.includes("news-video-passive"));
+    block.allowSeeking = "yes";
+    assert.ok(newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(videoDocument)).length);
+    block.allowSeeking = false;
+    block.imageUrl = "javascript:alert(1)";
+    assert.ok(newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(videoDocument)).length);
+    block.imageUrl = "data:video/mp4;base64,AAAA";
+    assert.ok(newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(videoDocument)).length);
+    assert.equal(
+      newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(videoDocument), true).length,
+      0,
+    );
+    block.mediaType = "image";
+    assert.ok(
+      newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(videoDocument), true).length,
+    );
+  }
+  let playback = 0,
+    pauses = 0,
+    setupVideoEffect;
+  const observedVideo = {
+    play: () => {
+      playback++;
+      return Promise.resolve();
+    },
+    pause: () => {
+      pauses++;
+    },
+  };
+  const observers = [],
+    visibilityListeners = new Map();
+  const videoDocumentMock = {
+    hidden: false,
+    addEventListener: (name, listener) => visibilityListeners.set(name, listener),
+    removeEventListener: (name) => visibilityListeners.delete(name),
+  };
+  const Video = loader(
+    {
+      ...React,
+      useRef: () => ({ current: observedVideo }),
+      useEffect: (effect) => {
+        setupVideoEffect = effect;
+      },
+    },
+    {
+      document: videoDocumentMock,
+      IntersectionObserver: class {
+        constructor(callback) {
+          this.notify = callback;
+          observers.push(this);
+        }
+        observe(video) {
+          assert.equal(video, observedVideo);
+        }
+        disconnect() {
+          this.disconnected = true;
+        }
+      },
+    },
+  )("app/news/news-video.tsx").NewsVideo;
+  const passive = Video({ src: "/clip.mp4", width: 1280, height: 720 });
+  assert.equal(passive.props.controls, false);
+  assert.equal(passive.props.muted, true);
+  assert.equal(passive.props.tabIndex, -1);
+  const releaseVideo = setupVideoEffect();
+  assert.equal(playback, 0, "Do not play before the user scrolls to the video");
+  observers[0].notify([{ isIntersecting: true, intersectionRatio: 0.6 }]);
+  assert.equal(playback, 1);
+  observers[0].notify([{ isIntersecting: false, intersectionRatio: 0 }]);
+  assert.equal(pauses, 1, "Pause outside the viewport");
+  observers[0].notify([{ isIntersecting: true, intersectionRatio: 0.6 }]);
+  videoDocumentMock.hidden = true;
+  visibilityListeners.get("visibilitychange")();
+  assert.equal(pauses, 2, "Pause when the tab is hidden");
+  videoDocumentMock.hidden = false;
+  visibilityListeners.get("visibilitychange")();
+  assert.equal(playback, 3);
+  observedVideo.play = () => Promise.reject(new Error("Autoplay blocked"));
+  visibilityListeners.get("visibilitychange")();
+  await Promise.resolve();
+  releaseVideo();
+  assert.equal(observers[0].disconnected, true);
+  assert.equal(visibilityListeners.size, 0);
+  assert.equal(pauses, 3);
   const { chronologicalEvents } = load("app/events/timeline-model.ts");
   const calendarRecord = (id, data, visible = true) => ({
     ...localEvent,
@@ -442,9 +597,8 @@ async function main() {
       },
     },
   )("app/page.tsx").default();
-  const homeNewsLink = findHeaderNode(homeNavigation, (node) =>
-    node.props?.className?.startsWith("news-card"),
-  );
+  const homeCard = findHeaderNode(homeNavigation, (node) => node.type?.name === "NewsCard");
+  const homeNewsLink = homeCard.type(homeCard.props);
   assert.equal(homeNewsLink.props.href, "/news");
   assert.equal(homeNewsLink.props.scroll, false);
   assert.equal(
@@ -468,7 +622,9 @@ async function main() {
       React.createElement(Home),
     ),
   );
-  const homeNewsLinks = [...homeNewsHtml.matchAll(/<a class="news-card[^\"]*"[^>]*>/g)];
+  const homeNewsLinks = [
+    ...homeNewsHtml.matchAll(/<a class="forum-news-card compact-news-card[^\"]*"[^>]*>/g),
+  ];
   assert.equal(homeNewsLinks.length, 3);
   for (const [link] of homeNewsLinks) {
     assert.ok(link.includes('href="/news"'));
@@ -476,6 +632,12 @@ async function main() {
     assert.ok(!link.includes("aria-hidden"));
   }
   assert.ok(!homeNewsHtml.includes("news-forum-action"));
+  assert.equal((homeNewsHtml.match(/class="forum-news-image"/g) || []).length, 3);
+  assert.equal((homeNewsHtml.match(/class="forum-news-body"/g) || []).length, 3);
+  assert.ok(
+    !homeNewsHtml.includes('class="news-game-tag"'),
+    "Homepage cards keep their category tags hidden",
+  );
   const NewsArticle = load("app/news/[slug]/news-article-client.tsx").default;
   const newsLocalization = load("app/lib/cms/news-localization.ts");
   for (const excerpt of [

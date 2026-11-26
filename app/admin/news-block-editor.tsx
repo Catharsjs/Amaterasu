@@ -3,7 +3,13 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { useLanguage } from "../use-language";
-import { imageSource } from "../lib/cms/content-model";
+import {
+  newsMediaSource,
+  newsImageTypes,
+  newsVideoTypes,
+  newsImageLimit,
+  newsVideoLimit,
+} from "../lib/cms/news-media";
 import { NewsDescriptionEditor } from "./text-editor";
 import {
   readNewsDocument,
@@ -35,9 +41,11 @@ export function NewsBlockEditor({
   const target = useRef("");
   const document = readNewsDocument(value);
   const labels: Record<NewsBlockType, string> = {
-    image: uk ? "Зображення" : "Image",
-    "image-text-right": uk ? "Зображення + текст справа" : "Image + text on the right",
-    "image-text-left": uk ? "Зображення + текст зліва" : "Image + text on the left",
+    image: uk ? "Зображення / відео" : "Image / video",
+    "image-text-right": uk
+      ? "Зображення / відео + текст справа"
+      : "Image / video + text on the right",
+    "image-text-left": uk ? "Зображення / відео + текст зліва" : "Image / video + text on the left",
     text: uk ? "Текст" : "Text",
   };
   const save = (blocks: NewsBlock[]) => onChange(writeNewsDocument({ ...document, blocks }));
@@ -57,11 +65,17 @@ export function NewsBlockEditor({
   };
   const upload = async (file: File) => {
     setError("");
+    const video = newsVideoTypes.includes(file.type);
+    const blockId = target.current;
     if (
-      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-      file.size > 5 * 1024 * 1024
+      (!newsImageTypes.includes(file.type) && !video) ||
+      file.size > (video ? newsVideoLimit : newsImageLimit)
     ) {
-      setError(uk ? "Оберіть JPG, PNG або WebP до 5 МБ." : "Choose a JPG, PNG or WebP up to 5 MB.");
+      setError(
+        uk
+          ? "Оберіть JPG, PNG або WebP до 5 МБ чи MP4 або WebM до 50 МБ."
+          : "Choose JPG, PNG or WebP up to 5 MB, or MP4 or WebM up to 50 MB.",
+      );
       return;
     }
     onBusy(true);
@@ -69,6 +83,27 @@ export function NewsBlockEditor({
     try {
       url = URL.createObjectURL(file);
       const size = await new Promise<{ width: number; height: number }>((resolve, reject) => {
+        if (video) {
+          const player = window.document.createElement("video");
+          const cleanup = () => {
+            player.onloadedmetadata = null;
+            player.onerror = null;
+            player.removeAttribute("src");
+            player.load();
+          };
+          player.preload = "metadata";
+          player.onloadedmetadata = () => {
+            const dimensions = { width: player.videoWidth, height: player.videoHeight };
+            cleanup();
+            resolve(dimensions);
+          };
+          player.onerror = () => {
+            cleanup();
+            reject(new Error(uk ? "Не вдалося прочитати відео." : "Cannot read this video."));
+          };
+          player.src = url;
+          return;
+        }
         const image = new window.Image();
         image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
         image.onerror = () =>
@@ -99,7 +134,7 @@ export function NewsBlockEditor({
         if (!response.ok) throw new Error(result.error);
         imageUrl = result.url;
       }
-      change(target.current, { imageUrl, ...size });
+      change(blockId, { imageUrl, mediaType: video ? "video" : "image", ...size });
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : uk ? "Помилка завантаження." : "Upload failed.",
@@ -115,7 +150,8 @@ export function NewsBlockEditor({
         ref={fileInput}
         type="file"
         hidden
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+        disabled={disabled}
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
@@ -158,51 +194,89 @@ export function NewsBlockEditor({
             {block.type !== "text" && (
               <div className="cms-news-block-image">
                 <div className="cms-news-block-upload">
+                  <div className="cms-news-media-fields">
+                    <label className="cms-field">
+                      <span>{uk ? "Заголовок зображення/відео" : "Image/video title"}</span>
+                      <input
+                        type="text"
+                        value={block.mediaTitle || ""}
+                        maxLength={200}
+                        disabled={disabled}
+                        onChange={(event) => change(block.id, { mediaTitle: event.target.value })}
+                      />
+                    </label>
+                    <label className="cms-field">
+                      <span>{uk ? "Підпис зображення/відео" : "Image/video caption"}</span>
+                      <input
+                        type="text"
+                        value={block.mediaCaption || ""}
+                        maxLength={500}
+                        disabled={disabled}
+                        onChange={(event) => change(block.id, { mediaCaption: event.target.value })}
+                      />
+                    </label>
+                  </div>
                   <div className="cms-image-frame-stage">
                     <div className="cms-selected-image cms-image-frame cms-news-block-image-frame">
-                      {imageSource(block.imageUrl) ? (
-                        <Image
-                          src={block.imageUrl}
-                          alt={block.alt}
-                          width={block.width || 800}
-                          height={block.height || 600}
-                          unoptimized
-                          onLoad={(event) => {
-                            const image = event.currentTarget;
-                            if (validNewsImageSize(image.naturalWidth, image.naturalHeight)) {
-                              if (
-                                block.width !== image.naturalWidth ||
-                                block.height !== image.naturalHeight
+                      {newsMediaSource(block.imageUrl, block.mediaType === "video", true) ? (
+                        block.mediaType === "video" ? (
+                          <video
+                            src={block.imageUrl}
+                            width={block.width || 800}
+                            height={block.height || 450}
+                            controls
+                            playsInline
+                            preload="metadata"
+                            onError={() =>
+                              setError(
+                                uk ? "Не вдалося завантажити відео." : "Cannot load this video.",
                               )
-                                change(block.id, {
-                                  width: image.naturalWidth,
-                                  height: image.naturalHeight,
-                                });
-                              setError("");
-                            } else {
+                            }
+                          />
+                        ) : (
+                          <Image
+                            src={block.imageUrl}
+                            alt={block.alt}
+                            width={block.width || 800}
+                            height={block.height || 600}
+                            unoptimized
+                            onLoad={(event) => {
+                              const image = event.currentTarget;
+                              if (validNewsImageSize(image.naturalWidth, image.naturalHeight)) {
+                                if (
+                                  block.width !== image.naturalWidth ||
+                                  block.height !== image.naturalHeight
+                                )
+                                  change(block.id, {
+                                    width: image.naturalWidth,
+                                    height: image.naturalHeight,
+                                  });
+                                setError("");
+                              } else {
+                                setError(
+                                  uk
+                                    ? "Допустимі пропорції зображення — від 1:3 до 3:1."
+                                    : "Allowed image ratios range from 1:3 to 3:1.",
+                                );
+                                if (block.width || block.height)
+                                  change(block.id, { width: 0, height: 0 });
+                              }
+                            }}
+                            onError={() => {
                               setError(
                                 uk
-                                  ? "Допустимі пропорції зображення — від 1:3 до 3:1."
-                                  : "Allowed image ratios range from 1:3 to 3:1.",
+                                  ? "Не вдалося завантажити зображення за посиланням."
+                                  : "Cannot load the image from this URL.",
                               );
                               if (block.width || block.height)
                                 change(block.id, { width: 0, height: 0 });
-                            }
-                          }}
-                          onError={() => {
-                            setError(
-                              uk
-                                ? "Не вдалося завантажити зображення за посиланням."
-                                : "Cannot load the image from this URL.",
-                            );
-                            if (block.width || block.height)
-                              change(block.id, { width: 0, height: 0 });
-                          }}
-                        />
+                            }}
+                          />
+                        )
                       ) : (
                         <span className="cms-image-frame-ratio" aria-hidden="true">
                           <span className="cms-image-frame-label">
-                            {uk ? "Зображення" : "Image"}
+                            {uk ? "Зображення / відео" : "Image / video"}
                           </span>
                           <small>64–8192 px (1:3 — 3:1)</small>
                         </span>
@@ -218,8 +292,21 @@ export function NewsBlockEditor({
                         fileInput.current?.click();
                       }}
                     >
-                      {uk ? "Завантажити зображення" : "Upload image"}
+                      {uk ? "Завантажити зображення / відео" : "Upload image / video"}
                     </button>
+                    {block.mediaType === "video" && (
+                      <label className="cms-check cms-news-video-seeking">
+                        <input
+                          type="checkbox"
+                          checked={block.allowSeeking === true}
+                          disabled={disabled}
+                          onChange={(event) =>
+                            change(block.id, { allowSeeking: event.target.checked })
+                          }
+                        />
+                        <span>{uk ? "Дозволити перемотування" : "Allow seeking"}</span>
+                      </label>
+                    )}
                   </div>
                 </div>
               </div>

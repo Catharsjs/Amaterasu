@@ -23,6 +23,7 @@ let sliderDbRecords = null;
 let nicknameConflict = false;
 const navigations = [];
 const mediaWrites = [];
+const mediaFiles = new Map();
 const fakeEventRegistrations = { id: "id", eventKey: "eventKey" };
 const removedAvatars = [];
 let adminUrl = "/admin/news";
@@ -248,15 +249,30 @@ function load(file) {
     },
   }).outputText;
   const localRequire = (name) => {
+    if (name === "node:fs")
+      return {
+        ...fs,
+        createReadStream: (filename, { start, end }) =>
+          require("node:stream").Readable.from([mediaFiles.get(filename).subarray(start, end + 1)]),
+      };
     if (name === "node:fs/promises")
       return {
         mkdir: async () => {},
+        stat: async (filename) => {
+          if (!mediaFiles.has(filename)) throw new Error("ENOENT");
+          return { size: mediaFiles.get(filename).length };
+        },
+        readFile: async (filename) => {
+          if (!mediaFiles.has(filename)) throw new Error("ENOENT");
+          return mediaFiles.get(filename);
+        },
         rename: async () => {},
         unlink: async (filename) => {
           removedAvatars.push(filename);
         },
         writeFile: async (filename, data) => {
           mediaWrites.push({ filename, size: data.length });
+          mediaFiles.set(filename, Buffer.from(data));
         },
       };
     if (name === "react") return reactMock;
@@ -330,6 +346,7 @@ function load(file) {
       },
       Request,
       Response,
+      Headers,
       URL,
       Event,
       CustomEvent,
@@ -3287,6 +3304,70 @@ assert.equal(config.collections.news.fields.length, 7);
     200,
     "Article images retain their original proportions",
   );
+  const mediaReadApi = load("app/api/media/[file]/route.ts");
+  const videoRequest = (bytes, type, purpose = "news-block") => {
+    const form = new FormData();
+    form.set("purpose", purpose);
+    form.set("file", new File([bytes], "clip", { type }));
+    return new Request("http://app:3000/api/admin/media", {
+      method: "POST",
+      headers: { Origin: publicOrigin },
+      body: form,
+    });
+  };
+  for (const [type, bytes, extension] of [
+    ["video/mp4", Buffer.from("0000ftypisom000000000000"), "mp4"],
+    [
+      "video/webm",
+      Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.from("000webm000000000000")]),
+      "webm",
+    ],
+  ]) {
+    const uploaded = await mediaApi.POST(videoRequest(bytes, type));
+    assert.equal(uploaded.status, 200);
+    const { url } = await uploaded.json();
+    assert.ok(url.endsWith(`.${extension}`));
+    const params = { params: Promise.resolve({ file: url.split("/").at(-1) }) };
+    const full = await mediaReadApi.GET(new Request(`http://app:3000${url}`), params);
+    assert.equal(full.status, 200);
+    assert.equal(full.headers.get("Content-Type"), type);
+    assert.equal(full.headers.get("Accept-Ranges"), "bytes");
+    assert.deepEqual(Buffer.from(await full.arrayBuffer()), bytes);
+    for (const [range, start, end] of [
+      ["bytes=4-7", 4, 7],
+      ["bytes=8-", 8, bytes.length - 1],
+      ["bytes=-4", bytes.length - 4, bytes.length - 1],
+    ]) {
+      const partial = await mediaReadApi.GET(
+        new Request(`http://app:3000${url}`, { headers: { Range: range } }),
+        params,
+      );
+      assert.equal(partial.status, 206);
+      assert.equal(partial.headers.get("Content-Range"), `bytes ${start}-${end}/${bytes.length}`);
+      assert.deepEqual(Buffer.from(await partial.arrayBuffer()), bytes.subarray(start, end + 1));
+    }
+    for (const range of ["bytes=99999-", "bytes=8-2", "bytes=-0", "bytes=-", "bytes=1-2,4-5"]) {
+      const invalid = await mediaReadApi.GET(
+        new Request(`http://app:3000${url}`, { headers: { Range: range } }),
+        params,
+      );
+      assert.equal(invalid.status, 416);
+    }
+    assert.equal((await mediaApi.POST(videoRequest(bytes, type, "social"))).status, 400);
+    assert.equal((await mediaApi.POST(videoRequest(bytes, type, "image"))).status, 400);
+  }
+  assert.equal(
+    (await mediaApi.POST(videoRequest(Buffer.from("not a real video file"), "video/mp4"))).status,
+    400,
+  );
+  assert.equal(
+    (
+      await mediaReadApi.GET(new Request("http://app:3000/api/media/x"), {
+        params: Promise.resolve({ file: "../clip.mp4" }),
+      })
+    ).status,
+    404,
+  );
   const avatarApi = load("app/api/profile/avatar/route.ts");
   const gameApis = [load("app/api/games/cs2/route.ts"), load("app/api/games/dota2/route.ts")];
   const profileProxyRequest = (body, origin = publicOrigin) =>
@@ -3659,6 +3740,12 @@ assert.equal(config.collections.news.fields.length, 7);
     });
   };
   let blockTree = renderBlocks();
+  const mediaInput = all(
+    blockTree,
+    (node) => node.type === "input" && node.props.type === "file",
+  )[0];
+  assert.ok(mediaInput.props.accept.includes("video/mp4"));
+  assert.ok(mediaInput.props.accept.includes("video/webm"));
   assert.equal(all(blockTree, (node) => node.type === "select")[0].props.value, "");
   assert.equal(
     all(blockTree, (node) => node.props.className === "cms-add-news-block")[0].props.disabled,
@@ -3687,7 +3774,48 @@ assert.equal(config.collections.news.fields.length, 7);
     all(blockTree, (node) => node.type === "input" && node.props.type === "url").length,
     0,
   );
+  const mediaTitleField = all(
+    blockTree,
+    (node) => node.type === "label" && text(node).includes("Заголовок зображення/відео"),
+  )[0];
+  const mediaTitleInput = all(mediaTitleField, (node) => node.type === "input")[0];
+  assert.equal(Boolean(mediaTitleInput.props.required), false);
+  mediaTitleInput.props.onChange({ target: { value: "Media title" } });
+  blockTree = renderBlocks();
+  const mediaCaptionField = all(
+    blockTree,
+    (node) => node.type === "label" && text(node).includes("Підпис зображення/відео"),
+  )[0];
+  const mediaCaptionInput = all(mediaCaptionField, (node) => node.type === "input")[0];
+  assert.equal(Boolean(mediaCaptionInput.props.required), false);
+  mediaCaptionInput.props.onChange({ target: { value: "Media caption" } });
   const existingArticle = readNewsDocument(articleBody);
+  assert.equal(existingArticle.blocks[0].mediaTitle, "Media title");
+  assert.equal(existingArticle.blocks[0].mediaCaption, "Media caption");
+  existingArticle.blocks[0].imageUrl = "/api/media/clip.mp4";
+  existingArticle.blocks[0].mediaType = "video";
+  existingArticle.blocks[0].width = 1920;
+  existingArticle.blocks[0].height = 1080;
+  articleBody = load("app/lib/cms/news-blocks.ts").writeNewsDocument(existingArticle);
+  blockTree = renderBlocks();
+  const videoPreview = all(blockTree, (node) => node.type === "video")[0];
+  assert.equal(videoPreview.props.src, "/api/media/clip.mp4");
+  assert.equal(videoPreview.props.controls, true);
+  const seekingCheckbox = all(
+    blockTree,
+    (node) => node.type === "input" && node.props.type === "checkbox",
+  )[0];
+  assert.equal(seekingCheckbox.props.checked, false);
+  seekingCheckbox.props.onChange({ target: { checked: true } });
+  assert.equal(readNewsDocument(articleBody).blocks[0].allowSeeking, true);
+  blockTree = renderBlocks();
+  assert.equal(
+    all(blockTree, (node) => node.type === "input" && node.props.type === "checkbox")[0].props
+      .checked,
+    true,
+  );
+  assert.equal(all(blockTree, (node) => node.type === "img").length, 0);
+  existingArticle.blocks[0].mediaType = "image";
   existingArticle.blocks[0].imageUrl = "https://example.com/article.png";
   articleBody = load("app/lib/cms/news-blocks.ts").writeNewsDocument(existingArticle);
   blockTree = renderBlocks();

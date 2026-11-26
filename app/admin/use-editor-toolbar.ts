@@ -13,14 +13,16 @@ export function useEditorToolbar(
     const content = contentRef.current;
     if (!enabled || !toolbar || !content) return;
     let frame = 0;
+    let previous = "";
     const update = () => {
       frame = 0;
-      const overlap = Math.max(
-        0,
-        toolbar.getBoundingClientRect().bottom - content.getBoundingClientRect().top,
-      );
-      content.dataset.faded = String(overlap > 0);
-      content.style.setProperty("--cms-editor-fade-end", `${overlap}px`);
+      const distance =
+        toolbar.getBoundingClientRect().bottom - content.getBoundingClientRect().top + 20;
+      const opacity = Math.min(1, Math.max(0, distance / 96)).toFixed(3);
+      if (opacity !== previous) {
+        toolbar.style.setProperty("--cms-toolbar-opacity", opacity);
+        previous = opacity;
+      }
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -36,8 +38,7 @@ export function useEditorToolbar(
       window.removeEventListener("resize", schedule);
       cancelAnimationFrame(frame);
       observer.disconnect();
-      delete content.dataset.faded;
-      content.style.removeProperty("--cms-editor-fade-end");
+      toolbar.style.removeProperty("--cms-toolbar-opacity");
     };
   }, [toolbarRef, contentRef, enabled, editorKey]);
 }

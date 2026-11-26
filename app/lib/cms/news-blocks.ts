@@ -1,4 +1,4 @@
-import { safeUrl } from "./config";
+import { newsMediaSource } from "./news-media";
 
 export const newsBlockTypes = ["image", "image-text-right", "image-text-left", "text"] as const;
 export type NewsBlockType = (typeof newsBlockTypes)[number];
@@ -7,6 +7,10 @@ export type NewsBlock = {
   type: NewsBlockType;
   text: string;
   imageUrl: string;
+  mediaType?: "image" | "video";
+  allowSeeking?: boolean;
+  mediaTitle?: string;
+  mediaCaption?: string;
   alt: string;
   width: number;
   height: number;
@@ -67,10 +71,24 @@ export function newsDocumentIssues(value: string, preview = false): string[] {
       ids.has(block.id) ||
       typeof block.text !== "string" ||
       typeof block.alt !== "string" ||
-      block.alt.length > 300
+      block.alt.length > 300 ||
+      (block.mediaType !== undefined && !["image", "video"].includes(block.mediaType)) ||
+      (block.allowSeeking !== undefined && typeof block.allowSeeking !== "boolean")
     )
       return ["Перевірте блоки новини."];
     ids.add(block.id);
+    for (const [key, limit] of [
+      ["mediaTitle", 200],
+      ["mediaCaption", 500],
+    ] as const) {
+      const text = block[key];
+      if (text !== undefined && (typeof text !== "string" || text.length > limit))
+        return [
+          key === "mediaTitle"
+            ? "Заголовок зображення/відео: максимум 200 символів."
+            : "Підпис зображення/відео: максимум 500 символів.",
+        ];
+    }
     if (block.type !== "image" && !block.text.trim())
       return ["Заповніть текст у кожному текстовому блоці."];
     if (
@@ -78,12 +96,11 @@ export function newsDocumentIssues(value: string, preview = false): string[] {
       (!validNewsImageSize(block.width, block.height) ||
         typeof block.imageUrl !== "string" ||
         !block.imageUrl ||
-        !(
-          safeUrl(block.imageUrl) ||
-          (preview && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(block.imageUrl))
-        ))
+        !newsMediaSource(block.imageUrl, block.mediaType === "video", preview))
     )
-      return ["Додайте зображення до кожного блоку. Допустимі пропорції — від 1:3 до 3:1."];
+      return [
+        "Додайте зображення або відео до кожного блоку. Допустимі пропорції — від 1:3 до 3:1.",
+      ];
   }
   return [];
 }

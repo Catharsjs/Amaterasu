@@ -1,0 +1,79 @@
+.forum-news-card {
+  --news-card-scale: 1;
+  display: grid;
+  grid-template-columns: minmax(calc(290px * var(--news-card-scale)), 39%) minmax(0, 1fr);
+  min-height: calc(270px * var(--news-card-scale));
+  background: #0c0808;
+  color: #f5f1f1;
+  font-family: Arial, Helvetica, sans-serif;
+  text-decoration: none;
+}
+.forum-news-card.compact-news-card {
+  --news-card-scale: 0.8;
+}
+.forum-news-card .forum-news-image {
+  min-height: calc(270px * var(--news-card-scale));
+}
+.forum-news-card .forum-news-body {
+  padding: calc(32px * var(--news-card-scale)) calc(32px * var(--news-card-scale))
+    calc(24px * var(--news-card-scale));
+}
+.forum-news-card .news-card-title {
+  margin: 0 0 calc(12px * var(--news-card-scale));
+  color: #f5f1f1;
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 400;
+  font-size: calc(clamp(23px, 2.65vw, 38px) * var(--news-card-scale));
+  line-height: 1.03;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+}
+.forum-news-card .forum-news-excerpt {
+  color: #b7aeae;
+  font-size: calc(14px * var(--news-card-scale));
+  line-height: 1.75;
+}
+.forum-news-card .forum-news-body footer {
+  padding-top: calc(24px * var(--news-card-scale));
+  gap: calc(24px * var(--news-card-scale));
+}
+.forum-news-card .forum-news-body footer > strong {
+  color: #f2eeee;
+  font-size: calc(11px * var(--news-card-scale));
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.forum-news-card .forum-news-body footer > .forum-news-date {
+  color: #aaa1a1;
+  font-size: calc(11px * var(--news-card-scale));
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.forum-news-card:hover .forum-news-body footer > strong {
+  color: var(--red);
+}
+@media (max-width: 1000px) {
+  .news-page .forum-news-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .home-news-list .compact-news-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-news-list .compact-news-card .forum-news-image {
+    min-height: 0;
+    aspect-ratio: 40/21;
+    --news-image-fade-direction: 180deg;
+  }
+  .forum-news-card .news-card-title {
+    font-size: calc(22px * var(--news-card-scale));
+    line-height: 1.2;
+  }
+  .home-news-list .compact-news-card footer {
+    flex-wrap: wrap;
+  }
+}

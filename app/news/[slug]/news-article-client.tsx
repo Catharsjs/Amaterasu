@@ -60,7 +60,9 @@ export default function NewsArticleClient({ slug }: { slug: string }) {
         month: "long",
         year: "numeric",
         timeZone: "Europe/Kyiv",
-      }).format(new Date(post.publishedAt))
+      })
+        .format(new Date(post.publishedAt))
+        .replace(/\s*р\.$/u, "")
     : "";
 
   return (
@@ -103,10 +105,6 @@ export default function NewsArticleClient({ slug }: { slug: string }) {
                 </a>
               </div>
             )}
-            <Link className="article-return" href="/news">
-              <span>←</span>
-              {t.back}
-            </Link>
           </article>
         </section>
       </main>

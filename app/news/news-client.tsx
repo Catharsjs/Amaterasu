@@ -1,15 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useSiteData } from "../site-data";
 import { useLanguage } from "../use-language";
 import { SiteFooter } from "../site-chrome";
-import { categoryName, newsLabels } from "./news-data";
+import { newsLabels } from "./news-data";
 import { newsText, newsId } from "../lib/cms/news-localization";
 import { memberPages } from "../admin/members/member-list";
 import { PageMasthead } from "../page-masthead";
-import { FormattedText } from "../lib/cms/content-views";
+import { NewsCard } from "./news-card";
 
 export default function NewsClient() {
   const { lang } = useLanguage();
@@ -74,55 +73,7 @@ export default function NewsClient() {
 
           <div className="forum-feed">
             {filtered.length ? (
-              visiblePosts.map((post) => {
-                const { title, excerpt } = newsText(post, lang);
-                const date = post.publishedAt
-                  ? new Intl.DateTimeFormat(lang === "uk" ? "uk-UA" : "en-GB", {
-                      day: "2-digit",
-                      month: "long",
-                      year: "numeric",
-                      timeZone: "Europe/Kyiv",
-                    })
-                      .format(new Date(post.publishedAt))
-                      .replace(/\s*р\.$/u, "")
-                  : "";
-                return (
-                  <Link
-                    className="forum-news-card"
-                    href={`/news/${post.slug}`}
-                    scroll={false}
-                    key={post.id}
-                    aria-label={`${t.read}: ${title}`}
-                  >
-                    <div
-                      className="forum-news-image"
-                      style={{
-                        backgroundImage: `url(${post.imageUrl || "/assets/japanese-landscape.png"})`,
-                      }}
-                    >
-                      {post.category !== "amaterasu" && (
-                        <b className="news-game-tag">{categoryName(post.category, lang)}</b>
-                      )}
-                    </div>
-                    <div className="forum-news-body">
-                      <div className="forum-news-meta">{post.sample && <i>{t.sample}</i>}</div>
-                      <h2>{title}</h2>
-                      {excerpt.trim() && (
-                        <div className="forum-news-excerpt news-excerpt">
-                          <FormattedText text={excerpt} links={false} />
-                        </div>
-                      )}
-                      <footer>
-                        <span className="forum-news-date">{date}</span>
-                        <strong>
-                          {t.read}
-                          <span>↗</span>
-                        </strong>
-                      </footer>
-                    </div>
-                  </Link>
-                );
-              })
+              visiblePosts.map((post) => <NewsCard key={post.id} post={post} lang={lang} />)
             ) : (
               <div className="news-no-results">
                 <img src="/assets/amaterasu-logo-vector.svg" alt="" />

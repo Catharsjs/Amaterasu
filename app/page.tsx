@@ -1,29 +1,14 @@
 "use client";
 
-import Link from "next/link";
-
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSiteData } from "./site-data";
 import { useLanguage } from "./use-language";
 import { usePageCopy, useContent } from "./lib/cms/use-content";
 import { SiteFooter } from "./site-chrome";
-import { EventCard, FormattedText, PantheonCard, TeamCard } from "./lib/cms/content-views";
+import { EventCard, PantheonCard, TeamCard } from "./lib/cms/content-views";
 import type { Member } from "./lib/cms/content-model";
-import Image from "next/image";
-import { newsText } from "./lib/cms/news-localization";
-import { categoryName } from "./news/news-data";
+import { NewsCard } from "./news/news-card";
 import { latestTournamentWinners } from "./lib/cms/event-winners";
-
-type PostItem = {
-  tag: string;
-  titleUk: string;
-  titleEn: string;
-  excerptUk: string;
-  excerptEn: string;
-  imageUrl: string;
-  date: string;
-  accent: string;
-};
 
 const copy = {
   uk: {
@@ -183,21 +168,7 @@ export default function Home() {
   const events = content.filter((r) => r.kind === "events");
   const team = content.filter((r) => r.kind === "team");
   const { news } = useSiteData();
-  const posts: (PostItem & { slug: string })[] = news.slice(0, 3).map((post) => ({
-    tag: post.category,
-    titleUk: post.titleUk,
-    titleEn: newsText(post, "en").title,
-    excerptUk: post.excerptUk,
-    excerptEn: newsText(post, "en").excerpt,
-    imageUrl: post.imageUrl,
-    slug: post.slug,
-    accent: "",
-    date: post.publishedAt
-      ? new Date(post.publishedAt).toLocaleDateString(lang === "uk" ? "uk-UA" : "en-GB", {
-          timeZone: "Europe/Kyiv",
-        })
-      : "",
-  }));
+  const posts = news.slice(0, 3);
   const t = usePageCopy("home", copy[lang], lang);
   const landscapeWords = t.landscapeTitle.trim().split(/\s+/);
   const pantheonIntro = [
@@ -410,43 +381,8 @@ export default function Home() {
           </div>
           <div className="news-grid home-news-list">
             {posts.length ? (
-              posts.map((p, index) => (
-                <Link
-                  className={`news-card${index === 2 ? " news-card-teaser" : ""}`}
-                  key={p.slug}
-                  href="/news"
-                  scroll={false}
-                >
-                  <div className={`news-art ${p.accent}`}>
-                    {p.imageUrl ? (
-                      <Image
-                        className="news-card-photo"
-                        src={p.imageUrl}
-                        alt=""
-                        width={720}
-                        height={400}
-                        unoptimized
-                      />
-                    ) : (
-                      <AtomMark small />
-                    )}
-                    {p.tag && p.tag !== "amaterasu" && (
-                      <b className="news-game-tag">{categoryName(p.tag, lang)}</b>
-                    )}
-                  </div>
-                  <div className="news-copy">
-                    <h3>{lang === "uk" ? p.titleUk : p.titleEn}</h3>
-                    {(lang === "uk" ? p.excerptUk : p.excerptEn).trim() && (
-                      <div className="news-card-excerpt news-excerpt">
-                        <FormattedText
-                          text={lang === "uk" ? p.excerptUk : p.excerptEn}
-                          links={false}
-                        />
-                      </div>
-                    )}
-                    <span className="news-card-date">{p.date}</span>
-                  </div>
-                </Link>
+              posts.map((post, index) => (
+                <NewsCard key={post.slug} post={post} lang={lang} compact teaser={index === 2} />
               ))
             ) : (
               <div className="content-empty news-empty">

@@ -9,12 +9,30 @@
   margin: 0;
   min-width: 0;
 }
-.news-article-block figure > img {
+.news-article-block figure > :is(img, video) {
   display: block;
   width: 100%;
   height: auto;
   max-height: 760px;
   object-fit: contain;
+}
+.news-video-passive {
+  pointer-events: none;
+  user-select: none;
+}
+.news-article-block .news-media-title {
+  margin: 0 0 12px;
+  font-size: 20px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.news-article-block figcaption {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .news-article-block-image-text-right,
 .news-article-block-image-text-left {
