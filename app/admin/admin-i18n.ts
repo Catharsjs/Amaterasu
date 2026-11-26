@@ -203,6 +203,7 @@ const english: Record<string, string> = {
   "Додати файл": "Add file",
   "Генеральний партнер": "General partner",
   "Офіційний партнер": "Official partner",
+  "Медіа партнер": "Media partner",
   "Технічний партнер": "Technical partner",
   "Інформаційний партнер": "Media partner",
   "Зробити слайдер загальнодоступним": "Make the slider logo public",

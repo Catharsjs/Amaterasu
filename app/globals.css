@@ -2625,7 +2625,8 @@ footer#footer .socials {
 
 /* Centered player profile */
 .profile-shell-centered {
-  padding-bottom: 110px;
+  min-height: calc(100dvh - var(--site-header-height));
+  padding-bottom: 40px;
 }
 .profile-hero-centered {
   max-width: 1080px;

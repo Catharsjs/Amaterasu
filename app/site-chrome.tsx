@@ -152,6 +152,7 @@ function AccountMenu({ preview, lang }: { preview: boolean; lang: string }) {
       <div className="header-account-dropdown">
         <Link
           href={preview ? "/profile?preview=1" : "/profile"}
+          scroll={false}
           onClick={() => ref.current?.removeAttribute("open")}
         >
           {lang === "uk" ? "Профіль" : "Profile"}

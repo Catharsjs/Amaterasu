@@ -4,7 +4,6 @@ import { profileLimits, namePattern, nicknamePattern, normalizeName } from "../l
 import { FormEvent, useEffect, useRef, useState } from "react";
 import type { AuthUser } from "../lib/auth";
 import { useLanguage } from "../use-language";
-import { ProfileEventHistory } from "./event-history";
 import { SiteFooter, SiteHeaderPreview } from "../site-chrome";
 
 type Profile = {
@@ -350,7 +349,6 @@ export default function ProfileClient({
             </div>
           </form>
 
-          <ProfileEventHistory preview={preview} />
           {loadFailed && (
             <p className="form-notice profile-notice" role="alert">
               {en
