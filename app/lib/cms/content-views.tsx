@@ -169,7 +169,7 @@ export function TeamCard({
       {body}
     </button>
   ) : (
-    <Link className="person-card" href={href || "/"}>
+    <Link className="person-card" href={href || "/"} scroll={false}>
       {body}
     </Link>
   );

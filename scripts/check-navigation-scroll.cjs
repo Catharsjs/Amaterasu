@@ -171,6 +171,21 @@ emit("wheel");
 maxScroll = 8000;
 nextFrame();
 assert.equal(window.scrollY, 1000, "User input cancels pending scroll restoration");
+navigate("/news");
+for (const [source, profile] of [
+  ["/", "/team/5"],
+  ["/pantheon", "/pantheon/event-32/player-1"],
+  ["/events/32", "/pantheon/event-32/player-1"],
+]) {
+  navigate(source);
+  userScroll(1800);
+  navigate(profile);
+  assert.equal(window.scrollY, 0, "Player profiles open at the top");
+  assert.equal(scrolls.at(-1).behavior, "instant");
+  traverse(-1);
+  assert.equal(window.scrollY, 1800, "Back restores the player's card position");
+  assert.equal(scrolls.at(-1).behavior, "instant", "Back must not animate downward");
+}
 for (const hook of hooks) hook?.cleanup?.();
 assert.equal(history.scrollRestoration, "auto");
 assert.equal(frames.size, 0);

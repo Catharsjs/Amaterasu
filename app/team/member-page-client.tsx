@@ -7,7 +7,7 @@ import type { Member } from "../lib/cms/content-model";
 export default function MemberPageClient({
   member,
   context,
-  back = "/#team",
+  back = "/",
 }: {
   member: Partial<Member> & { name?: string };
   context?: string;
@@ -17,7 +17,7 @@ export default function MemberPageClient({
   return (
     <>
       <main className="member-profile-page">
-        <Link className="member-profile-back" href={back}>
+        <Link className="member-profile-back" href={back} scroll={false}>
           ← {lang === "uk" ? "Повернутися до команди" : "Back to the team"}
         </Link>
         <MemberProfile member={member} lang={lang} context={context} />
