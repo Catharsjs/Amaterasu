@@ -69,14 +69,17 @@ export function SiteHeaderPreview({ user }: { user?: HeaderPreviewUser }) {
   return null;
 }
 
-function Brand() {
+function Brand({ scrollBehavior = "instant" }: { scrollBehavior?: ScrollBehavior }) {
   return (
     <Link
       className="brand"
       href="/"
       scroll={false}
-      onNavigate={() => {
-        if (window.location.pathname === "/") scrollToPageTop();
+      onNavigate={(event) => {
+        if (window.location.pathname === "/") {
+          event.preventDefault();
+          scrollToPageTop(scrollBehavior);
+        }
       }}
       aria-label="Amaterasu Esports"
     >
@@ -178,8 +181,8 @@ function isCompactHeader() {
   return window.matchMedia(compactHeaderQuery).matches;
 }
 
-function scrollToPageTop() {
-  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+function scrollToPageTop(behavior: ScrollBehavior = "instant") {
+  window.scrollTo({ top: 0, left: 0, behavior });
 }
 
 // The root layout keeps this animation mounted across page navigation.
@@ -343,7 +346,7 @@ export function SiteFooter() {
   const t = chromeCopy[lang];
   return (
     <footer id="footer">
-      <Brand />
+      <Brand scrollBehavior="smooth" />
       <div className="socials">
         {content
           .filter((r) => r.kind === "settings" && r.visible && r.data.name !== "Contact")

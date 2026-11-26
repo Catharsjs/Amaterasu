@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useSiteData } from "./site-data";
 import { useLanguage } from "./use-language";
 import { usePageCopy, useContent } from "./lib/cms/use-content";
@@ -272,10 +273,10 @@ export default function Home() {
           </div>
           <div className="hero-bottom">
             <div className="hero-actions">
-              <a className="primary-btn" href="#events">
+              <Link className="primary-btn" href="/events" scroll={false}>
                 {t.eventsBtn}
-                <span>↓</span>
-              </a>
+                <span>↗</span>
+              </Link>
               <a
                 className="primary-btn primary-btn-light"
                 href={String(
