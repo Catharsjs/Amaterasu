@@ -106,10 +106,6 @@
   cursor: pointer;
   padding: 8px 0;
 }
-.analytics-chart-data .analytics-table-wrap {
-  max-height: 250px;
-  overflow: auto;
-}
 .analytics-status-chart {
   display: flex;
   align-items: center;
