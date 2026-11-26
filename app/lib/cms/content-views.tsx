@@ -148,11 +148,13 @@ export function TeamCard({
   href,
   onClick,
   lang,
+  showRole = true,
 }: {
   member: Person;
   href?: string;
   onClick?: () => void;
   lang: Language;
+  showRole?: boolean;
 }) {
   const name = memberName(member) || (lang === "uk" ? "Учасник команди" : "Team member");
   const body = (
@@ -161,7 +163,7 @@ export function TeamCard({
         {member.imageUrl ? <Photo src={member.imageUrl} alt={name} /> : <PersonPhotoPlaceholder />}
       </div>
       <h3>{name}</h3>
-      <p>{lang === "en" ? member.roleEn || member.roleUk : member.roleUk}</p>
+      {showRole && <p>{lang === "en" ? member.roleEn || member.roleUk : member.roleUk}</p>}
     </>
   );
   return onClick ? (
@@ -474,6 +476,7 @@ export function PantheonCard({
             key={member.id}
             member={member}
             lang={lang}
+            showRole={false}
             href={`/pantheon/${data.eventId ? `event-${data.eventId}` : id}/${member.id}`}
           />
         ))}

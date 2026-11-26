@@ -646,7 +646,7 @@ main:not(.cms) :where(.primary-btn, .text-btn, .account-primary, .article-back, 
 }
 .pantheon-section .pantheon-roster .person-card h3 {
   margin: 16px 12px 8px;
-  font-size: clamp(13px, 1.2vw, 18px);
+  font-size: clamp(9.75px, 0.9vw, 13.5px);
 }
 .pantheon-section .pantheon-roster .person-card p {
   margin: 0 12px;
@@ -1550,7 +1550,7 @@ footer#footer > p {
     gap: 12px;
   }
   .pantheon-roster .person-card h3 {
-    font-size: 15px;
+    font-size: 11.25px;
     margin: 16px 12px 8px;
   }
   .pantheon-roster .person-card p {

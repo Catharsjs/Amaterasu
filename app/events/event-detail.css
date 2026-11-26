@@ -101,7 +101,7 @@
   aspect-ratio: 4 / 5;
 }
 .event-winners .pantheon-roster .person-card h3 {
-  font-size: clamp(13px, 1.3vw, 18px);
+  font-size: clamp(9.75px, 0.975vw, 13.5px);
 }
 @media (max-width: 800px) {
   .event-winners .pantheon-roster {
