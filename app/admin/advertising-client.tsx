@@ -10,7 +10,7 @@ import { AdminSidebar } from "./admin-sidebar";
 import { useAdminTranslation } from "./admin-i18n";
 import AdminClient from "./admin-client";
 import { PartnerSliderEditor } from "./partner-slider-editor";
-import { useDraftSession } from "./draft-session";
+import { useDraftSession, useAdminContentRecords } from "./draft-session";
 import type { EditorActions } from "./editor-actions";
 import { adminPath, type AdminRoute } from "./routes";
 import { DeleteContentButton } from "./delete-content-button";
@@ -30,8 +30,8 @@ export default function AdvertisingClient({
   const { t } = useAdminTranslation(),
     router = useRouter(),
     { workspace, setWorkspace, ready } = useDraftSession();
-  const [records, setRecords] = useState<ContentRecord[]>(preview ? socialDefaults : []),
-    [loaded, setLoaded] = useState(preview),
+  const [records, setRecords, hasRecords] = useAdminContentRecords(preview, socialDefaults);
+  const [loaded, setLoaded] = useState(preview || hasRecords),
     [notice, setNotice] = useState("");
   const sliderActions = useRef<EditorActions>(null),
     socialActions = useRef<EditorActions>(null),

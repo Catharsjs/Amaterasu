@@ -7,6 +7,7 @@ import { AdminSidebar } from "../admin-sidebar";
 import { AdminSearch } from "../admin-search";
 import { memberPageSize, memberPages, type MemberRow } from "./member-list";
 import { AdminLoadingContent } from "../loading-content";
+import { useAdminSnapshot } from "../draft-session";
 
 function participantName(member: MemberRow) {
   return (
@@ -34,14 +35,21 @@ export default function MembersClient({
     editor: copy("Редактор", "Editor"),
     user: copy("Учасник", "Member"),
   };
-  const [serverRows, setRows] = useState<MemberRow[]>([]);
+  const snapshot = useAdminSnapshot<{
+    users: MemberRow[];
+    total: number;
+    filteredTotal: number;
+    pageSize: number;
+  }>("members");
+  const initial = preview ? null : snapshot.current;
+  const [serverRows, setRows] = useState<MemberRow[]>(initial?.users ?? []);
   const [query, setQuery] = useState(""),
     [sort, setSort] = useState(""),
     [page, setPage] = useState(1),
-    [pageSize, setPageSize] = useState(0);
-  const [serverTotal, setTotal] = useState(0),
-    [serverFilteredTotal, setFilteredTotal] = useState(0),
-    [loading, setLoading] = useState(!preview),
+    [pageSize, setPageSize] = useState(initial?.pageSize ?? 0);
+  const [serverTotal, setTotal] = useState(initial?.total ?? 0),
+    [serverFilteredTotal, setFilteredTotal] = useState(initial?.filteredTotal ?? 0),
+    [loading, setLoading] = useState(!preview && !initial),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState<number | null>(null),
     [refresh, setRefresh] = useState(0);
@@ -93,7 +101,7 @@ export default function MembersClient({
     previousQuery.current = query;
     const controller = new AbortController();
     const timeout = setTimeout(() => {
-      setLoading(true);
+      setLoading(!(snapshot.current && !query && !sort && page === 1));
       const params = new URLSearchParams({
         q: query,
         sort,
@@ -107,6 +115,7 @@ export default function MembersClient({
           return data;
         })
         .then((data) => {
+          if (!query && !sort && page === 1) snapshot.current = { ...data, pageSize };
           setRows(data.users);
           setTotal(data.total);
           setFilteredTotal(data.filteredTotal);

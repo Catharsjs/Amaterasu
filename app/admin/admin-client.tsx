@@ -24,7 +24,7 @@ import { AchievementRosterEditor } from "./achievement-roster-editor";
 import { achievementPlayers, parseAchievementName } from "../lib/cms/achievement-roster";
 import { SocialLogo } from "../lib/cms/social-logo";
 import { socialDefaults } from "../lib/cms/social-defaults";
-import { useDraftSession, persistDraftWorkspace } from "./draft-session";
+import { useDraftSession, persistDraftWorkspace, useAdminContentRecords } from "./draft-session";
 import type { Dispatch, SetStateAction } from "react";
 import { NewsTitleField, NewsDescriptionEditor } from "./text-editor";
 import { newsId, newsMatchesQuery } from "../lib/cms/news-localization";
@@ -185,13 +185,13 @@ export default function AdminClient({
       ...previous,
       drafts: typeof next === "function" ? next(previous.drafts) : next,
     }));
-  const [records, setRecords] = useState<ContentRecord[]>(preview ? socialDefaults : []);
+  const [records, setRecords, hasRecords] = useAdminContentRecords(preview, socialDefaults);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const operation = useRef(false);
   const eventToolbar = useRef<HTMLDivElement>(null);
   const eventEditorContent = useRef<HTMLDivElement>(null);
-  const [loaded, setLoaded] = useState(preview);
+  const [loaded, setLoaded] = useState(preview || hasRecords);
   const [newsQuery, setNewsQuery] = useState("");
   const [saveAttempted, setSaveAttempted] = useState(false);
   const [eventTab, setEventTab] = useState("general");

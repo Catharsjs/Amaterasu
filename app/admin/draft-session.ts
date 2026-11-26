@@ -7,6 +7,8 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Dispatch,
+  type SetStateAction,
 } from "react";
 import type { ContentRecord } from "../lib/cms/config";
 import { collections } from "../lib/cms/pages";
@@ -126,6 +128,8 @@ export async function persistDraftWorkspace(workspace: DraftWorkspace) {
   }
 }
 function useDraftSessionState() {
+  const [contentRecords, setContentRecords] = useState<ContentRecord[] | null>(null);
+  const adminSnapshots = useRef(new Map<string, { current: unknown }>());
   const [workspace, setWorkspace] = useState<DraftWorkspace>(initialWorkspace);
   const [ready, setReady] = useState(false),
     [storageError, setStorageError] = useState("");
@@ -174,7 +178,15 @@ function useDraftSessionState() {
       active = false;
     };
   }, [workspace, ready]);
-  return { workspace, setWorkspace, ready, storageError };
+  return {
+    workspace,
+    setWorkspace,
+    ready,
+    storageError,
+    contentRecords,
+    setContentRecords,
+    adminSnapshots,
+  };
 }
 
 const DraftSessionContext = createContext<ReturnType<typeof useDraftSessionState> | null>(null);
@@ -186,6 +198,31 @@ export function useDraftSession() {
   const session = useContext(DraftSessionContext);
   if (!session) throw new Error("Admin draft provider is missing");
   return session;
+}
+
+export function useAdminContentRecords(preview: boolean, defaults: ContentRecord[]) {
+  const { contentRecords, setContentRecords } = useDraftSession();
+  const [previewRecords, setPreviewRecords] = useState(defaults);
+  const setRecords: Dispatch<SetStateAction<ContentRecord[]>> = (next) => {
+    if (preview) setPreviewRecords(next);
+    else
+      setContentRecords((previous) => (typeof next === "function" ? next(previous ?? []) : next));
+  };
+  return [
+    preview ? previewRecords : (contentRecords ?? []),
+    setRecords,
+    contentRecords !== null,
+  ] as const;
+}
+
+export function useAdminSnapshot<T>(key: string) {
+  const { adminSnapshots } = useDraftSession();
+  let snapshot = adminSnapshots.current.get(key);
+  if (!snapshot) {
+    snapshot = { current: null };
+    adminSnapshots.current.set(key, snapshot);
+  }
+  return snapshot as { current: T | null };
 }
 
 export async function readPreviewPublishedRecords() {

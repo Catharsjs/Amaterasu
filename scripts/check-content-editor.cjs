@@ -285,10 +285,16 @@ function load(file) {
         }),
       };
     if (name.endsWith("use-language")) return { useLanguage: () => ({ lang: interfaceLanguage }) };
-    if (name === "next/navigation") return { useRouter: () => ({ push: pushAdmin }) };
-    if (name === "./draft-session")
+    if (name === "next/navigation")
+      return { useRouter: () => ({ push: pushAdmin, prefetch: () => {} }) };
+    if (name.endsWith("/draft-session"))
       return {
         persistDraftWorkspace: async () => {},
+        useAdminSnapshot: () => ({ current: null }),
+        useAdminContentRecords: (_preview, defaults) => {
+          const [records, setRecords] = reactMock.useState(defaults);
+          return [records, setRecords, false];
+        },
         useDraftSession: () => {
           const [workspace, setWorkspace] = reactMock.useState({
             section: "news",
@@ -472,6 +478,51 @@ assert.ok(
 );
 const Admin = load("app/admin/admin-client.tsx").default;
 const session = load("app/admin/draft-session.ts");
+{
+  const originalContext = reactMock.useContext;
+  const previousState = state;
+  const previousCursor = cursor;
+  const shared = {
+    contentRecords: null,
+    setContentRecords(next) {
+      this.contentRecords = typeof next === "function" ? next(this.contentRecords) : next;
+    },
+    adminSnapshots: { current: new Map() },
+  };
+  // The setter is passed between components, just like React's state setter.
+  shared.setContentRecords = shared.setContentRecords.bind(shared);
+  reactMock.useContext = () => shared;
+  const mountRecords = (preview = false) => {
+    state = [];
+    cursor = 0;
+    return session.useAdminContentRecords(preview, []);
+  };
+  try {
+    assert.equal(mountRecords()[2], false, "The first section waits for its initial data");
+    const record = { id: 7, kind: "team", data: { name: "Player" }, visible: true };
+    mountRecords()[1]([record]);
+    assert.deepEqual(mountRecords()[0], [record], "A new section immediately receives loaded data");
+    assert.equal(mountRecords()[2], true);
+    mountRecords()[1]((rows) => rows.map((row) => ({ ...row, visible: false })));
+    assert.equal(mountRecords()[0][0].visible, false, "Edits update the shared data");
+    mountRecords()[1]([]);
+    assert.equal(mountRecords()[2], true, "An empty collection is still loaded");
+    mountRecords(true)[1]([record]);
+    assert.equal(mountRecords()[0].length, 0, "Preview data stays separate from live content");
+    const snapshot = session.useAdminSnapshot("members");
+    snapshot.current = { users: [record] };
+    assert.equal(
+      session.useAdminSnapshot("members"),
+      snapshot,
+      "Snapshots survive section remounts",
+    );
+    assert.equal(session.useAdminSnapshot("logs").current, null, "Lists use separate snapshots");
+  } finally {
+    reactMock.useContext = originalContext;
+    state = previousState;
+    cursor = previousCursor;
+  }
+}
 const crop = load("app/admin/image-crop.tsx");
 const textEditor = load("app/admin/text-editor.tsx");
 const richText = load("app/admin/rich-text-codec.ts");

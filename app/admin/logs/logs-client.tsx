@@ -6,6 +6,7 @@ import { readPreviewAudit, type AuditEntry, type AuditAction } from "../../lib/c
 import { AdminSidebar } from "../admin-sidebar";
 import { AdminSearch } from "../admin-search";
 import { memberPages } from "../members/member-list";
+import { useAdminSnapshot } from "../draft-session";
 
 export default function LogsClient({
   role,
@@ -17,15 +18,17 @@ export default function LogsClient({
   const { lang } = useLanguage(),
     en = lang === "en",
     copy = (uk: string, english: string) => (en ? english : uk);
+  const snapshot = useAdminSnapshot<{ logs: AuditEntry[]; total: number }>("logs");
+  const initial = preview ? null : snapshot.current;
   const [local, setLocal] = useState<AuditEntry[]>([]),
-    [serverRows, setServerRows] = useState<AuditEntry[]>([]),
-    [serverTotal, setServerTotal] = useState(0);
+    [serverRows, setServerRows] = useState<AuditEntry[]>(initial?.logs ?? []),
+    [serverTotal, setServerTotal] = useState(initial?.total ?? 0);
   const [query, setQuery] = useState(""),
     [action, setAction] = useState(""),
     [kind, setKind] = useState(""),
     [page, setPage] = useState(1),
     [refresh, setRefresh] = useState(0),
-    [loading, setLoading] = useState(!preview),
+    [loading, setLoading] = useState(!preview && !initial),
     [notice, setNotice] = useState("");
   const actions: Record<AuditAction, string> = {
     create: copy("Додавання", "Added"),
@@ -76,7 +79,7 @@ export default function LogsClient({
     if (preview) return;
     const controller = new AbortController();
     const timeout = setTimeout(() => {
-      setLoading(true);
+      setLoading(!(snapshot.current && !query && !action && !kind && page === 1));
       const params = new URLSearchParams({
         q: query,
         action,
@@ -91,6 +94,7 @@ export default function LogsClient({
           return data;
         })
         .then((data) => {
+          if (!query && !action && !kind && page === 1) snapshot.current = data;
           setServerRows(data.logs);
           setServerTotal(data.total);
           setPage(data.page);

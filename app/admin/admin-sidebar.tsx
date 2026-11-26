@@ -1,4 +1,5 @@
 "use client";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { collections } from "../lib/cms/config";
 import { canManageSection, canViewMembers, type EffectiveRole } from "../lib/access";
@@ -39,6 +40,13 @@ export function AdminSidebar({
     ? section.toUpperCase()
     : adminPath(section).split("/").at(-1)?.toUpperCase();
   const activeSection = section === "settings" ? "advertising" : section;
+  const paths = sections.map((item) => item.path).join("\n");
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      for (const path of paths.split("\n")) router.prefetch(path);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [paths, router]);
   return (
     <aside className="cms-sidebar">
       <p className="cms-eyebrow">ADMINCONSOLE/{slug}</p>
