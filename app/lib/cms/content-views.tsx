@@ -126,6 +126,23 @@ function PersonPhotoPlaceholder() {
     </svg>
   );
 }
+function WinnerLogoPlaceholder() {
+  return (
+    <svg
+      className="pantheon-team-logo pantheon-team-logo-placeholder"
+      viewBox="0 0 64 64"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinejoin="round"
+      role="img"
+      aria-label="Dota 2"
+    >
+      <path d="M8 7 57 10 54 57 7 53Z" />
+      <path d="m15 15 34 31-7 3L13 23Zm24 1 10 2-1 12ZM16 36l11 12-12-1Z" />
+    </svg>
+  );
+}
 export function TeamCard({
   member,
   href,
@@ -426,6 +443,7 @@ export function PantheonCard({
 }) {
   const members = achievementPlayers(readRoster(data.rosterJson));
   const groupPhoto = imageSource(String(data.groupPhotoUrl || ""));
+  const teamLogo = imageSource(String(data.imageUrl || ""));
   return (
     <article className="content-pantheon-card">
       <header
@@ -438,12 +456,10 @@ export function PantheonCard({
           </Link>
         )}
         <div className="pantheon-team-lockup">
-          {data.imageUrl && (
-            <Photo
-              className="pantheon-team-logo"
-              src={String(data.imageUrl)}
-              alt={String(data.name || "")}
-            />
+          {teamLogo ? (
+            <Photo className="pantheon-team-logo" src={teamLogo} alt={String(data.name || "")} />
+          ) : (
+            <WinnerLogoPlaceholder />
           )}
           <div className="pantheon-team-copy">
             <h3>{String(lang === "en" ? data.nameEn || data.name || "" : data.name || "")}</h3>

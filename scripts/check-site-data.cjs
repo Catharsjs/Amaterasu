@@ -853,6 +853,20 @@ async function main() {
     }),
   );
   assert.equal((winnersWithoutPhotos.match(/class="person-photo-placeholder"/g) || []).length, 5);
+  for (const imageUrl of ["", "   "]) {
+    const withoutLogo = renderToString(
+      React.createElement(load("app/lib/cms/content-views.tsx").PantheonCard, {
+        id: 1,
+        lang: "uk",
+        data: { ...winnersData, imageUrl, rosterJson: JSON.stringify(photoLessPlayers) },
+      }),
+    );
+    assert.ok(withoutLogo.includes('class="pantheon-team-logo pantheon-team-logo-placeholder"'));
+    assert.ok(withoutLogo.includes('aria-label="Dota 2"'));
+    assert.equal((withoutLogo.match(/class="person-photo-placeholder"/g) || []).length, 5);
+  }
+  assert.ok(winnersWithoutPhotos.includes('src="/assets/test.png"'));
+  assert.ok(!winnersWithoutPhotos.includes("pantheon-team-logo-placeholder"));
   const withWinners = {
     ...detailRecord,
     visible: true,

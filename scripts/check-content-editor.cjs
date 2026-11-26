@@ -1009,14 +1009,15 @@ assert.equal(
   }).length,
   0,
 );
-assert.ok(
+assert.equal(
   model.recordIssues({
     id: 0,
     kind: "pantheon",
     visible: false,
     sortOrder: 0,
     data: { ...achievementData, imageUrl: "" },
-  }).length > 0,
+  }).length,
+  0,
 );
 let achievementValue = "[]";
 function renderAchievement() {
@@ -4010,6 +4011,20 @@ assert.equal(config.collections.news.fields.length, 7);
   };
   assert.ok(model.recordIssues(incompleteEvent, true).length > 0);
   assert.equal(model.recordIssues(completedEvent, true).length, 0);
+  const winnersWithoutLogo = {
+    ...completedEvent.data,
+    winnersJson: JSON.stringify({ visible: true, data: { ...achievementData, imageUrl: "" } }),
+  };
+  assert.equal(
+    model.recordIssues({ ...completedEvent, data: winnersWithoutLogo }, true).length,
+    0,
+    "The winner's logo is optional when publishing",
+  );
+  assert.equal(
+    load("app/lib/cms/event-winners.ts").withEventStageStatus(winnersWithoutLogo).status,
+    "finished",
+    "A complete winner roster finishes the tournament without a team logo",
+  );
   state[0] = {
     ...state[0],
     savedRecords: [incompleteEvent],

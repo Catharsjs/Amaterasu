@@ -200,7 +200,7 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
       f("nameEn", "Назва команди EN"),
       f("tournamentUk", "Назва турніру UA", "text", true),
       f("tournamentEn", "Назва турніру EN"),
-      photo("imageUrl", "Логотип команди", "logo", true),
+      photo("imageUrl", "Логотип команди", "logo"),
       {
         key: "rosterJson",
         label: "Учасники команди",

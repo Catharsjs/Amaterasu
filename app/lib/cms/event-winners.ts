@@ -49,7 +49,7 @@ export function withEventStageStatus<T extends Record<string, unknown>>(data: T)
   const winners = pubstomp ? null : readEventWinners(data.winnersJson);
   const completed =
     winners?.visible &&
-    ["name", "imageUrl"].every((key) => String(winners.data[key] || "").trim()) &&
+    String(winners.data.name || "").trim() &&
     achievementRosterIssues(winners.data.rosterJson, true).length === 0;
   const stage = currentEventStage(data);
   const status =
