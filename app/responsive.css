@@ -50,9 +50,22 @@ html {
 ) {
   padding-top: var(--site-chrome-height);
 }
+body:has(> .account-shell.auth-shell-wide) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
 .account-shell.auth-shell-wide {
-  padding-top: calc(var(--site-chrome-height) + 16px);
-  padding-bottom: 16px;
+  display: grid;
+  flex: 1 0 auto;
+  min-height: 0;
+  place-items: center;
+  align-content: center;
+  padding-top: calc(var(--site-chrome-height) + 32px);
+  padding-bottom: 32px;
+}
+body:has(> .account-shell.auth-shell-wide) > footer#footer {
+  flex-shrink: 0;
 }
 main.member-profile-page {
   padding-top: calc(var(--site-chrome-height) + 56px);
@@ -517,7 +530,7 @@ main:not(.cms) :where(.primary-btn, .text-btn, .account-primary, .article-back, 
 }
 @media (min-width: 1440px) and (min-height: 760px) {
   .hero {
-    min-height: min(88svh, 900px);
+    min-height: 100svh;
   }
   .hero-content {
     max-width: min(1440px, 100%);
@@ -1667,5 +1680,111 @@ footer#footer > p {
   }
   .pantheon-roster {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+footer#footer {
+  min-height: var(--site-header-height);
+  padding: 12px 5vw;
+  gap: 12px 24px;
+  align-content: center;
+  align-items: center;
+}
+@media (min-width: 761px) {
+  footer#footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: center;
+  }
+  footer#footer > .brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  footer#footer .socials {
+    grid-column: 2;
+    grid-row: 1;
+    position: static;
+    transform: none;
+    width: auto;
+    margin: 0;
+    gap: 16px;
+  }
+  footer#footer > p {
+    grid-column: 3;
+    grid-row: 1;
+    width: auto;
+    margin: 0;
+    text-align: right;
+    white-space: normal;
+  }
+}
+@media (max-width: 760px) {
+  footer#footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 8px 16px;
+    gap: 4px 12px;
+  }
+  footer#footer > .brand {
+    font-size: 15px;
+    gap: 10px;
+  }
+  footer#footer .socials {
+    position: static;
+    transform: none;
+    width: auto;
+    margin: 0;
+    gap: 10px;
+  }
+  footer#footer > p {
+    grid-column: 1 / -1;
+    width: auto;
+    margin: 0;
+    font-size: 9px;
+    line-height: 1.4;
+    text-align: center;
+  }
+}
+
+@media (min-width: 1200px) and (min-height: 700px) {
+  .account-shell.auth-shell-wide .auth-card.auth-card-single {
+    width: min(640px, 100%);
+    padding: 40px 44px 28px;
+  }
+  .account-shell .auth-card-single .auth-heading {
+    padding-bottom: 24px;
+  }
+  .account-shell .auth-card-single .auth-heading h1 {
+    font-size: 48px;
+  }
+  .account-shell .auth-card-single .auth-heading-centered > div > p:last-child {
+    font-size: 18px;
+    line-height: 1.4;
+  }
+  .account-shell .auth-card-single .login-fields {
+    --login-field-gap: 18px;
+  }
+  .account-shell .auth-card-single .auth-field {
+    gap: 8px;
+  }
+  .account-shell .auth-card-single .auth-field > label {
+    font-size: 10px;
+    line-height: 1.4;
+  }
+  .account-shell .auth-card-single .auth-field input {
+    min-height: 56px;
+    height: 56px;
+    padding-block: 16px;
+    padding-left: 18px;
+    font-size: 16px;
+  }
+  .account-shell .auth-card-single .registration-submit {
+    min-height: 54px;
+    font-size: 13px;
+  }
+  .account-shell .auth-card.auth-card-single > .auth-mode-switch {
+    margin-top: 12px;
+    font-size: 15px;
   }
 }

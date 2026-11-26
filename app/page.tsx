@@ -440,9 +440,8 @@ export default function Home() {
             ))}
           </div>
         </section>
-
-        <SiteFooter />
       </main>
+      <SiteFooter />
     </>
   );
 }

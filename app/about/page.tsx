@@ -141,10 +141,6 @@ export default function AboutPage() {
                   fetchPriority="high"
                   decoding="async"
                 />
-                <figcaption>
-                  <span>POLYMAJOR</span>
-                  <span>{t.coverCaption}</span>
-                </figcaption>
               </figure>
             </section>
             <section
