@@ -64,6 +64,13 @@
       "when": 1794666979779,
       "tag": "0008_aromatic_marten_broadcloak",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795718529766,
+      "tag": "0009_pale_killraven",
+      "breakpoints": true
     }
   ]
 }

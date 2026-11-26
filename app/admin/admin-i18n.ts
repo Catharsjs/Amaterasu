@@ -147,6 +147,7 @@ const english: Record<string, string> = {
   "вкажіть підпис зображення до 100 символів.": "enter an image label up to 100 characters.",
   "перевірте посилання.": "check the link.",
   Логи: "Logs",
+  Аналітика: "Analytics",
   "З великими правами доступу приходить велика відповідальність":
     "With great access privileges comes great responsibility",
   Учасники: "Members",

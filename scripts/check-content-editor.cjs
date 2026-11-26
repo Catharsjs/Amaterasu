@@ -733,7 +733,7 @@ const permissions = load("app/lib/access.ts");
 const memberList = load("app/admin/members/member-list.ts");
 const sidebar = load("app/admin/admin-sidebar.tsx");
 for (const role of ["user", "editor", "admin", "owner"])
-  for (const section of ["news", "events", "pantheon", "sponsors", "team", "settings"])
+  for (const section of ["news", "events", "pantheon", "sponsors", "team", "settings", "analytics"])
     assert.equal(
       permissions.canManageSection(role, section),
       ["owner", "admin"].includes(role) ||
@@ -750,8 +750,88 @@ assert.equal(
 assert.equal(
   all(sidebar.AdminSidebar({ section: "news", role: "admin" }), (node) => node.type === "button")
     .length,
-  7,
+  8,
 );
+const analyticsNavigation = all(
+  sidebar.AdminSidebar({ section: "analytics", role: "admin" }),
+  (node) => node.type === "button",
+);
+assert.equal(analyticsNavigation.at(-1).key, "analytics");
+assert.equal(analyticsNavigation.at(-1).props["aria-current"], "page");
+const beforeAnalyticsUrl = adminUrl;
+const beforeAnalyticsHistory = adminHistory.length;
+analyticsNavigation.at(-1).props.onClick();
+assert.equal(adminUrl, "/admin/analytics");
+adminUrl = beforeAnalyticsUrl;
+adminHistory.length = beforeAnalyticsHistory;
+const Analytics = load("app/admin/analytics/analytics-client.tsx").default;
+const beforeAnalyticsState = state;
+const beforeAnalyticsCursor = cursor;
+state = [];
+cursor = 0;
+const analyticsTree = Analytics({
+  role: "admin",
+  stats: {
+    period: "30",
+    registeredUsers: 12,
+    verifiedUsers: 9,
+    newUsers: 3,
+    events: 3,
+    activeParticipants: 4,
+    newParticipants: 2,
+    returningParticipants: 1,
+    registrations: 7,
+    teams: 2,
+    visitors: 10,
+    views: 25,
+    eventVisitors: 4,
+    registrationVisitors: 2,
+    convertedVisitors: 1,
+    trackingSince: null,
+    trend: [],
+    eventRows: [],
+    popular: [],
+  },
+});
+assert.equal(all(analyticsTree, (node) => node.type === "dt").length, 9);
+assert.deepEqual(
+  all(analyticsTree, (node) => node.type === "dd" && !node.props.className).map(text),
+  ["12", "9", "4", "2", "1", "7", "2", "10", "25"],
+);
+const analyticsCharts = load("app/admin/analytics/charts.tsx");
+assert.equal(all(analyticsTree, (node) => node.type === analyticsCharts.TrendChart).length, 2);
+state = [];
+cursor = 0;
+assert.equal(
+  all(Analytics({ role: "admin", stats: null }), (node) => node.props?.role === "alert").length,
+  1,
+  "Unavailable statistics must show an error rather than fabricated zeroes",
+);
+state = [];
+cursor = 0;
+const zeroChart = analyticsCharts.TrendChart({
+  rows: [{ date: "2026-11-26", users: 0, registrations: 0, views: 0 }],
+  series: [{ key: "users", label: "Users", color: "white" }],
+  en: true,
+  monthly: false,
+});
+const line = all(zeroChart, (node) => node.type === "polyline")[0];
+assert.ok(
+  !/NaN|Infinity/.test(line.props.points),
+  "An empty series must have valid chart coordinates",
+);
+const zeroDonut = analyticsCharts.StatusChart({
+  items: [{ label: "Upcoming", value: 0, color: "red" }],
+  total: 0,
+  label: "Events",
+});
+assert.equal(
+  all(zeroDonut, (node) => node.type === "circle").length,
+  1,
+  "No invalid arcs for an empty donut",
+);
+state = beforeAnalyticsState;
+cursor = beforeAnalyticsCursor;
 assert.equal(
   all(
     sidebar.AdminSidebar({ section: "news", role: "admin" }),

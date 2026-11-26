@@ -58,6 +58,24 @@ export const sessions = pgTable(
   (table) => [uniqueIndex("sessions_id_unique").on(table.id)],
 );
 
+// Anonymous browser events; never store IP addresses, query strings or account details.
+export const siteAnalytics = pgTable(
+  "site_analytics",
+  {
+    id: text("id").primaryKey(),
+    visitorId: text("visitor_id").notNull(),
+    path: text("path").notNull(),
+    kind: text("kind").$type<"page_view" | "registration_success">().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("site_analytics_created_idx").on(table.createdAt),
+    index("site_analytics_path_created_idx").on(table.path, table.createdAt),
+    index("site_analytics_visitor_created_idx").on(table.visitorId, table.createdAt),
+    check("site_analytics_kind", sql`${table.kind} in ('page_view', 'registration_success')`),
+  ],
+);
+
 export const emailVerificationCodes = pgTable(
   "email_verification_codes",
   {

@@ -36,7 +36,9 @@ export function AdminSidebar({
     sections.splice(Math.min(1, sections.length), 0, events);
   }
   if (canViewMembers(role)) sections.push({ key: "logs", label: t("Логи"), path: "/admin/logs" });
-  const slug = ["members", "logs"].includes(section)
+  if (canManageSection(role, "analytics"))
+    sections.push({ key: "analytics", label: t("Аналітика"), path: "/admin/analytics" });
+  const slug = ["members", "logs", "analytics"].includes(section)
     ? section.toUpperCase()
     : adminPath(section).split("/").at(-1)?.toUpperCase();
   const activeSection = section === "settings" ? "advertising" : section;
@@ -64,7 +66,7 @@ export function AdminSidebar({
               if (!busy) router.prefetch(item.path);
             }}
             onClick={() =>
-              !["members", "logs"].includes(item.key) && onNavigate
+              !["members", "logs", "analytics"].includes(item.key) && onNavigate
                 ? onNavigate(item.key)
                 : router.push(item.path, { scroll: false })
             }

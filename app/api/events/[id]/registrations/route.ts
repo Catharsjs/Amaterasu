@@ -8,6 +8,7 @@ import {
   submitRegistration,
 } from "../../../../lib/events/registration-server";
 import { RegistrationError, registrationInput } from "../../../../lib/events/registration-model";
+import { recordRegistrationAnalytics } from "../../../../lib/analytics/registration-server";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
@@ -55,7 +56,9 @@ export async function POST(request: Request, context: Context) {
     } catch {
       throw new RegistrationError("invalid");
     }
-    return Response.json(await submitRegistration(id, user, registrationInput(body)), {
+    const result = await submitRegistration(id, user, registrationInput(body));
+    await recordRegistrationAnalytics(request, id);
+    return Response.json(result, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {

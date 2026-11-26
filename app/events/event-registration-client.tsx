@@ -1,4 +1,5 @@
 "use client";
+import { analyticsVisitor } from "../lib/analytics/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { SiteFooter } from "../site-chrome";
@@ -118,9 +119,13 @@ export default function EventRegistrationClient({
           playerRole: player.playerRole,
           discord: player.discord,
         }));
+      const visitorId = analyticsVisitor();
       const response = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(visitorId ? { "x-analytics-visitor": visitorId } : {}),
+        },
         body: JSON.stringify({
           action: mode,
           discord,
