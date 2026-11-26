@@ -29,17 +29,19 @@ function Photo({ src, alt, className }: { src: string; alt: string; className?: 
     <span className={className}>{alt}</span>
   );
 }
-function inlineText(text: string, depth = 0): ReactNode {
+function inlineText(text: string, depth = 0, links = true): ReactNode {
   if (depth > 8) return text;
   return text
     .split(/(\[[^\]\n]+\]\([^\s()]+\)|\*\*\*[^*\n]+\*\*\*|\*\*[^\n]+?\*\*|\*[^*\n]+\*)/g)
     .map((part, index) => {
       const link = part.match(/^\[([^\]]+)\]\(([^\s()]+)\)$/);
       if (link && safeUrl(link[2]))
-        return (
+        return links ? (
           <a key={index} href={link[2]} target="_blank" rel="noopener noreferrer">
-            {inlineText(link[1], depth + 1)}
+            {inlineText(link[1], depth + 1, links)}
           </a>
+        ) : (
+          inlineText(link[1], depth + 1, links)
         );
       if (part.startsWith("***") && part.endsWith("***"))
         return (
@@ -48,13 +50,14 @@ function inlineText(text: string, depth = 0): ReactNode {
           </strong>
         );
       if (part.startsWith("**") && part.endsWith("**"))
-        return <strong key={index}>{inlineText(part.slice(2, -2), depth + 1)}</strong>;
+        return <strong key={index}>{inlineText(part.slice(2, -2), depth + 1, links)}</strong>;
       if (part.startsWith("*") && part.endsWith("*"))
         return <em key={index}>{part.slice(1, -1)}</em>;
       return part;
     });
 }
-export function FormattedText({ text }: { text: string }) {
+export function FormattedText({ text, links = true }: { text: string; links?: boolean }) {
+  const format = (value: string) => inlineText(value, 0, links);
   const lines = text.replace(/\r\n/g, "\n").split("\n"),
     blocks: ReactNode[] = [];
   const startsBlock = (line: string) => /^(#{2,3} |[-*] |\d+\. |> )/.test(line);
@@ -69,9 +72,9 @@ export function FormattedText({ text }: { text: string }) {
     if (heading) {
       blocks.push(
         heading[1].length === 2 ? (
-          <h2 key={key}>{inlineText(heading[2])}</h2>
+          <h2 key={key}>{format(heading[2])}</h2>
         ) : (
-          <h3 key={key}>{inlineText(heading[2])}</h3>
+          <h3 key={key}>{format(heading[2])}</h3>
         ),
       );
       i++;
@@ -82,7 +85,7 @@ export function FormattedText({ text }: { text: string }) {
         pattern = ordered ? /^\d+\. / : /^[-*] /,
         items: ReactNode[] = [];
       while (i < lines.length && pattern.test(lines[i])) {
-        items.push(<li key={i}>{inlineText(lines[i].replace(pattern, ""))}</li>);
+        items.push(<li key={i}>{format(lines[i].replace(pattern, ""))}</li>);
         i++;
       }
       blocks.push(ordered ? <ol key={key}>{items}</ol> : <ul key={key}>{items}</ul>);
@@ -92,7 +95,7 @@ export function FormattedText({ text }: { text: string }) {
       const quote: ReactNode[] = [];
       while (i < lines.length && lines[i].startsWith("> ")) {
         if (quote.length) quote.push(<br key={`br-${i}`} />);
-        quote.push(<span key={i}>{inlineText(lines[i].slice(2))}</span>);
+        quote.push(<span key={i}>{format(lines[i].slice(2))}</span>);
         i++;
       }
       blocks.push(<blockquote key={key}>{quote}</blockquote>);
@@ -101,7 +104,7 @@ export function FormattedText({ text }: { text: string }) {
     const paragraph: ReactNode[] = [];
     while (i < lines.length && lines[i].trim() && !startsBlock(lines[i])) {
       if (paragraph.length) paragraph.push(<br key={`br-${i}`} />);
-      paragraph.push(<span key={i}>{inlineText(lines[i])}</span>);
+      paragraph.push(<span key={i}>{format(lines[i])}</span>);
       i++;
     }
     blocks.push(<p key={key}>{paragraph}</p>);

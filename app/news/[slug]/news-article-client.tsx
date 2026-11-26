@@ -5,6 +5,7 @@ import { SiteFooter } from "../../site-chrome";
 import { useLanguage } from "../../use-language";
 import { NewsBody } from "../news-body";
 import { newsText } from "../../lib/cms/news-localization";
+import { FormattedText } from "../../lib/cms/content-views";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -78,7 +79,11 @@ export default function NewsArticleClient({ slug }: { slug: string }) {
           </aside>
           <article className="article-content">
             <h1 className="article-title">{title}</h1>
-            <p className="article-lead">{excerpt}</p>
+            {excerpt.trim() && (
+              <div className="article-lead news-excerpt">
+                <FormattedText text={excerpt} />
+              </div>
+            )}
             <figure className="article-cover">
               <Image
                 src={post.imageUrl || "/assets/japanese-landscape.png"}

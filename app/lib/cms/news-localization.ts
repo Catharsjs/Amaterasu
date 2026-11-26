@@ -1,5 +1,3 @@
-import { newsExcerpt } from "./news-excerpt";
-
 type NewsText = {
   titleUk?: unknown;
   titleEn?: unknown;
@@ -16,9 +14,7 @@ export function newsText(post: NewsText, language: string) {
     language: english ? "en" : "uk",
     title: text(english ? post.titleEn : post.titleUk),
     body: text(english ? post.bodyEn : post.bodyUk),
-    excerpt: english
-      ? text(post.excerptEn) || newsExcerpt(text(post.bodyEn))
-      : text(post.excerptUk) || newsExcerpt(text(post.bodyUk)),
+    excerpt: text(english ? post.excerptEn : post.excerptUk),
   };
 }
 export function newsId(id: number) {

@@ -7,11 +7,10 @@ import { useSiteData } from "./site-data";
 import { useLanguage } from "./use-language";
 import { usePageCopy, useContent } from "./lib/cms/use-content";
 import { SiteFooter } from "./site-chrome";
-import { EventCard, PantheonCard, TeamCard } from "./lib/cms/content-views";
+import { EventCard, FormattedText, PantheonCard, TeamCard } from "./lib/cms/content-views";
 import type { Member } from "./lib/cms/content-model";
 import Image from "next/image";
 import { newsText } from "./lib/cms/news-localization";
-import { newsExcerpt } from "./lib/cms/news-excerpt";
 import { categoryName } from "./news/news-data";
 import { latestTournamentWinners } from "./lib/cms/event-winners";
 
@@ -188,7 +187,7 @@ export default function Home() {
     tag: post.category,
     titleUk: post.titleUk,
     titleEn: newsText(post, "en").title,
-    excerptUk: post.excerptUk || newsExcerpt(post.bodyUk),
+    excerptUk: post.excerptUk,
     excerptEn: newsText(post, "en").excerpt,
     imageUrl: post.imageUrl,
     slug: post.slug,
@@ -431,15 +430,20 @@ export default function Home() {
                     ) : (
                       <AtomMark small />
                     )}
+                    {p.tag && p.tag !== "amaterasu" && (
+                      <b className="news-game-tag">{categoryName(p.tag, lang)}</b>
+                    )}
                   </div>
                   <div className="news-copy">
-                    {p.tag && p.tag !== "amaterasu" && (
-                      <div>
-                        <b>{categoryName(p.tag, lang)}</b>
+                    <h3>{lang === "uk" ? p.titleUk : p.titleEn}</h3>
+                    {(lang === "uk" ? p.excerptUk : p.excerptEn).trim() && (
+                      <div className="news-card-excerpt news-excerpt">
+                        <FormattedText
+                          text={lang === "uk" ? p.excerptUk : p.excerptEn}
+                          links={false}
+                        />
                       </div>
                     )}
-                    <h3>{lang === "uk" ? p.titleUk : p.titleEn}</h3>
-                    <p className="news-card-excerpt">{lang === "uk" ? p.excerptUk : p.excerptEn}</p>
                     <span className="news-card-date">{p.date}</span>
                   </div>
                 </Link>

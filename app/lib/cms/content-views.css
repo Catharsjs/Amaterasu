@@ -146,6 +146,17 @@
   font-weight: 700;
   color: inherit;
 }
+.news-excerpt .formatted-content :is(p, li, blockquote) {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+.news-excerpt .formatted-content > :first-child {
+  margin-top: 0;
+}
+.news-excerpt .formatted-content > :last-child {
+  margin-bottom: 0;
+}
 .content-event-card,
 .content-partner-card,
 .content-pantheon-card {

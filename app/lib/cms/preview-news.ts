@@ -1,6 +1,5 @@
 import type { ContentRecord } from "./config";
 import type { NewsPost } from "../../news/news-data";
-import { newsExcerpt } from "./news-excerpt";
 
 export function previewNews(records: ContentRecord[]): NewsPost[] {
   return records
@@ -13,8 +12,8 @@ export function previewNews(records: ContentRecord[]): NewsPost[] {
       titleEn: String(data.titleEn || ""),
       bodyUk: String(data.bodyUk || ""),
       bodyEn: String(data.bodyEn || ""),
-      excerptUk: String(data.excerptUk || newsExcerpt(String(data.bodyUk || ""))).slice(0, 220),
-      excerptEn: newsExcerpt(String(data.bodyEn || "")),
+      excerptUk: String(data.excerptUk || ""),
+      excerptEn: String(data.excerptEn || ""),
       imageUrl: String(data.imageUrl || ""),
       reactions: 0,
       comments: 0,

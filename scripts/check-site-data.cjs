@@ -1,4 +1,4 @@
-// Run with: node scripts/check-site-data.cjs
+﻿// Run with: node scripts/check-site-data.cjs
 /* eslint-disable @typescript-eslint/no-require-imports -- Render real React contexts from isolated TS modules. */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -271,7 +271,7 @@ async function main() {
   const localNews = previewNews(localWorkspace.savedRecords);
   assert.equal(localNews.length, 1, "Unpublished local stories stay hidden");
   assert.equal(localNews[0].titleUk, "Local news");
-  assert.equal(localNews[0].excerptUk, "Local story");
+  assert.equal(localNews[0].excerptUk, "", "Preview does not derive a summary from the body");
   assert.equal(localNews[0].imageUrl, "/assets/test.png");
   assert.equal(localNews[0].slug, "local-news--103");
   const { SiteDataProvider, useSiteData } = load("app/site-data.tsx");
@@ -476,6 +476,47 @@ async function main() {
     assert.ok(!link.includes("aria-hidden"));
   }
   assert.ok(!homeNewsHtml.includes("news-forum-action"));
+  const NewsArticle = load("app/news/[slug]/news-article-client.tsx").default;
+  const newsLocalization = load("app/lib/cms/news-localization.ts");
+  for (const excerpt of [
+    "",
+    "**Formatted summary** and *italic*\n\n- First\n- [Second](/news/second)",
+  ]) {
+    const post = { ...initialData.news[0], excerptUk: excerpt, excerptEn: excerpt };
+    assert.equal(newsLocalization.newsText(post, "uk").excerpt, excerpt);
+    assert.equal(newsLocalization.newsText(post, "en").excerpt, excerpt);
+    const preview = previewNews([
+      { id: -1, kind: "news", visible: true, updatedAt: "", data: post },
+    ]);
+    assert.equal(preview[0].excerptUk, excerpt);
+    assert.equal(preview[0].excerptEn, excerpt);
+    for (const Component of [Home, NewsClient, NewsArticle]) {
+      const rendered = renderToString(
+        React.createElement(
+          SiteDataProvider,
+          { initialData: { ...initialData, news: [post] } },
+          React.createElement(Component, { slug: post.slug }),
+        ),
+      );
+      assert.equal(
+        rendered.includes('news-excerpt"'),
+        Boolean(excerpt),
+        "Empty summaries leave no block",
+      );
+      if (excerpt) {
+        assert.ok(rendered.includes("<strong>Formatted summary</strong>"));
+        assert.ok(rendered.includes("<em>italic</em>"));
+        assert.ok(rendered.includes("<ul>"));
+        assert.equal(
+          rendered.includes('href="/news/second"'),
+          Component === NewsArticle,
+          "Cards avoid nested links",
+        );
+      } else if (Component !== NewsArticle) {
+        assert.ok(!rendered.includes(post.bodyUk), "Cards do not use article text as the summary");
+      }
+    }
+  }
   const renderEvents = (count, statuses = []) =>
     renderToString(
       React.createElement(

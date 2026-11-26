@@ -9,6 +9,7 @@ import { categoryName, newsLabels } from "./news-data";
 import { newsText, newsId } from "../lib/cms/news-localization";
 import { memberPages } from "../admin/members/member-list";
 import { PageMasthead } from "../page-masthead";
+import { FormattedText } from "../lib/cms/content-views";
 
 export default function NewsClient() {
   const { lang } = useLanguage();
@@ -98,16 +99,19 @@ export default function NewsClient() {
                       style={{
                         backgroundImage: `url(${post.imageUrl || "/assets/japanese-landscape.png"})`,
                       }}
-                    />
+                    >
+                      {post.category !== "amaterasu" && (
+                        <b className="news-game-tag">{categoryName(post.category, lang)}</b>
+                      )}
+                    </div>
                     <div className="forum-news-body">
-                      <div className="forum-news-meta">
-                        {post.category !== "amaterasu" && (
-                          <b>{categoryName(post.category, lang)}</b>
-                        )}
-                        {post.sample && <i>{t.sample}</i>}
-                      </div>
+                      <div className="forum-news-meta">{post.sample && <i>{t.sample}</i>}</div>
                       <h2>{title}</h2>
-                      <p>{excerpt}</p>
+                      {excerpt.trim() && (
+                        <div className="forum-news-excerpt news-excerpt">
+                          <FormattedText text={excerpt} links={false} />
+                        </div>
+                      )}
                       <footer>
                         <span className="forum-news-date">{date}</span>
                         <strong>

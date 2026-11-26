@@ -17,7 +17,6 @@ import {
 } from "../../../lib/cms/content-model";
 import { writeAudit } from "../../../lib/cms/audit-server";
 import { auditTargetName } from "../../../lib/cms/audit";
-import { newsExcerpt } from "../../../lib/cms/news-excerpt";
 import { withEventStageStatus } from "../../../lib/cms/event-winners";
 import {
   eventStageDate,
@@ -217,13 +216,11 @@ async function mutate(request: Request, remove: boolean) {
         const [previous] = id ? await db.select().from(newsPosts).where(eq(newsPosts.id, id)) : [];
         if (id && !previous) throw new Error("Запис не знайдено.");
         const status = body.visible ? "published" : "draft";
-        const excerpt = newsExcerpt;
         const values = {
           ...data,
           slug: previous?.slug || `news-${randomUUID()}`,
           category: String(data.category || previous?.category || "amaterasu"),
-          excerptUk: String(data.excerptUk || excerpt(String(data.bodyUk || ""))).slice(0, 220),
-          excerptEn: excerpt(String(data.bodyEn || "")),
+          excerptUk: String(data.excerptUk || ""),
           status,
           publishWebsite: body.visible,
           updatedAt: new Date(),

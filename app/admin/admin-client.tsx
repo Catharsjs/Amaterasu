@@ -18,7 +18,6 @@ import { eventFieldAvailable } from "../lib/cms/config";
 import { CurrencySelect } from "./currency-select";
 import { NewsBlockEditor } from "./news-block-editor";
 import { readNewsDocument, writeNewsDocument } from "../lib/cms/news-blocks";
-import { newsExcerpt } from "../lib/cms/news-excerpt";
 import { memberName, readRoster, recordIssues, type Member } from "../lib/cms/content-model";
 import { PhotoPicker, RosterEditor } from "./content-editors";
 import { AchievementRosterEditor } from "./achievement-roster-editor";
@@ -115,10 +114,6 @@ function normalizeRecord(source: ContentRecord): ContentRecord {
     !["amaterasu", "dota2", "cs2"].includes(String(record.data.category))
   )
     record.data.category = "amaterasu";
-  if (record.kind === "news")
-    record.data.excerptUk = String(
-      record.data.excerptUk || newsExcerpt(String(record.data.bodyUk || "")),
-    ).slice(0, 220);
   if (record.kind === "events" && record.data.currency === undefined) record.data.currency = "USD";
   if (record.kind === "events" && record.data.eventType === "event")
     record.data.eventType = "pubstomp";
@@ -797,19 +792,18 @@ export default function AdminClient({
       );
     if (kind === "news" && field.key === "excerptUk")
       return (
-        <label className="cms-field" key={field.key}>
-          <span>{t(field.label)}</span>
-          <textarea
-            {...feedback}
-            rows={3}
-            maxLength={field.maxLength}
+        <div className="cms-field" key={field.key}>
+          <NewsDescriptionEditor
+            label={t(field.label)}
             value={String(record.data.excerptUk || "")}
-            onChange={(event) => update(event.target.value.slice(0, field.maxLength))}
+            onChange={update}
+            disabled={busy}
+            placeholder=""
           />
           <small className="cms-field-hint">
             {String(record.data.excerptUk || "").length} / {field.maxLength}
           </small>
-        </label>
+        </div>
       );
     if (kind === "news" && field.key.startsWith("body"))
       return (

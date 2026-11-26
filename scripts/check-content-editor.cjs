@@ -1361,7 +1361,11 @@ tree = render();
 const writingCard = all(tree, (n) => n.props.id === "news-editor-panel-general")[0];
 assert.equal(all(writingCard, (n) => n.type === "button" && n.key === "en").length, 0);
 assert.equal(all(writingCard, (n) => n.type === textEditor.NewsTitleField).length, 1);
-assert.equal(all(writingCard, (n) => n.type === textEditor.NewsDescriptionEditor).length, 1);
+assert.equal(all(writingCard, (n) => n.type === textEditor.NewsDescriptionEditor).length, 2);
+const summaryEditor = all(writingCard, (n) => n.type === textEditor.NewsDescriptionEditor)[0];
+assert.equal(summaryEditor.props.label, "Короткий опис");
+assert.equal(Boolean(summaryEditor.props.required), false);
+assert.equal(summaryEditor.props.value, "");
 assert.equal(all(tree, (n) => n.props.className === "cms-translation").length, 0);
 all(tree, (n) => n.type === textEditor.NewsTitleField)[0].props.onChange("News draft");
 tree = render();
@@ -1370,7 +1374,10 @@ all(
   (node) => node.type === "select",
 )[0].props.onChange({ target: { value: "amaterasu" } });
 tree = render();
-all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.onChange("News body");
+all(
+  tree,
+  (n) => n.type === textEditor.NewsDescriptionEditor && n.key === "bodyUk",
+)[0].props.onChange("News body");
 tree = render();
 assert.equal(saveButton(tree).props["aria-disabled"], false);
 const beforeLanguageChange = JSON.stringify(state[0]);
@@ -1380,11 +1387,13 @@ assert.equal(text(all(tree, (n) => n.type === "h1")[0]), "News");
 assert.equal(text(all(tree, (n) => n.type === "button" && n.props.type === "submit")[0]), "Save");
 assert.equal(all(tree, (n) => n.type === textEditor.NewsTitleField)[0].props.label, "News title");
 assert.equal(
-  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.label,
+  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor && n.key === "bodyUk")[0].props
+    .label,
   "News description",
 );
 assert.equal(
-  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.value,
+  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor && n.key === "bodyUk")[0].props
+    .value,
   "News body",
 );
 assert.equal(all(tree, (n) => n.type === editors.PhotoPicker)[0].props.value, "/assets/test.jpg");
@@ -1399,7 +1408,8 @@ const originalBody = state[0].drafts["news:new"].data.bodyUk;
 state[0].drafts["news:new"].data.bodyUk = "\u041d\u043e\u0432\u0438\u043d\u0438";
 tree = render();
 assert.equal(
-  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.value,
+  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor && n.key === "bodyUk")[0].props
+    .value,
   "\u041d\u043e\u0432\u0438\u043d\u0438",
 );
 state[0].drafts["news:new"].data.bodyUk = originalBody;
@@ -1556,15 +1566,19 @@ tree = render();
 assert.equal(state[0].drafts["events:new"].data.currency, "EUR");
 button(tree, "news").props.onClick();
 tree = addMaterial(render());
-all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.onChange("UA draft");
+all(
+  tree,
+  (n) => n.type === textEditor.NewsDescriptionEditor && n.key === "bodyUk",
+)[0].props.onChange("UA draft");
 tree = render();
 assert.equal(all(tree, (n) => n.type === textEditor.NewsTitleField).length, 1);
-assert.equal(all(tree, (n) => n.type === textEditor.NewsDescriptionEditor).length, 1);
+assert.equal(all(tree, (n) => n.type === textEditor.NewsDescriptionEditor).length, 2);
 assert.equal(saveButton(tree).props["aria-disabled"], false);
 assert.equal(state[0].drafts["news:new"].data.titleEn, "");
 assert.equal(state[0].drafts["news:new"].data.bodyEn, "");
 assert.equal(
-  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.value,
+  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor && n.key === "bodyUk")[0].props
+    .value,
   "UA draft",
 );
 assert.equal(
@@ -1617,7 +1631,8 @@ assert.equal(restored.drafts["news:new"].data.titleUk, "News draft");
 state = [restored];
 tree = render();
 assert.equal(
-  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.value,
+  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor && n.key === "bodyUk")[0].props
+    .value,
   "UA draft",
 );
 button(tree, "news").props.onClick();
@@ -1914,9 +1929,10 @@ assert.equal(config.collections.news.fields.length, 7);
   all(savedList, (n) => n.type === "button")[0].props.onClick();
   tree = render();
   assert.equal(all(tree, (n) => n.type === textEditor.NewsTitleField)[0].props.value, "News draft");
-  all(tree, (n) => n.type === textEditor.NewsDescriptionEditor)[0].props.onChange(
-    "Updated description",
-  );
+  all(
+    tree,
+    (n) => n.type === textEditor.NewsDescriptionEditor && n.key === "bodyUk",
+  )[0].props.onChange("Updated description");
   tree = render();
   all(tree, (n) => n.type === "form")[0].props.onSubmit({ preventDefault: () => {} });
   await new Promise((resolve) => setImmediate(resolve));
@@ -3424,6 +3440,22 @@ assert.equal(config.collections.news.fields.length, 7);
   sliderDbRecords = null;
   testEnvironment.OWNER_EMAIL = previousOwnerEmail;
   delete testEnvironment.PUBLIC_SITE_URL;
+  for (const excerpt of [undefined, "", "**Bold** and *italic*\n\n- First\n- Second"]) {
+    const saved = await api.POST(
+      request("news", {
+        titleUk: "Optional summary",
+        bodyUk: "Full body must not become the summary",
+        bodyEn: "English body must not become the summary",
+        titleEn: "English title",
+        category: "amaterasu",
+        imageUrl: "/assets/test.jpg",
+        ...(excerpt === undefined ? {} : { excerptUk: excerpt }),
+      }),
+    );
+    assert.equal(saved.status, 200, "News can be saved without a summary");
+    assert.equal(writes.at(-1).values.excerptUk, excerpt || "");
+    assert.ok(!writes.at(-1).values.excerptEn, "English summaries are not derived from the body");
+  }
   console.log(
     "PASS: owner media upload, content publication and slider writes behind HTTPS-to-HTTP proxy; foreign origins and unauthorized users rejected.",
   );
@@ -3883,9 +3915,10 @@ assert.equal(config.collections.news.fields.length, 7);
         ).length,
         0,
       );
-      all(general(), (node) => node.type === textEditor.NewsDescriptionEditor)[0].props.onChange(
-        "News introduction",
-      );
+      all(
+        general(),
+        (node) => node.type === textEditor.NewsDescriptionEditor && node.key === "bodyUk",
+      )[0].props.onChange("News introduction");
       cursor = 0;
       singleTabTree = Admin(singleTabProps);
       all(singleTabTree, (node) => node.props.id === "news-editor-tab-blocks")[0].props.onClick();
@@ -3910,9 +3943,10 @@ assert.equal(config.collections.news.fields.length, 7);
       all(singleTabTree, (node) => node.props.id === "news-editor-tab-general")[0].props.onClick();
       cursor = 0;
       singleTabTree = Admin(singleTabProps);
-      all(general(), (node) => node.type === textEditor.NewsDescriptionEditor)[0].props.onChange(
-        "Updated introduction",
-      );
+      all(
+        general(),
+        (node) => node.type === textEditor.NewsDescriptionEditor && node.key === "bodyUk",
+      )[0].props.onChange("Updated introduction");
       const savedDocument = newsDocument.readNewsDocument(state[0].drafts["news:new"].data.bodyUk);
       assert.equal(savedDocument.intro, "Updated introduction");
       assert.equal(savedDocument.blocks[0].text, "Additional content");
