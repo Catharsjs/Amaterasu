@@ -17,19 +17,9 @@
 .cms-sidebar {
   padding: 34px 22px;
   border-right: 1px solid var(--line);
+  background: var(--black);
 }
 @media (min-width: 761px) {
-  .cms .cms-sidebar {
-    position: fixed;
-    left: 0;
-    top: var(--site-chrome-height, 109px);
-    z-index: 5;
-    width: var(--cms-sidebar-width);
-    height: calc(100dvh - var(--site-chrome-height, 109px));
-    background: var(--black);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
   .cms .cms-workspace {
     grid-column: 2;
   }
