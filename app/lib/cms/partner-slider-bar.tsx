@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { ContentRecord } from "./config";
 import { sliderGeometry } from "./partner-slider";
 import {
@@ -38,12 +38,26 @@ export function PartnerSliderBar({ records, label }: { records: ContentRecord[];
     window.addEventListener("amaterasu-slider-edit", receive);
     return () => window.removeEventListener("amaterasu-slider-edit", receive);
   }, []);
-  const slots = publishedSliderSlots(records.find((row) => row.kind === sliderLayoutKind)?.data),
-    sequence = edit ? resolveSliderItems(edit.slots, edit.records) : sliderSequence(slots, records);
+  const slots = publishedSliderSlots(records.find((row) => row.kind === sliderLayoutKind)?.data);
+  const hidden = edit?.hidden ?? slots.every((slot) => slot.type === "empty");
+  const sequence = useMemo(
+    () =>
+      edit
+        ? resolveSliderItems(edit.slots, edit.records)
+        : sliderSequence(
+            publishedSliderSlots(records.find((row) => row.kind === sliderLayoutKind)?.data),
+            records,
+          ),
+    [edit, records],
+  );
+  // Keep the previous images mounted while the entire bar fades and collapses.
+  const [lastVisibleSequence, setLastVisibleSequence] = useState(sequence);
+  if (!hidden && lastVisibleSequence !== sequence) setLastVisibleSequence(sequence);
+  const displayedSequence = hidden ? lastVisibleSequence : sequence;
   const moving = edit ? editPlaying : sequence.some(Boolean);
   const items = Array.from(
     { length: sliderGeometry.slots * repetitions },
-    (_, index) => sequence[index % sliderGeometry.slots] || null,
+    (_, index) => displayedSequence[index % sliderGeometry.slots] || null,
   );
   const logo = (item: SliderItem | null, index: number, duplicate = false) => {
     const slotIndex = index % sliderGeometry.slots;
@@ -108,7 +122,9 @@ export function PartnerSliderBar({ records, label }: { records: ContentRecord[];
   };
   return (
     <div
-      className="partner-bar"
+      className={`partner-bar${hidden ? " is-hidden" : ""}`}
+      inert={hidden}
+      aria-hidden={hidden || undefined}
       id="partners"
       style={
         {

@@ -1,10 +1,14 @@
 :root {
   --site-header-height: 78px;
   --partner-bar-height: calc(var(--site-header-height) / 2);
+  --partner-bar-offset: var(--partner-bar-height);
   --partner-slot-width: calc(var(--partner-bar-height) * 170 / 31);
   --partner-caption-width: calc(100vw / 7);
   --partner-viewport-width: calc(100vw - var(--partner-caption-width));
-  --site-chrome-height: calc(var(--partner-bar-height) + var(--site-header-height));
+  --site-chrome-height: calc(var(--partner-bar-offset) + var(--site-header-height));
+}
+:root:has(.partner-bar.is-hidden) {
+  --partner-bar-offset: 0px;
 }
 html {
   scroll-padding-top: calc(var(--site-chrome-height) + 20px);
@@ -23,7 +27,11 @@ html {
   }
 }
 .site-header {
-  top: var(--partner-bar-height);
+  top: var(--partner-bar-offset);
+  transition:
+    top 0.35s ease,
+    background 0.25s,
+    border-color 0.25s;
 }
 .site-header nav {
   max-height: calc(100dvh - var(--site-chrome-height));
@@ -60,6 +68,23 @@ main.member-profile-page {
 }
 .partner-bar {
   grid-template-columns: var(--partner-caption-width) minmax(0, 1fr);
+  transition:
+    height 0.35s ease,
+    opacity 0.35s ease,
+    visibility 0.35s;
+}
+.partner-bar.is-hidden {
+  height: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  border-bottom-width: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .partner-bar,
+  .site-header {
+    transition: none;
+  }
 }
 .partner-bar .partner-slider-strip {
   width: max-content;

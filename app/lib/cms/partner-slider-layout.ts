@@ -8,7 +8,12 @@ export type SliderSlot =
   | { type: "partner"; partnerId: number }
   | { type: "custom"; imageUrl: string; name: string; url: string };
 export type SliderItem = { key: string; name: string; imageUrl: string; url: string };
-export type SliderEditPreview = { slots: SliderSlot[]; records: ContentRecord[]; selected: number };
+export type SliderEditPreview = {
+  slots: SliderSlot[];
+  records: ContentRecord[];
+  selected: number;
+  hidden?: boolean;
+};
 export function publishedSliderSlots(data: ContentRecord["data"] | undefined): SliderSlot[] {
   if (!data) return defaultSliderSlots();
   return readSliderSlots(

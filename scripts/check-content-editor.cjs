@@ -2678,6 +2678,34 @@ assert.equal(config.collections.news.fields.length, 7);
       all(cycle, (node) => node.props.className?.split(" ").includes("partner-static-slot")).length,
       6,
     );
+  const visibleImages = all(headerSlider, (node) => node.type === "img").length;
+  cursor = 0;
+  const hiddenHeaderSlider = sliderBar.PartnerSliderBar({
+    records: [...sliderFixtures, sliderModel.publicSliderRecord(hiddenRecord)],
+    label: "Partners",
+  });
+  assert.equal(hiddenHeaderSlider.props.className, "partner-bar is-hidden");
+  assert.equal(hiddenHeaderSlider.props.inert, true);
+  assert.equal(hiddenHeaderSlider.props["aria-hidden"], true);
+  assert.equal(
+    all(hiddenHeaderSlider, (node) => node.type === "img").length,
+    visibleImages,
+    "Hiding keeps the images mounted for the bar's fade-out animation",
+  );
+  cursor = 0;
+  const republishedHeaderSlider = sliderBar.PartnerSliderBar({
+    records: [...sliderFixtures, sliderModel.publicSliderRecord(publishedRecord)],
+    label: "Partners",
+  });
+  assert.equal(republishedHeaderSlider.props.className, "partner-bar");
+  assert.equal(republishedHeaderSlider.props.inert, false);
+  state = [{ slots: autoSlots, records: sliderFixtures, selected: 0, hidden: true }];
+  cursor = 0;
+  assert.equal(
+    sliderBar.PartnerSliderBar({ records: sliderFixtures, label: "Partners" }).props.className,
+    "partner-bar is-hidden",
+    "The admin preview must also collapse after hiding the slider",
+  );
   state = [{ slots: [customSlot, ...autoSlots.slice(1)], records: sliderFixtures, selected: 0 }];
   cursor = 0;
   headerSlider = sliderBar.PartnerSliderBar({ records: sliderFixtures, label: "Partners" });
