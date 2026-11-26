@@ -728,21 +728,40 @@ button {
 }
 .pantheon-section {
   position: relative;
+  isolation: isolate;
   background: #0b0707;
   overflow: hidden;
 }
+.pantheon-section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, #cc000024 0%, #cc00000a 42%, transparent 72%);
+}
 .pantheon-rays {
   position: absolute;
-  inset: -100%;
+  left: 50%;
+  top: 50%;
+  width: max(160vw, 160vh);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
   background: repeating-conic-gradient(
     from 0deg,
     transparent 0deg 10deg,
-    rgba(204, 0, 0, 0.025) 10deg 20deg
+    rgba(204, 0, 0, 0.085) 10deg 20deg
   );
   animation: turn 80s linear infinite;
 }
 .pantheon-inner {
   position: relative;
+  z-index: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pantheon-rays {
+    animation: none;
+  }
 }
 .section-head.light {
   align-items: flex-end;

@@ -396,7 +396,7 @@ export default function Home() {
         </section>
 
         <section className="pantheon-section" id="pantheon">
-          <div className="pantheon-rays" />
+          <div className="pantheon-rays" aria-hidden="true" />
           <div className="section pantheon-inner">
             <div className="section-head section-head-balanced light">
               <div>
