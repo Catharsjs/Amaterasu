@@ -61,17 +61,15 @@ export function PartnerSliderEditor({
     publish = (draft || saved)?.data.publish === true;
   const item = resolveSliderItems(slots, records)[selected];
   const serialized = JSON.stringify(slots);
-  const hidden =
-    Boolean(saved) && publishedSliderSlots(saved?.data).every((slot) => slot.type === "empty");
   useEffect(() => {
     if (editing)
       window.dispatchEvent(
         new CustomEvent("amaterasu-slider-edit", {
-          detail: { slots: JSON.parse(serialized), records, selected, hidden },
+          detail: { slots: JSON.parse(serialized), records, selected },
         }),
       );
     else stopPreview();
-  }, [editing, serialized, records, selected, hidden]);
+  }, [editing, serialized, records, selected]);
   useEffect(() => () => stopPreview(), []);
   useEffect(() => {
     const selectSlot = (event: Event) => {

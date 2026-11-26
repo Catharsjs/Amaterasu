@@ -2699,13 +2699,57 @@ assert.equal(config.collections.news.fields.length, 7);
   });
   assert.equal(republishedHeaderSlider.props.className, "partner-bar");
   assert.equal(republishedHeaderSlider.props.inert, false);
-  state = [{ slots: autoSlots, records: sliderFixtures, selected: 0, hidden: true }];
+  const publishedRecords = [...sliderFixtures, sliderModel.publicSliderRecord(publishedRecord)];
+  for (const preview of [
+    { slots: [customSlot, ...autoSlots.slice(1)], records: sliderFixtures, selected: 0 },
+    null,
+  ]) {
+    state[0] = preview;
+    cursor = 0;
+    const publishedBar = sliderBar.PartnerSliderBar({
+      records: publishedRecords,
+      label: "Partners",
+    });
+    assert.equal(
+      publishedBar.props.className,
+      republishedHeaderSlider.props.className,
+      "Entering and leaving the editor must keep the published bar expanded and header offset unchanged",
+    );
+    assert.equal(publishedBar.props.inert, false);
+    assert.equal(publishedBar.props["aria-hidden"], undefined);
+  }
+  const unpublishedRecords = [...sliderFixtures, sliderModel.publicSliderRecord(hiddenRecord)];
+  state = [{ slots: [customSlot, ...autoSlots.slice(1)], records: sliderFixtures, selected: 0 }];
   cursor = 0;
+  const unpublishedPreview = sliderBar.PartnerSliderBar({
+    records: unpublishedRecords,
+    label: "Partners",
+  });
+  assert.equal(unpublishedPreview.props.className, "partner-bar");
+  assert.equal(unpublishedPreview.props.inert, false);
   assert.equal(
-    sliderBar.PartnerSliderBar({ records: sliderFixtures, label: "Partners" }).props.className,
-    "partner-bar is-hidden",
-    "The admin preview must also collapse after hiding the slider",
+    all(unpublishedPreview, (node) => node.type === "img" && node.props.src === "/custom.png")
+      .length,
+    2,
+    "Editing exposes the unpublished draft without publishing it",
   );
+  state[0] = null;
+  cursor = 0;
+  const closedPreview = sliderBar.PartnerSliderBar({
+    records: unpublishedRecords,
+    label: "Partners",
+  });
+  assert.equal(
+    closedPreview.props.className,
+    "partner-bar is-hidden",
+    "Leaving the editor collapses the unpublished slider",
+  );
+  assert.equal(
+    all(closedPreview, (node) => node.type === "img" && node.props.src === "/custom.png").length,
+    2,
+    "The draft remains mounted while the preview slides out",
+  );
+  assert.equal(hiddenRecord.data.publish, false);
   state = [{ slots: [customSlot, ...autoSlots.slice(1)], records: sliderFixtures, selected: 0 }];
   cursor = 0;
   headerSlider = sliderBar.PartnerSliderBar({ records: sliderFixtures, label: "Partners" });

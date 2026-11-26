@@ -12,7 +12,6 @@ export type SliderEditPreview = {
   slots: SliderSlot[];
   records: ContentRecord[];
   selected: number;
-  hidden?: boolean;
 };
 export function publishedSliderSlots(data: ContentRecord["data"] | undefined): SliderSlot[] {
   if (!data) return defaultSliderSlots();

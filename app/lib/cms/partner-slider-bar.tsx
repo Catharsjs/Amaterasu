@@ -39,7 +39,7 @@ export function PartnerSliderBar({ records, label }: { records: ContentRecord[];
     return () => window.removeEventListener("amaterasu-slider-edit", receive);
   }, []);
   const slots = publishedSliderSlots(records.find((row) => row.kind === sliderLayoutKind)?.data);
-  const hidden = edit?.hidden ?? slots.every((slot) => slot.type === "empty");
+  const hidden = !edit && slots.every((slot) => slot.type === "empty");
   const sequence = useMemo(
     () =>
       edit
