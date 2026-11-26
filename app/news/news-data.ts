@@ -85,7 +85,7 @@ export const newsLabels = {
     eyebrow: "AMATERASU / НОВИНИ",
     title: "НОВИННИЙ ФОРУМ",
     intro:
-      "Головні події Dota 2, Counter-Strike 2 та Amaterasu — коротко, перевірено й без інформаційного шуму.",
+      "Головні події кіберспорту та ігор — коротко, надійно та інформативно.",
     all: "Усі",
     dota2: "Dota 2",
     cs2: "Counter Strike 2",

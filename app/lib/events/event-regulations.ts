@@ -2,15 +2,17 @@ import { eventSchedule, localized, type ContentData } from "../cms/content-model
 import { bracketLabels, bracketLabelsUk } from "./registration-model";
 import { eventPrize, isTournament } from "../../events/event-detail-model";
 import copy from "./regulations-copy.json";
+import cs2Copy from "./cs2-regulations-copy.json";
 
 // Adapted from the reference supplied by the site owner:
 // https://docs.google.com/document/d/1ZRi_9sqiAbM1TvF0Cu5xE-Fxzw9dr122WBbxfrkTm34/edit
+// CS2: https://docs.google.com/document/d/19wvo-Dx4-HQGDtW8LD8T0w7WJTDoyAYT2RJBRMbspJE/edit
 export function eventRegulations(data: ContentData, lang: "uk" | "en") {
   const custom = localized(data, "regulations", lang);
   if (custom) return custom;
   if (!isTournament(data)) return "";
   const uk = lang === "uk";
-  const t = copy[lang];
+  const t = data.discipline === "cs2" ? cs2Copy[lang] : copy[lang];
   const name = String(!uk ? data.nameEn || data.name || "" : data.name || "").replace(
     /[\r\n]+/g,
     " ",
@@ -37,7 +39,13 @@ export function eventRegulations(data: ContentData, lang: "uk" | "en") {
     .filter(Boolean)
     .join("\n");
   const sections = [...t.sections];
-  sections.splice(6, 0, data.discipline === "dota2" ? t.dota : t.otherGame);
+  const gameRules =
+    data.discipline === "dota2"
+      ? copy[lang].dota
+      : data.discipline === "cs2"
+        ? cs2Copy[lang].game
+        : copy[lang].otherGame;
+  sections.splice(6, 0, gameRules);
   return [t.intro, summary, ...sections.map(([title, body]) => `### ${title}\n\n${body}`)].join(
     "\n\n",
   );

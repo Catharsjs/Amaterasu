@@ -1,0 +1,108 @@
+{
+  "uk": {
+    "intro": "Цей регламент визначає правила участі, проведення матчів і розгляду звернень у турнірі з Counter-Strike 2. Перед реєстрацією учасники ознайомлюються з регламентом та умовами конкретної події.",
+    "sections": [
+      [
+        "1. Організатор та офіційні канали",
+        "Організатор і контакти адміністрації зазначаються на сторінці турніру. Адміністрація публікує розклад, призначає суддів і повідомляє рішення через офіційні канали події. Капітан стежить за оголошеннями та підтримує зв’язок із суддею. Час у розкладі — київський, якщо не зазначено інше."
+      ],
+      [
+        "2. Допуск до участі",
+        "До участі допускаються гравці від 14 років; для неповнолітніх потрібна попередня згода батьків або опікунів. Умови допуску конкретної події можуть передбачати додаткові вимоги, які публікуються до відкриття реєстрації.\n\nНе допускаються громадяни Росії та Білорусі, особи, які проживають у цих країнах, і гравці з чинними обмеженнями організатора, зокрема через участь у змаганнях російських організаторів чи спонсорів або виступи за російські команди. Підставу відмови повідомляють гравцю чи капітану з можливістю надати пояснення."
+      ],
+      [
+        "3. Реєстрація та склад команди",
+        "Заявки подаються на сайті у визначений період. Участь може бути безкоштовною або з внеском від команди — перевіряйте сторінку турніру. Якщо передбачено внесок, його розмір, порядок оплати та умови повернення оголошуються до приймання платежів.\n\nОсновний склад — п’ять гравців. До двох запасних і тренер допускаються після підтвердження адміністрацією. Кожен гравець повинен мати власний акаунт сайту з підтвердженою поштою та достовірними даними. Ігрові акаунти й контакти надаються відповідно до вимог події. Один гравець представляє одну команду в межах етапу; підміна та передача акаунтів заборонені. Заміни між картами погоджуються із суддею до відновлення гри."
+      ],
+      [
+        "4. Формат, сітка та посів",
+        "Формат серій BO1, BO3 чи BO5, сітка, етапи, посів і правила розподілу місць оголошуються для конкретного турніру до початку відповідного етапу. Кваліфікації, групи й офлайн-фінали проводяться лише за окремим оголошенням. Заміна команди або зміна сітки допускається з поясненням причин і збереженням рівних умов."
+      ],
+      [
+        "5. Підготовка, розклад і запізнення",
+        "Команда має бути на зв’язку й готовою до матчу за 10 хвилин до старту, якщо не оголошено інший час збору. Капітан перевіряє суперника, склад, сервер і час veto. Перенесення набуває чинності після підтвердження суддею.\n\nЗа відсутності готового складу суддя фіксує затримку й повідомляє строк очікування; після 30 хвилин може бути зараховано технічну поразку на карті або в серії. Про тривогу, відключення електроенергії та інші надзвичайні обставини слід повідомити якнайшвидше — рішення приймається з урахуванням безпеки й обставин."
+      ],
+      [
+        "6. Проведення матчів і технічні проблеми",
+        "Матчі проводяться в актуальній версії гри на погодженому сервері та платформі. До старту адміністрація повідомляє налаштування, вимоги до античита й порядок підтвердження результату. За вимогою події учасники зберігають демо; спосіб запису, строк зберігання та передачі оголошуються заздалегідь.\n\nПри технічній проблемі команда одразу повідомляє суддю та використовує передбачену сервером паузу. Відключення не означає автоматичного перегравання. Відновлення раунду з резервної копії, продовження або перегравання погоджує суддя з урахуванням доступних записів, впливу збою та можливостей сервера. Самовільний перезапуск заборонений."
+      ],
+      [
+        "8. Чесна гра та поведінка",
+        "Заборонені чіти, стороння допомога, навмисне використання помилок гри, перегляд трансляції для отримання переваги, договірні матчі, підкуп і ставки учасників на цей турнір. Під час активної гри тренер і сторонні особи не підказують гравцям, якщо правила етапу прямо не дозволяють таку комунікацію.\n\nПогрози, переслідування, дискримінація, розголошення приватних даних і підтримка агресії проти України неприпустимі. Назви, нікнейми та логотипи повинні відповідати цим вимогам і не порушувати чужих прав. Перевірки стосуються конкретного порушення; паролі та доступ до особистих акаунтів не запитуються."
+      ],
+      [
+        "9. Скарги та дисциплінарні рішення",
+        "Капітан подає звернення судді із зазначенням матчу, раунду, обставин і доказів. Про проблему під час гри повідомляють одразу; протест щодо результату — протягом 12 годин від запланованого початку матчу та до наступної гри будь-якої зі сторін, залежно від того, що настане раніше.\n\nМожливі попередження, вимога усунути порушення, технічна поразка, дискваліфікація або обмеження подальшої участі. Санкція залежить від доказів, наслідків і повторюваності. Адміністрація повідомляє підставу та строк оскарження; за можливості апеляцію розглядає інший суддя."
+      ],
+      [
+        "10. Трансляції та медіа",
+        "У трансляціях і матеріалах події можуть відображатися нікнейми, назви команд, ігрові дії та результати. Власні трансляції, доступ спостерігачів і затримку показу погоджують до матчу. Особисті фото, камери, інтерв’ю та запис голосу потребують окремо повідомлених умов і відповідного погодження, з урахуванням неповнолітніх. Участь не означає передачі необмежених прав на особисті матеріали."
+      ],
+      [
+        "11. Призовий фонд",
+        "Розмір призів, розподіл між місцями, спосіб і строки передачі оголошуються на сторінці турніру до його початку. Умови іншої події не застосовуються автоматично. Призи передаються після підтвердження результатів і права на отримання; необхідні реквізити збираються приватно. Обґрунтована перевірка може призупинити лише спірну виплату до рішення з повідомленням причини. Порядок можливих податків і зборів доводиться до відома отримувача."
+      ],
+      [
+        "12. Офлайн-етапи, зміни та непередбачені ситуації",
+        "Місце, обладнання, час прибуття та правила офлайн-етапу оголошуються окремо; надання конкретних пристроїв не передбачається без такого оголошення. За загрози життю чи здоров’ю гра зупиняється.\n\nЗміни правил публікуються з поясненням і часом набрання чинності. Істотні зміни повідомляються до застосування; нові санкції не запроваджуються заднім числом. Неврегульовані ситуації вирішуються з урахуванням доказів, чесної гри та рівних умов, із можливістю оскарження."
+      ]
+    ],
+    "game": [
+      "7. Правила Counter-Strike 2",
+      "Грають 5 на 5. Якщо умовами етапу не оголошено інше, основний час — MR12: до 12 раундів за кожну сторону, перемога після 13 виграних раундів. За рахунку 12:12 застосовуються овертайми за налаштуваннями, оголошеними до матчу; кількість раундів і стартові кошти не запозичуються з іншого турніру.\n\nПул мап, порядок veto для відповідного BO, черговість вибору й визначення початкових сторін повідомляються капітанам до veto. Ножовий раунд проводиться лише за оголошеною процедурою. Зміна пулу не застосовується до вже розпочатого етапу без повідомлення та обґрунтування.\n\nЛіміти тактичних і технічних пауз та правила овертаймів оголошуються до початку етапу. Тактичні паузи беруться між раундами за правилами сервера. Технічна пауза не використовується для тактичного обговорення. Після усунення проблеми суддя підтверджує готовність команд і відновлення гри. Результат карти та серії фіксується за серверними даними й підтвердженням судді."
+    ]
+  },
+  "en": {
+    "intro": "These regulations cover participation, matches and complaints in a Counter-Strike 2 tournament. Participants must read these rules and the event-specific terms before registering.",
+    "sections": [
+      [
+        "1. Organiser and official channels",
+        "The event page identifies the organiser and administration contacts. The administration publishes schedules, appoints referees and communicates decisions through official event channels. Captains follow announcements and remain reachable. Schedule times are Kyiv time unless stated otherwise."
+      ],
+      [
+        "2. Eligibility",
+        "Players must be at least 14; minors need prior parental or guardian consent. Any additional event eligibility requirements are published before registration opens.\n\nCitizens of Russia or Belarus, residents of either country and players subject to current organiser restrictions are ineligible, including restrictions related to competitions run or sponsored by Russian organisations or playing for Russian teams. Reasons for refusal are communicated to the player or captain, who may provide an explanation."
+      ],
+      [
+        "3. Registration and roster",
+        "Applications are submitted on the website within the announced period. Entry may be free or require a team fee; check the event page. Any fee, payment process and refund terms are announced before payments are accepted.\n\nA starting roster consists of five players. Up to two substitutes and a coach require administration approval. Each player needs their own website account with verified email and accurate details. Game accounts and contacts are supplied as required by the event. A player represents one team per stage; impersonation and account sharing are prohibited. Substitutions between maps require referee approval before play resumes."
+      ],
+      [
+        "4. Format, bracket and seeding",
+        "BO1, BO3 or BO5 series, brackets, stages, seeding and placement criteria are announced for each tournament before the relevant stage. Qualifiers, groups and offline finals only take place if announced. Team replacements or bracket changes require an explanation and equal treatment."
+      ],
+      [
+        "5. Preparation, schedule and lateness",
+        "Teams must be reachable and ready ten minutes before the match unless a different reporting time is announced. Captains verify opponents, rosters, servers and veto times. Rescheduling requires referee confirmation.\n\nIf a roster is not ready, the referee records the delay and states the waiting deadline; after 30 minutes, a map or series forfeit may be awarded. Air alerts, power failures and other emergencies must be reported promptly and are considered with regard to safety and circumstances."
+      ],
+      [
+        "6. Matches and technical issues",
+        "Matches use the current game version on an approved server and platform. Settings, anti-cheat requirements and result confirmation procedures are announced before play. If demos are required, recording, retention and submission instructions are communicated in advance.\n\nReport technical issues immediately and use the server's pause procedure. A disconnect does not automatically trigger a replay. The referee decides on round backup restoration, continuation or replay using available records, the impact of the fault and server capabilities. Unauthorised restarts are prohibited."
+      ],
+      [
+        "8. Fair play and conduct",
+        "Cheating, outside assistance, deliberate bug abuse, stream sniping, match fixing, bribery and participant betting on this tournament are prohibited. Coaches and outsiders must not advise players during live play unless stage rules expressly permit it.\n\nThreats, harassment, discrimination, disclosure of private information and support for aggression against Ukraine are unacceptable. Names, nicknames and logos must meet these standards and respect others' rights. Investigations concern specific incidents; passwords and access to personal accounts are not requested."
+      ],
+      [
+        "9. Complaints and disciplinary decisions",
+        "Captains submit complaints to a referee with the match, round, circumstances and evidence. Report live issues immediately. Result protests must arrive within 12 hours of the scheduled match start and before either team's next game, whichever is earlier.\n\nSanctions may include a warning, required correction, forfeit, disqualification or restrictions on future participation. Decisions reflect evidence, impact and repeated offences. The administration communicates reasons and an appeal deadline; a different referee reviews appeals where possible."
+      ],
+      [
+        "10. Broadcasts and media",
+        "Event coverage may show nicknames, team names, gameplay and results. Personal streams, observer access and broadcast delays require agreement before the match. Personal photographs, webcams, interviews and voice recordings require separately communicated terms and appropriate agreement, with consideration for minors. Participation does not grant unlimited rights to personal materials."
+      ],
+      [
+        "11. Prizes",
+        "Prize amounts, placement shares, delivery methods and deadlines are announced on the event page before competition begins. Another event's terms do not apply automatically. Prizes follow confirmation of results and eligibility; necessary payment details are collected privately. A justified investigation may pause only the disputed award pending a decision, with reasons communicated. Recipients are informed of applicable tax or charge arrangements."
+      ],
+      [
+        "12. Offline stages, changes and unforeseen situations",
+        "Offline venues, equipment, arrival times and venue rules are announced separately; specific devices are not promised without such an announcement. Play stops where health or safety is at risk.\n\nRule changes are published with reasons and an effective time. Material changes are communicated before application; new sanctions are not introduced retroactively. Unspecified situations are resolved using evidence, fair play and equal treatment, with an opportunity to appeal."
+      ]
+    ],
+    "game": [
+      "7. Counter-Strike 2 rules",
+      "Matches are five versus five. Unless stage terms specify otherwise, regulation uses MR12: up to 12 rounds per side, with victory at 13 round wins. At 12:12, overtime follows settings announced before the match; round counts and starting money are not inherited from another tournament.\n\nThe map pool, veto process for the series format, pick order and starting-side procedure are communicated before veto. Knife rounds only take place under the announced procedure. Map-pool changes do not apply to an ongoing stage without notice and an explanation.\n\nTactical and technical pause limits and overtime rules are announced before the stage. Tactical pauses occur between rounds under server rules. Technical pauses must not be used for tactical discussion. After an issue is resolved, the referee confirms both teams are ready and play resumes. Map and series results follow server records and referee confirmation."
+    ]
+  }
+}

@@ -520,6 +520,51 @@ async function main() {
     assert.ok(acceptedDefaultRules.eventSnapshot.regulationsUk.includes("7. Правила Dota 2"));
     assert.ok(acceptedDefaultRules.eventSnapshot.regulationsEn.includes("7. Dota 2 rules"));
     assert.equal(acceptedDefaultRules.rulesHash.length, 64);
+    const cs2RulesEvent = await createEvent({
+      discipline: "cs2",
+      regulationsUk: "",
+      regulationsEn: "",
+    });
+    assert.equal((await post(cs2RulesEvent, people[0], solo)).status, 200);
+    const [acceptedCs2Rules] = await entries(cs2RulesEvent.id);
+    const { eventRegulations } = load("app/lib/events/event-regulations.ts");
+    for (const lang of ["uk", "en"]) {
+      const rules = eventRegulations(cs2RulesEvent.data, lang);
+      assert.equal(
+        acceptedCs2Rules.eventSnapshot[`regulations${lang === "uk" ? "Uk" : "En"}`],
+        rules,
+      );
+      assert.ok(
+        rules.includes(lang === "uk" ? "7. Правила Counter-Strike 2" : "7. Counter-Strike 2 rules"),
+      );
+      assert.ok(rules.includes("MR12"));
+      assert.ok(rules.includes("12:12"));
+      assert.ok(!/Captains Mode|Radiant|Dire|Ancient/.test(rules));
+      assert.ok(!/Amaterasu|UESF|FACEIT|Logitech|TeamSpeak/.test(rules));
+      assert.deepEqual(
+        Array.from(rules.matchAll(/^### (\d+)\./gm), (match) => Number(match[1])),
+        Array.from({ length: 12 }, (_, index) => index + 1),
+      );
+      const dotaRules = eventRegulations(defaultRulesEvent.data, lang);
+      assert.ok(!dotaRules.includes("MR12"));
+      assert.ok(dotaRules.includes("Captains Mode"));
+      assert.equal(eventRegulations({ ...cs2RulesEvent.data, eventType: "pubstomp" }, lang), "");
+      assert.equal(
+        eventRegulations(
+          {
+            ...cs2RulesEvent.data,
+            regulationsUk: "Custom event rules",
+            regulationsEn: "Custom event rules",
+          },
+          lang,
+        ),
+        "Custom event rules",
+      );
+    }
+    assert.ok(acceptedCs2Rules.eventSnapshot.regulationsUk.includes("внеском від команди"));
+    assert.ok(acceptedCs2Rules.eventSnapshot.regulationsEn.includes("team fee"));
+    assert.equal(acceptedCs2Rules.rulesHash.length, 64);
+    assert.notEqual(acceptedCs2Rules.rulesHash, acceptedDefaultRules.rulesHash);
     for (const currentStage of ["announcement", "registration-closed", "playoffs", "grand-final"]) {
       const closedStage = await createEvent({ currentStage });
       assert.equal((await post(closedStage, people[0], solo)).status, 409);
