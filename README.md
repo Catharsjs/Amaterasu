@@ -312,7 +312,10 @@ keys in a password manager and in a protected off-server recovery location.
    minutes it emits an alert; set `SECURITY_ALERT_EMAIL` to enable SMTP notifications.
    Security events contain HMAC identities, not passwords, OTPs, IPs or session tokens,
    and are retained for 90 days. Centralize container logs outside the app's database.
-7. `backup` runs daily: custom-format PostgreSQL dump, actual restoration into a new
+7. Set `BACKUP_UID` and `BACKUP_GID` to the owner of `BACKUP_DIRECTORY` (`id -u` and
+   `id -g` when the deployment user owns it). The backup container runs as this user,
+   with all Linux capabilities dropped, so it can write private backups without root
+   permission bypass. `backup` runs daily: custom-format PostgreSQL dump, actual restoration into a new
    temporary database, uploads archive, then AES-256-GCM encryption. It verifies the
    encryption round-trip and keeps completed local backups for 30 days. Dumps and plaintext
    work files are private and removed on exit. Inspect backup container failures and

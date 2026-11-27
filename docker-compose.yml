@@ -80,6 +80,7 @@ services:
       context: .
       dockerfile: Dockerfile.backup
     restart: on-failure
+    user: "${BACKUP_UID:-1000}:${BACKUP_GID:-1000}"
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:
