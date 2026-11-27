@@ -18,6 +18,7 @@ COPY --from=builder /app/public ./public
 COPY --from=builder /app/drizzle-pg ./drizzle-pg
 COPY --from=builder /app/scripts/migrate.mjs ./scripts/migrate.mjs
 COPY --from=builder /app/scripts/provision-db.mjs ./scripts/provision-db.mjs
+COPY --from=builder /app/scripts/db-role-command.mjs ./scripts/db-role-command.mjs
 COPY --from=builder /app/scripts/check-production-config.mjs ./scripts/check-production-config.mjs
 COPY --from=builder /app/scripts/security-monitor.mjs ./scripts/security-monitor.mjs
 COPY --from=builder /app/scripts/audit-retention.mjs ./scripts/audit-retention.mjs

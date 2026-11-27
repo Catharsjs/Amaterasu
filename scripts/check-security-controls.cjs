@@ -131,6 +131,23 @@ async function main() {
     assert.throws(() => validateProduction({ ...production, ...patch }));
   const client = new PGlite();
   try {
+    const { rolePasswordCommand } = await import("./db-role-command.mjs");
+    const roleSql = async (strings, ...values) => {
+      const statement = strings.reduce(
+        (sql, part, index) => sql + (index ? `$${index}` : "") + part,
+        "",
+      );
+      return (await client.query(statement, values)).rows;
+    };
+    assert.equal(
+      await rolePasswordCommand(roleSql, "test_app", "test-only-password", false),
+      "CREATE ROLE test_app WITH LOGIN PASSWORD 'test-only-password'",
+    );
+    assert.equal(
+      await rolePasswordCommand(roleSql, "test_app", "test'password", true),
+      "ALTER ROLE test_app WITH LOGIN PASSWORD 'test''password'",
+    );
+    console.log("PASS: PostgreSQL role command parameter types and password quoting.");
     for (const name of fs
       .readdirSync("drizzle-pg")
       .filter((name) => name.endsWith(".sql"))

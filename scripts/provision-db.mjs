@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { rolePasswordCommand } from "./db-role-command.mjs";
 const url = process.env.DATABASE_MIGRATION_URL || process.env.DATABASE_URL;
 const role = process.env.APP_DB_USER || "amaterasu_app";
 const password = process.env.APP_DB_PASSWORD;
@@ -12,9 +13,8 @@ const sql = postgres(url, { max: 1, prepare: false });
 try {
   await sql.begin(async (tx) => {
     const exists = await tx`select 1 from pg_roles where rolname = ${role}`;
-    const [command] =
-      await tx`select format(${exists.length ? "ALTER ROLE %I WITH LOGIN PASSWORD %L" : "CREATE ROLE %I WITH LOGIN PASSWORD %L"}, ${role}, ${password}) as command`;
-    await tx.unsafe(command.command);
+    const command = await rolePasswordCommand(tx, role, password, exists.length > 0);
+    await tx.unsafe(command);
     await tx`alter role ${tx(role)} nosuperuser nocreatedb nocreaterole noreplication nobypassrls`;
     await tx`revoke create on schema public from public`;
     await tx`grant usage on schema public to ${tx(role)}`;
