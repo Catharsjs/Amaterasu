@@ -1,0 +1,47 @@
+.security-page h1 {
+  font-size: clamp(24px, 5vw, 36px);
+  margin-bottom: 20px;
+}
+.security-page p {
+  margin: 16px 0;
+  line-height: 1.65;
+}
+.security-page form {
+  display: grid;
+  gap: 12px;
+}
+.security-page input,
+.security-page button {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid #593030;
+  background: #160c0c;
+  color: #fff;
+  font: inherit;
+}
+.security-page input:focus-visible,
+.security-page button:focus-visible,
+.security-page a:focus-visible {
+  outline: 2px solid #df3535;
+  outline-offset: 3px;
+}
+.security-page button {
+  cursor: pointer;
+}
+.security-page button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.security-page code,
+.security-page pre {
+  display: block;
+  padding: 16px;
+  border: 1px dashed #593030;
+  background: #160c0c;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.security-page a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

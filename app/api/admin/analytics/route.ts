@@ -1,3 +1,4 @@
+import { requireAdminSecurity } from "../../../lib/auth";
 import { getCurrentUser } from "../../../lib/auth";
 import { canManageSection, effectiveRole } from "../../../lib/access";
 import { analyticsPeriod } from "../../../lib/analytics/model";
@@ -5,6 +6,8 @@ import { readAnalytics } from "../../../admin/analytics/stats-server";
 
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
+  const security = await requireAdminSecurity();
+  if (security) return security;
   const user = await getCurrentUser();
   if (!user || !canManageSection(effectiveRole(user.email, user.role), "analytics"))
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });

@@ -1,3 +1,5 @@
+import { readJsonBody, RequestBodyError } from "../../../lib/request-body";
+import { requireAdminSecurity } from "../../../lib/auth";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { asc, desc, eq, ilike, or, sql, count } from "drizzle-orm";
 import { getDb } from "../../../../db";
@@ -6,6 +8,8 @@ import { getCurrentUser } from "../../../lib/auth";
 import { writeAudit } from "../../../lib/cms/audit-server";
 import { isOwner, effectiveRole, canViewMembers, type StoredRole } from "../../../lib/access";
 export async function GET(request: Request) {
+  const security = await requireAdminSecurity();
+  if (security) return security;
   const identity = await getCurrentUser();
   if (!identity || !canViewMembers(effectiveRole(identity.email, identity.role)))
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });
@@ -64,18 +68,21 @@ export async function GET(request: Request) {
       pageSize,
     });
   } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     console.error(error);
     return Response.json({ error: "Не вдалося завантажити учасників." }, { status: 503 });
   }
 }
 export async function PATCH(request: Request) {
+  const security = await requireAdminSecurity(true);
+  if (security) return security;
   const identity = await getCurrentUser();
   if (!identity || !isOwner(identity.email))
     return Response.json({ error: "Лише власник може змінювати права." }, { status: 403 });
   if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
   try {
-    const body = (await request.json()) as { email?: string; role?: StoredRole };
+    const body = (await readJsonBody(request, 8192)) as { email?: string; role?: StoredRole };
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     if (!email || isOwner(email))
       return Response.json({ error: "Роль власника не можна змінити." }, { status: 400 });
@@ -99,6 +106,7 @@ export async function PATCH(request: Request) {
       return Response.json({ ok: true });
     });
   } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     console.error(error);
     return Response.json({ error: "Не вдалося змінити права." }, { status: 400 });
   }

@@ -17,22 +17,90 @@ services:
   app:
     build: .
     restart: unless-stopped
-    env_file: .env
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql://${APP_DB_USER:-amaterasu_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://amaterasu-esports.pp.ua}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      APP_DB_USER: ${APP_DB_USER:-amaterasu_app}
+      AUTH_SECRET: ${AUTH_SECRET}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?Set MFA_ENCRYPTION_KEY}
+      AUTH_TRUST_PROXY: "true"
+      COOKIE_SECURE: "true"
+      OWNER_EMAIL: ${OWNER_EMAIL}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_FROM: ${SMTP_FROM}
+      EMAIL_DEV_MODE: "false"
+      ADMIN_PREVIEW: "false"
+      FACEIT_API_KEY: ${FACEIT_API_KEY:-}
     volumes:
       - uploads_data:/app/data/uploads
     depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  migrate:
+    build: .
+    restart: "no"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: ["sh", "-c", "node scripts/migrate.mjs && node scripts/provision-db.mjs"]
+    environment:
+      DATABASE_MIGRATION_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      APP_DB_USER: ${APP_DB_USER:-amaterasu_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    depends_on:
       db:
         condition: service_healthy
+
+  security-monitor:
+    build: .
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: ["node", "scripts/security-monitor.mjs"]
+    environment:
+      DATABASE_URL: postgresql://${APP_DB_USER:-amaterasu_app}:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
+      SECURITY_ALERT_EMAIL: ${SECURITY_ALERT_EMAIL:-}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      SMTP_FROM: ${SMTP_FROM}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  backup:
+    build:
+      context: .
+      dockerfile: Dockerfile.backup
+    restart: on-failure
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_ENCRYPTION_PASSWORD: ${BACKUP_ENCRYPTION_PASSWORD:?Set BACKUP_ENCRYPTION_PASSWORD}
+    volumes:
+      - uploads_data:/uploads:ro
+      - ${BACKUP_DIRECTORY:-./backups}:/backups
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   audit-retention:
     build: .
     restart: unless-stopped
     command: ["node", "scripts/audit-retention.mjs", "--watch"]
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql://${APP_DB_USER:-amaterasu_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
       AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-180}
     depends_on:
       app:
@@ -43,10 +111,12 @@ services:
     restart: unless-stopped
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://amaterasu-esports.pp.ua}
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

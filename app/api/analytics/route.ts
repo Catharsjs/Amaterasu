@@ -1,3 +1,4 @@
+import { readRequestBytes, RequestBodyError } from "../../lib/request-body";
 import { and, count, eq, gte } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { siteAnalytics } from "../../../db/schema";
@@ -7,7 +8,14 @@ import { analyticsPath, visitorPattern } from "../../lib/analytics/model";
 export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request)) return new Response(null, { status: 403 });
   if (request.headers.get("dnt") === "1") return new Response(null, { status: 204 });
-  const raw = await request.text();
+  let raw: string;
+  try {
+    raw = new TextDecoder().decode(await readRequestBytes(request, 1024));
+  } catch (error) {
+    return error instanceof RequestBodyError
+      ? error.response()
+      : new Response(null, { status: 400 });
+  }
   if (raw.length > 1024) return new Response(null, { status: 413 });
   let body;
   try {

@@ -307,7 +307,11 @@ function load(file) {
       };
     if (name === "next/link" || name === "next/image") return name === "next/link" ? "a" : "img";
     if (name.endsWith("site-chrome")) return { SiteHeader: "header", SiteFooter: "footer" };
-    if (name.endsWith("/lib/auth")) return { getCurrentUser: async () => authIdentity };
+    if (name.endsWith("/lib/auth"))
+      return { getCurrentUser: async () => authIdentity, requireAdminSecurity: async () => null };
+    if (name.endsWith("/lib/password-policy")) return { assertNewPassword: async () => {} };
+    if (name.endsWith("/lib/auth-request"))
+      return { prepareAuthRequest: (request) => request.json() };
     if (name.endsWith("/db")) return { getDb: () => fakeDb };
     if (name.endsWith("/db/schema"))
       return {
@@ -350,6 +354,10 @@ function load(file) {
           },
         },
       },
+      setTimeout,
+      clearTimeout,
+      TextDecoder,
+      Uint8Array,
       Request,
       Response,
       Headers,
@@ -1508,6 +1516,15 @@ assert.ok(
 all(tree, (n) => n.type === editors.PhotoPicker)[0].props.onChange("/assets/test.jpg");
 tree = render();
 const writingCard = all(tree, (n) => n.props.id === "news-editor-panel-general")[0];
+const publicationField = all(writingCard, (n) => n.type === dates.DateField)[0];
+assert.equal(publicationField.props.label, "Дата публікації");
+assert.equal(publicationField.props.value, "");
+assert.equal(publicationField.props.placeholder, "Поточна дата");
+publicationField.props.onChange("2020-02-29");
+tree = render();
+assert.equal(all(tree, (n) => n.type === dates.DateField)[0].props.value, "2020-02-29");
+all(tree, (n) => n.type === dates.DateField)[0].props.onChange("");
+tree = render();
 assert.equal(all(writingCard, (n) => n.type === "button" && n.key === "en").length, 0);
 assert.equal(all(writingCard, (n) => n.type === textEditor.NewsTitleField).length, 1);
 assert.equal(all(writingCard, (n) => n.type === textEditor.NewsDescriptionEditor).length, 2);
@@ -1913,7 +1930,7 @@ for (const key of ["name", "url", "imageUrl", "descriptionUk"]) {
   complete.data[key] = "";
   assert.ok(model.recordIssues(complete).length > 0);
 }
-assert.equal(config.collections.news.fields.length, 7);
+assert.equal(config.collections.news.fields.length, 8);
 
 (async () => {
   const api = load("app/api/admin/content/route.ts");
@@ -2590,7 +2607,7 @@ assert.equal(config.collections.news.fields.length, 7);
     new Request("http://localhost:3000/api/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: "http://localhost:3000" },
-      body: JSON.stringify({ ...data, email: "new@example.com", password: "Secure123!test" }),
+      body: JSON.stringify({ ...data, email: "new@example.com", password: "Secure123!testLong" }),
     });
   authIdentity = { id: 4, email: "member@example.com", role: "user" };
   const beforeInvalidProfile = writes.length;
@@ -2633,7 +2650,7 @@ assert.equal(config.collections.news.fields.length, 7);
   assert.equal(writes.at(-1).values.lastName, "Лук’ян");
   nicknameConflict = true;
   assert.equal((await profileApi.PATCH(profileRequest(profileData))).status, 409);
-  assert.equal((await registerApi.POST(registrationRequest(profileData))).status, 409);
+  assert.equal((await registerApi.POST(registrationRequest(profileData))).status, 200);
   nicknameConflict = false;
   const sliderApi = load("app/api/admin/partner-slider/route.ts");
   const sliderRequest = (slots, publish = false, hide = false) =>
@@ -3350,7 +3367,7 @@ assert.equal(config.collections.news.fields.length, 7);
   authTree = renderAuth();
   assert.equal(authFields(authTree).length, 2);
   assert.equal(authFields(authTree)[0].props.value, "login@example.com");
-  authFields(authTree)[1].props.onChange("StrongPass123!");
+  authFields(authTree)[1].props.onChange("StrongPass123!Long");
   authTree = renderAuth();
   testFetch = async (url) => {
     assert.equal(url, "/api/auth/login");
@@ -3391,9 +3408,14 @@ assert.equal(config.collections.news.fields.length, 7);
   authTree = renderAuth();
   assert.equal(authFields(authTree).length, 6);
   assert.equal(authFields(authTree)[0].props.value, "Anna");
-  ["Anna", "Maria", "NewPlayer", "new@example.com", "StrongPass123!", "StrongPass123!"].forEach(
-    (value, index) => authFields(authTree)[index].props.onChange(value),
-  );
+  [
+    "Anna",
+    "Maria",
+    "NewPlayer",
+    "new@example.com",
+    "StrongPass123!Long",
+    "StrongPass123!Long",
+  ].forEach((value, index) => authFields(authTree)[index].props.onChange(value));
   authTree = renderAuth();
   assert.equal(
     all(authTree, (node) => node.type === "button" && node.props.type === "submit")[0].props
@@ -4488,6 +4510,37 @@ assert.equal(config.collections.news.fields.length, 7);
   );
   console.log(
     "PASS: members show an empty state without demo users, distinguish empty searches and render real registered users.",
+  );
+  authIdentity = { email: "admin@example.com", role: "admin" };
+  previousNews = { id: 1, slug: "old-news", publishedAt: new Date("2026-10-01T10:00:00Z") };
+  const newsData = { titleUk: "Backdated news", bodyUk: "Body", imageUrl: "/assets/test.jpg" };
+  assert.equal(
+    (await api.POST(request("news", { ...newsData, publicationDate: "2020-02-29" }, true, 1)))
+      .status,
+    200,
+  );
+  assert.equal(writes.at(-1).values.publishedAt.toISOString(), "2020-02-29T00:00:00.000Z");
+  assert.equal(Object.hasOwn(writes.at(-1).values, "publicationDate"), false);
+  for (const publicationDate of ["2025-02-29", "2020-13-01", "yesterday"])
+    assert.equal(
+      (await api.POST(request("news", { ...newsData, publicationDate }, true, 1))).status,
+      400,
+    );
+  const beforeCurrent = Date.now();
+  assert.equal(
+    (await api.POST(request("news", { ...newsData, publicationDate: "" }, true, 1))).status,
+    200,
+  );
+  assert.ok(writes.at(-1).values.publishedAt.getTime() >= beforeCurrent);
+  assert.ok(writes.at(-1).values.publishedAt.getTime() <= Date.now());
+  const { newsPublicationDay, newsPublicationTimestamp } = load("app/lib/cms/content-model.ts");
+  const original = new Date("2026-10-01T22:30:00Z");
+  assert.equal(newsPublicationDay(original), "2026-10-02");
+  assert.equal(newsPublicationTimestamp("2026-10-02", original, true), original);
+  assert.equal(newsPublicationTimestamp("", null, false), null);
+  assert.equal(newsPublicationTimestamp(undefined, original, true), original);
+  console.log(
+    "PASS: manual news publication date, current-date default, leap-day validation, Kyiv dates and unchanged publication time.",
   );
 })().catch((error) => {
   console.error(error);

@@ -97,15 +97,6 @@
   height: 8px;
   flex-shrink: 0;
 }
-.analytics-chart-data {
-  margin-top: 12px;
-  font-size: 11px;
-  color: var(--muted);
-}
-.analytics-chart-data summary {
-  cursor: pointer;
-  padding: 8px 0;
-}
 .analytics-status-chart {
   display: flex;
   align-items: center;

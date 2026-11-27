@@ -35,7 +35,8 @@ function load(file) {
     if (!name.startsWith(".")) return require(name);
     let target = path.resolve(path.dirname(file), name);
     if (target === path.resolve("db")) return { getDb: () => database };
-    if (target === path.resolve("app/lib/auth")) return { getCurrentUser: async () => identity };
+    if (target === path.resolve("app/lib/auth"))
+      return { getCurrentUser: async () => identity, requireAdminSecurity: async () => null };
     if (!path.extname(target)) target += ".ts";
     if (target.endsWith(".json")) return JSON.parse(fs.readFileSync(target, "utf8"));
     return load(target);
@@ -48,6 +49,10 @@ function load(file) {
       require: localRequire,
       Date: TestDate,
       process: { env: { NODE_ENV: "test", PUBLIC_SITE_URL: origin } },
+      setTimeout,
+      clearTimeout,
+      TextDecoder,
+      Uint8Array,
       Request,
       Response,
       URL,

@@ -92,9 +92,42 @@ On Linux use `npm` instead of `npm.cmd`. The Windows examples use `npm.cmd` to a
 
 Current deployment directory: `/srv/amaterasu` on Ubuntu. Public URL: https://amaterasu-esports.pp.ua. Compose services: `app`, `db`, `audit-retention` and `caddy`. Cloudflare Tunnel is managed separately from this Compose file. Production email uses Brevo SMTP.
 
-The server `.env` holds private settings. Use `.env.example` as a starting point for a new environment; do not overwrite an existing `.env`. Configure PostgreSQL, `AUTH_SECRET`, `OWNER_EMAIL`, SMTP and `SITE_ADDRESS`. Use `COOKIE_SECURE=true` for the public HTTPS site.
+The server `.env` holds private settings. Use `.env.example` as a starting point for a new environment; do not overwrite an existing `.env`. Configure PostgreSQL, `AUTH_SECRET`, `OWNER_EMAIL`, SMTP and `SITE_ADDRESS`. Production always uses Secure cookies, even if COOKIE_SECURE is set to false.
 
 Authentication POST routes and administrative write routes (content, uploads, slider and role changes) check the browser's `Origin` against `PUBLIC_SITE_URL`. Docker Compose defaults this setting to `https://amaterasu-esports.pp.ua`, so authentication also works when Cloudflare Tunnel or Caddy forwards requests over internal HTTP. For a different public domain, override `PUBLIC_SITE_URL` with its HTTP(S) origin, without a path, query or fragment. Requests from other origins, including missing or `null` origins, are rejected. Forwarding headers cannot add trusted origins. When running locally without this setting, the request URL origin is used instead.
+
+### Authentication request limits
+
+All five authentication POST endpoints use atomic PostgreSQL counters in `auth_rate_limits`.
+Each 15-minute window allows the following requests (including successful requests):
+
+| Endpoint                          | Per network | Per normalized email |
+| --------------------------------- | ----------: | -------------------: |
+| Login                             |          30 |                   10 |
+| Registration / verification email |          10 |                    3 |
+| Request password reset            |          10 |                    3 |
+| Verify email code                 |          30 |                   10 |
+| Reset password with code          |          30 |                   10 |
+
+Excess requests receive HTTP 429, a Ukrainian message and `Retry-After` in seconds.
+Limits survive restarts and are shared across app instances using the same database and
+`AUTH_SECRET`. Expired counters are removed in bounded batches. Counter keys are HMACs;
+raw IP addresses and email addresses are not stored in this table. JSON bodies are limited
+to 8 KiB, including streamed bodies. Malformed bodies return 400, oversized bodies 413,
+and other content types 415. If the limiter cannot reach storage, authentication returns
+503 rather than continuing without protection. Apply migrations before starting the app.
+
+In development, network limits use a shared bucket if no verified peer IP is available.
+In production, a missing verified IP returns 503 instead of sharing a global lockout. To enable individual IP limits, set `AUTH_TRUST_PROXY=true` **only**
+when all requests go through a trusted proxy that overwrites `X-Amaterasu-Client-IP`
+and direct access to Next.js is blocked. The supplied Caddyfile overwrites this header
+with its peer address. Missing/invalid headers still use the shared bucket; arbitrary
+`X-Forwarded-For`, `Forwarded` and `CF-Connecting-IP` are ignored. Cloudflare Tunnel
+may hide the original visitor IP or bypass Caddy: verify the actual proxy path before
+enabling trust. This change does not alter the deployed tunnel or firewall.
+
+Run `npm test` for isolated security and application regression checks; the rate-limit
+checks use an in-memory PostgreSQL-compatible database and mocked email delivery.
 
 ### GitHub workflow
 
@@ -135,7 +168,7 @@ docker compose logs --tail=100 app audit-retention
 
 Resolve unexpected local source changes before pulling. Keep server-specific settings in the ignored `.env`; do not commit them. A failed pull must be resolved before rebuilding. `--ff-only` prevents accidental merge commits on the server. Git updates source only; PostgreSQL and uploaded content remain in Docker volumes.
 
-The `app` service runs migrations before starting Next.js. Back up the database before schema updates. PostgreSQL is not exposed publicly. Keep Caddy and Cloudflare Tunnel settings consistent with the deployed connection path.
+The one-shot `migrate` service runs migrations and provisions the restricted runtime role before the `app` service starts. Back up the database before schema updates. PostgreSQL is not exposed publicly. Keep Caddy and Cloudflare Tunnel settings consistent with the deployed connection path.
 
 After an update, check direct navigation and reloads on `/login` and `/register`, both languages, login and registration with email verification.
 
@@ -191,13 +224,20 @@ Apply database migrations before testing real registrations (`npm.cmd run db:mig
 
 ## Accounts, migrations and audit retention
 
-`/login` and `/register` are separate routes. Successful login and email verification default to the home page; an explicit safe `returnTo` still takes precedence. New passwords and password changes use versioned scrypt hashes; login also accepts legacy bcrypt hashes. Current passwords require 8-64 Unicode code points and at least two character types. Spaces and Unicode are supported without trimming or truncating the password.
+`/login` and `/register` are separate routes. Successful login and email verification default to the home page; an explicit safe `returnTo` still takes precedence. New passwords and password changes use versioned scrypt hashes; login also accepts legacy bcrypt hashes. New passwords require 15-64 Unicode code points, reject common/repeated values and pass a k-anonymous Pwned Passwords check. Existing hashes remain usable for login. Spaces and Unicode are supported without trimming or truncating the password.
 
 First and last names have a 30-character maximum; nicknames have a 24-character maximum. Nicknames are unique ignoring case and surrounding spaces; legacy empty nicknames remain supported. Migration `0005` stops if duplicate nicknames exist. Resolve those accounts explicitly before retrying the migration.
 
 `AUDIT_RETENTION_DAYS` defaults to 180 and accepts integers from 1 to 3650. The `audit-retention` service removes expired records every hour. Without Docker, schedule `npm run audit:cleanup` hourly or supervise `node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/audit-retention.mjs --watch`. Monitor worker logs for cleanup failures.
 
 ## Checks and maintenance
+
+`npm.cmd run clean` removes generated Next.js output, coverage and the TypeScript
+incremental cache. Run `npm.cmd run build` before starting the production server again.
+Local image generation sources and artwork drafts are preserved in `design-assets/`;
+this directory and temporary QA files in `output/` are excluded from Git, Docker,
+formatting, linting and type checking. Production images remain in `public/` and uploads
+remain in `data/`.
 
 ```powershell
 npm.cmd run format:check
@@ -235,3 +275,77 @@ The full audit currently exits with code 1 because of the remaining development 
 Keep source comments and developer documentation in English. Preserve Ukrainian/English interface copy. Comments should explain constraints or non-obvious behavior rather than repeat the code.
 
 `.env` and `.env.local` contain private settings and are excluded from Git. Commit only example environment files without real secrets. `node_modules/`, `.next/` and `tsconfig.tsbuildinfo` are generated local artifacts, not application source.
+
+## Security deployment checklist
+
+The hardening code is local until deployed. Do not overwrite the server `.env`. Generate
+independent random secrets for `APP_DB_PASSWORD` (URL-safe hex, at least 32 characters),
+`MFA_ENCRYPTION_KEY` (exactly 64 hex characters) and `BACKUP_ENCRYPTION_PASSWORD`
+(at least 32 characters). Preserve `AUTH_SECRET`; rotating either MFA or backup encryption
+keys without a migration/recovery plan makes existing encrypted data unreadable. Keep the
+keys in a password manager and in a protected off-server recovery location.
+
+1. Point the host's Cloudflare Tunnel origin to `http://127.0.0.1:8080`. Compose
+   publishes this dedicated Caddy listener on **host loopback only**. It takes the
+   visitor identity from Cloudflare's `CF-Connecting-IP` and overwrites the app header.
+   Public Caddy listeners instead use their socket peer address and redirect plaintext
+   HTTP to `PUBLIC_SITE_URL`. Never publish port 8080 publicly or point the tunnel at
+   Next.js directly. A containerized tunnel needs a dedicated private network rather
+   than the host-loopback URL; validate that network before deployment. The repository
+   does not change the live tunnel/firewall. Background: [Cloudflare visitor IPs](https://developers.cloudflare.com/fundamentals/reference/http-headers/).
+2. Keep `PUBLIC_SITE_URL` as the public HTTPS origin, disable production previews and
+   email development codes, and configure authenticated SMTP with STARTTLS on 587 or
+   implicit TLS on 465. `docker:start` validates production configuration before serving.
+3. Set `APP_DB_USER=amaterasu_app` and the new runtime password. `migrate` alone receives
+   PostgreSQL administrator credentials, applies migrations and grants DML/sequence
+   access to the runtime role without CREATE, superuser or role-management privileges.
+   Existing PostgreSQL users/volumes are preserved. Deploy with `docker compose up -d --build`.
+4. Sign in normally, then open `/security`. Enter the current password, add the displayed
+   secret to a TOTP authenticator and confirm its six-digit code. Save the ten one-use
+   recovery codes before leaving. All admin pages and API handlers require MFA, including
+   existing accounts. Role changes require password + MFA confirmation within five minutes.
+5. Admin sessions expire after eight hours, or 15 minutes of inactivity. Other sessions
+   expire after 24 hours of inactivity and retain their 30-day absolute lifetime. Use
+   `/security` to revoke other sessions or rotate the authenticator. Recovery codes require
+   the account password; email password reset does not disable MFA.
+6. `security-monitor` checks failed authentication every minute. At 30 failures in 15
+   minutes it emits an alert; set `SECURITY_ALERT_EMAIL` to enable SMTP notifications.
+   Security events contain HMAC identities, not passwords, OTPs, IPs or session tokens,
+   and are retained for 90 days. Centralize container logs outside the app's database.
+7. `backup` runs daily: custom-format PostgreSQL dump, actual restoration into a new
+   temporary database, uploads archive, then AES-256-GCM encryption. It verifies the
+   encryption round-trip and keeps completed local backups for 30 days. Dumps and plaintext
+   work files are private and removed on exit. Inspect backup container failures and
+   arrange a protected **off-server copy** of `backups/` (or point `BACKUP_DIRECTORY` to a protected off-server filesystem mounted by the operator); this repository cannot configure
+   an external storage account. The live uploads volume is not frozen; avatars changed
+   during a backup may differ from the SQL snapshot. For a strict point-in-time backup,
+   stop writes during a separately scheduled maintenance window.
+8. Test the public HTTPS login, `/security`, admin MFA gate, 429 behavior, uploads and
+   backup restore after deployment. Run `npm audit --omit=dev` with registry access; a
+   previous report in this README is historical and does not establish today's status.
+
+The application sends a nonce-based CSP for pages. Inline scripts require a fresh nonce;
+inline styles remain allowed for existing crop controls and layout styles. CSP denies
+objects, frames and foreign browser connections. Images and media can still use HTTPS
+sources configured by editors. HSTS is one year without preload or includeSubDomains.
+Auth JSON is capped at 8 KiB / 15 seconds; other JSON routes and multipart uploads have
+bounded stream readers. Uploads have a 60-second read deadline and Caddy caps requests
+at 54 MB. Additional rate limits cover uploads, analytics and game integrations. When
+password breach checking is unavailable, new password registration/reset fails closed;
+existing-password login remains available. No raw password or complete hash is sent to
+Pwned Passwords: only a five-character SHA-1 prefix, with padded responses.
+
+Manual backup verification from an encrypted file (use an isolated directory and DB):
+
+```sh
+# BACKUP_ENCRYPTION_PASSWORD must be loaded securely into the environment.
+node scripts/encrypt-backup.mjs decrypt BACKUP.tar.enc restored.tar
+# Extract only into a private empty directory, then restore database.dump into a NEW DB.
+# Never point pg_restore at the application database during a test.
+```
+
+Automated local verification: `npm test` includes RFC 6238 vectors, MFA setup/replay and
+recovery-code checks, session timeouts, Secure cookies, bounded bodies, password breach
+responses and backup ciphertext-tampering rejection. It does not contact production,
+Brevo or the real Pwned Passwords service. Docker backup/provisioning needs an additional
+container integration check on a machine with Docker installed.

@@ -119,6 +119,7 @@ export function DateField({
   min = "",
   required = false,
   disabled = false,
+  placeholder = "ДД.ММ.РРРР",
 }: {
   label: string;
   value: string;
@@ -126,6 +127,7 @@ export function DateField({
   min?: string;
   required?: boolean;
   disabled?: boolean;
+  placeholder?: string;
 }) {
   const { t, interfaceLanguage } = useAdminTranslation();
   const id = useId(),
@@ -245,7 +247,7 @@ export function DateField({
           value={displayDate(value)}
           type="text"
           inputMode="numeric"
-          placeholder={t("ДД.ММ.РРРР")}
+          placeholder={t(placeholder)}
           maxLength={10}
           required={required}
           disabled={disabled}

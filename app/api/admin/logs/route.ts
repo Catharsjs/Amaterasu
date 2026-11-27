@@ -1,3 +1,4 @@
+import { requireAdminSecurity } from "../../../lib/auth";
 import { and, count, desc, eq, ilike, or } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { adminAuditLogs } from "../../../../db/schema";
@@ -5,6 +6,8 @@ import { getCurrentUser } from "../../../lib/auth";
 import { canViewLogs, effectiveRole } from "../../../lib/access";
 import { pruneAuditLogs } from "../../../lib/cms/audit-retention-server";
 export async function GET(request: Request) {
+  const security = await requireAdminSecurity();
+  if (security) return security;
   const user = await getCurrentUser();
   if (!user || !canViewLogs(effectiveRole(user.email, user.role)))
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });

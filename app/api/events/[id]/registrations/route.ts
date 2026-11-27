@@ -1,3 +1,4 @@
+import { readRequestBytes, RequestBodyError } from "../../../../lib/request-body";
 import { getCurrentUser } from "../../../../lib/auth";
 import { publishedRecord } from "../../../../lib/cms/published-record";
 import { hasValidRequestOrigin } from "../../../../lib/request-origin";
@@ -38,6 +39,7 @@ export async function GET(_request: Request, context: Context) {
       { headers: { "Cache-Control": "no-store", Vary: "Cookie" } },
     );
   } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     return registrationResponseError(error);
   }
 }
@@ -48,7 +50,7 @@ export async function POST(request: Request, context: Context) {
     const id = await eventId(context);
     const user = await getCurrentUser();
     if (!user) throw new RegistrationError("login", 401);
-    const raw = await request.text();
+    const raw = new TextDecoder().decode(await readRequestBytes(request, 8192));
     if (raw.length > 8192) throw new RegistrationError("invalid", 413);
     let body: unknown;
     try {
@@ -62,6 +64,7 @@ export async function POST(request: Request, context: Context) {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     return registrationResponseError(error);
   }
 }

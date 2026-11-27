@@ -17,6 +17,8 @@ const english: Record<string, string> = {
   Етапи: "Stages",
   Переможці: "Winners",
   "Налаштування події": "Event settings",
+  "Дата публікації": "Publication date",
+  "Поточна дата": "Current date",
   "Завантажити зображення": "Upload image",
   "Ім’я, нікнейм та прізвище": "First name, nickname and last name",
   'Ім’я "Нікнейм" Прізвище': 'First "Nickname" Last',

@@ -317,6 +317,34 @@ export function validDate(value: string) {
   const date = new Date(value + "T00:00:00Z");
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
+export function newsPublicationDay(value: string | Date | null | undefined) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: "Europe/Kyiv",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+export function newsPublicationTimestamp(
+  value: unknown,
+  previous: Date | null | undefined,
+  visible: boolean,
+  now = new Date(),
+): Date | null {
+  // Older clients omit the new field; preserve their existing publication date.
+  if (value === undefined) return previous ?? (visible ? now : null);
+  if (value === "") return visible || previous ? now : null;
+  if (typeof value !== "string" || !validDate(value))
+    throw new Error("Некоректна дата: Дата публікації");
+  // Keep the exact original time when only other news settings are edited.
+  if (previous && newsPublicationDay(previous) === value) return previous;
+  return new Date(`${value}T00:00:00.000Z`);
+}
 export function validTime(value: string) {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }

@@ -25,13 +25,13 @@ async function main() {
   const { validPassword, passwordTypes } = load("app/lib/auth-validation.ts");
   const { hashPassword, verifyPassword } = load("app/lib/password.ts");
   for (let code = 32; code <= 126; code++)
-    assert.equal(validPassword("Aa12345" + String.fromCharCode(code)), true);
+    assert.equal(validPassword("Aa1234567890123" + String.fromCharCode(code)), true);
   const passwords = [
     "a".repeat(63) + "1",
     "\u754c".repeat(63) + "1",
     "\u{1f600}".repeat(63) + "A",
     "  a memorable password with spaces  ",
-    "abc12345",
+    "a memorable phrase with spaces",
   ];
   for (const password of passwords) {
     assert.equal(validPassword(password), true);
@@ -53,6 +53,8 @@ async function main() {
   const spaced = await hashPassword("  remember this phrase  ");
   assert.equal(await verifyPassword("remember this phrase", spaced), false);
   for (const invalid of [
+    "Password123456789!",
+    "shortPass123!",
     "Aa12345",
     "a".repeat(64),
     "12345678",
@@ -78,7 +80,7 @@ async function main() {
   ])
     assert.equal(passwordTypes(password), types);
   console.log(
-    "PASS: 8–64 characters, two required types, strength levels 1–4, printable ASCII, Unicode, spaces, no truncation, legacy bcrypt.",
+    "PASS: 15-64 characters, common-password rejection, strength meter, Unicode, spaces, no truncation, legacy bcrypt.",
   );
 }
 main().catch((error) => {

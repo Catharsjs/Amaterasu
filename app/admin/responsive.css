@@ -937,6 +937,9 @@
 }
 .cms .cms-news-block-content .cms-text-block {
   min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
 }
 .cms .cms-add-news-block {
   padding: 12px 20px;

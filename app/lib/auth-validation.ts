@@ -27,7 +27,7 @@ export function isNicknameConflict(error: unknown) {
   );
 }
 
-export const passwordLimits = { min: 8, max: 64 } as const;
+export const passwordLimits = { min: 15, max: 64 } as const;
 export function passwordTypes(value: string) {
   return [/[\p{Ll}\p{Lo}\p{Lm}]/u, /[\p{Lu}\p{Lt}]/u, /\p{N}/u, /[^\p{L}\p{M}\p{N}]/u].filter(
     (pattern) => pattern.test(value),
@@ -36,5 +36,13 @@ export function passwordTypes(value: string) {
 export function validPassword(value: unknown): value is string {
   if (typeof value !== "string" || !value.isWellFormed()) return false;
   const length = Array.from(value).length;
-  return length >= passwordLimits.min && length <= passwordLimits.max && passwordTypes(value) >= 2;
+  const common = /^(password|qwerty|123456|admin|letmein|welcome|iloveyou|пароль)[\d\W_]*$/iu.test(
+    value,
+  );
+  return (
+    length >= passwordLimits.min &&
+    length <= passwordLimits.max &&
+    !common &&
+    !/^(.)\1+$/u.test(value)
+  );
 }

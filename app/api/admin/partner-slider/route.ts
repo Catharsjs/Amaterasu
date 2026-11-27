@@ -1,3 +1,5 @@
+import { readJsonBody, RequestBodyError } from "../../../lib/request-body";
+import { requireAdminSecurity } from "../../../lib/auth";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "../../../../db";
@@ -11,13 +13,15 @@ import {
 } from "../../../lib/cms/partner-slider-layout";
 import { writeAudit } from "../../../lib/cms/audit-server";
 export async function DELETE(request: Request) {
+  const security = await requireAdminSecurity();
+  if (security) return security;
   const user = await getCurrentUser();
   if (!user || !canManageSection(effectiveRole(user.email, user.role), "advertising"))
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });
   if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
   try {
-    const { id } = await request.json();
+    const { id } = await readJsonBody(request, 65536);
     if (!Number.isSafeInteger(id) || id < 1)
       return Response.json({ error: "Некоректний запис." }, { status: 400 });
     return await getDb().transaction(async (db) => {
@@ -38,19 +42,22 @@ export async function DELETE(request: Request) {
       });
       return Response.json({ ok: true });
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     return Response.json({ error: "Не вдалося видалити запис." }, { status: 400 });
   }
 }
 
 export async function POST(request: Request) {
+  const security = await requireAdminSecurity();
+  if (security) return security;
   const user = await getCurrentUser();
   if (!user || !canManageSection(effectiveRole(user.email, user.role), "advertising"))
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });
   if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
   try {
-    const body = await request.json();
+    const body = await readJsonBody(request, 65536);
     if (typeof body.publish !== "boolean")
       return Response.json({ error: "Вкажіть загальнодоступність слайдера." }, { status: 400 });
     if (
@@ -106,6 +113,7 @@ export async function POST(request: Request) {
       return Response.json({ record: { ...values, id: saved.id } });
     });
   } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     console.error(error);
     const failure = error as { code?: string; cause?: unknown };
     return Response.json(

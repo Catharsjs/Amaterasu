@@ -19,6 +19,12 @@ function mailer() {
       host,
       port,
       secure: port === 465,
+      requireTLS: process.env.NODE_ENV === "production" && port !== 465,
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 20000,
+      disableFileAccess: true,
+      disableUrlAccess: true,
       ...(authEnabled ? { auth: { user: user!, pass: pass! } } : {}),
     }),
   };

@@ -1889,7 +1889,8 @@
   gap: 24px;
   min-width: 0;
 }
-.cms-news-text-card > .cms-field-validation > .cms-text-block {
+.cms-news-text-card > .cms-field-validation > .cms-text-block,
+.cms-news-text-card > .cms-field-validation > .cms-field > .cms-text-block {
   padding: 0;
   border: 0;
   background: transparent;

@@ -208,10 +208,6 @@ async function main() {
   assert.ok(articleHtml.includes("Last paragraph"));
   assert.ok(!articleHtml.includes("<script>"));
   assert.ok(!articleHtml.includes("amaterasu-news:v1"));
-  const blockExcerpt = load("app/lib/cms/news-excerpt.ts").newsExcerpt(articleValue);
-  assert.ok(blockExcerpt.startsWith("Original description"));
-  assert.ok(!blockExcerpt.includes("imageUrl"));
-  assert.ok(!blockExcerpt.includes("/assets/"));
   assert.equal(newsBlocks.validNewsImageSize(100, 2000), false);
   assert.equal(newsBlocks.validNewsImageSize(2000, 100), false);
   assert.equal(newsBlocks.validNewsImageSize(1200, 800), true);

@@ -109,31 +109,6 @@ export function TrendChart({
               </g>
             ))}
           </svg>
-          <details className="analytics-chart-data">
-            <summary>{en ? "Chart data" : "Дані графіка"}</summary>
-            <div className="analytics-table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>{en ? "Date" : "Дата"}</th>
-                    {series.map((item) => (
-                      <th key={item.key}>{item.label}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={row.date}>
-                      <td>{date(row.date)}</td>
-                      {series.map((item) => (
-                        <td key={item.key}>{row[item.key]}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
         </>
       ) : (
         <p className="analytics-empty">{en ? "No data yet." : "Даних поки немає."}</p>

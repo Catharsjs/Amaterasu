@@ -1,3 +1,5 @@
+import { readMultipartBody, RequestBodyError } from "../../../lib/request-body";
+import { requireAdminSecurity } from "../../../lib/auth";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -10,13 +12,15 @@ import { validNewsImageSize } from "../../../lib/cms/news-blocks";
 import { imageDimensions } from "../../../lib/cms/image-dimensions";
 import { newsVideoTypes, newsVideoLimit } from "../../../lib/cms/news-media";
 export async function POST(request: Request) {
+  const security = await requireAdminSecurity();
+  if (security) return security;
   if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
   const user = await getCurrentUser();
   if (!user || !canManageContent(user, isOwner(user.email)))
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });
   try {
-    const form = await request.formData(),
+    const form = await readMultipartBody(request, 53477376),
       file = form.get("file"),
       social = form.get("purpose") === "social",
       newsBlock = form.get("purpose") === "news-block",
@@ -47,6 +51,7 @@ export async function POST(request: Request) {
       try {
         svg = validateSocialSvg(await file.text());
       } catch (error) {
+        if (error instanceof RequestBodyError) return error.response();
         return Response.json(
           { error: error instanceof Error ? error.message : "Некоректний SVG." },
           { status: 400 },
@@ -107,6 +112,7 @@ export async function POST(request: Request) {
     await writeFile(path.join(root, name), b, { flag: "wx" });
     return Response.json({ url: `/api/media/${name}` });
   } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     console.error(error);
     return Response.json({ error: "Не вдалося завантажити файл." }, { status: 500 });
   }

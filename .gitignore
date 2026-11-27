@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/output/
+/design-assets/
 
 # next.js
 /.next/

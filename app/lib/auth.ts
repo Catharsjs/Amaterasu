@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
+import { canAccessAdmin, effectiveRole } from "./access";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "../../db";
@@ -17,6 +18,10 @@ export type AuthUser = {
   nickname: string;
   avatarKey: string;
   role: StoredRole;
+  sessionId?: string;
+  mfaVerifiedAt?: Date | null;
+  authenticatedAt?: Date;
+  mfaEnabled?: boolean;
 };
 
 function hashToken(token: string) {
@@ -24,9 +29,9 @@ function hashToken(token: string) {
 }
 
 function cookieOptions(expires: Date) {
-  const secure = process.env.COOKIE_SECURE
-    ? process.env.COOKIE_SECURE === "true"
-    : process.env.NODE_ENV === "production";
+  const secure =
+    process.env.NODE_ENV === "production" ||
+    (process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === "true" : false);
   return {
     httpOnly: true,
     secure,
@@ -74,13 +79,64 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
       nickname: users.nickname,
       avatarKey: users.avatarKey,
       role: users.role,
+      sessionId: sessions.id,
+      mfaVerifiedAt: sessions.mfaVerifiedAt,
+      authenticatedAt: sessions.authenticatedAt,
+      mfaEnabled: sql<boolean>`${users.mfaSecret} is not null`,
+      sessionCreatedAt: sessions.createdAt,
+      lastSeenAt: sessions.lastSeenAt,
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
     .where(and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, new Date())))
     .limit(1);
 
-  return row ?? null;
+  if (!row) return null;
+  const now = new Date();
+  const privileged = canAccessAdmin(effectiveRole(row.email, row.role));
+  const idleMs = privileged ? 15 * 60 * 1000 : 24 * 60 * 60 * 1000;
+  if (
+    now.getTime() - row.lastSeenAt.getTime() > idleMs ||
+    (privileged && now.getTime() - row.sessionCreatedAt.getTime() > 8 * 60 * 60 * 1000)
+  )
+    return null;
+  await getDb()
+    .update(sessions)
+    .set({ lastSeenAt: now })
+    .where(
+      and(
+        eq(sessions.id, row.sessionId),
+        gt(sessions.lastSeenAt, new Date(now.getTime() - idleMs)),
+      ),
+    );
+  // Keep session credentials and internal timestamps out of profile JSON.
+  const { sessionCreatedAt: _created, lastSeenAt: _seen, ...identity } = row;
+  void _created;
+  void _seen;
+  return identity;
+}
+
+export function hasAdminMfa(user: AuthUser | null, recent = false) {
+  return Boolean(
+    user?.mfaEnabled &&
+    user.mfaVerifiedAt &&
+    user.authenticatedAt &&
+    Date.now() - new Date(user.mfaVerifiedAt).getTime() <
+      (recent ? 5 * 60 * 1000 : 8 * 60 * 60 * 1000) &&
+    (!recent || Date.now() - new Date(user.authenticatedAt).getTime() < 5 * 60 * 1000),
+  );
+}
+
+export async function requireAdminSecurity(recent = false) {
+  const user = await getCurrentUser();
+  if (!user || !canAccessAdmin(effectiveRole(user.email, user.role)))
+    return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+  if (!hasAdminMfa(user, recent))
+    return Response.json(
+      { error: "Підтвердьте пароль і MFA на сторінці /security.", securityUrl: "/security" },
+      { status: 428 },
+    );
+  return null;
 }
 
 export async function requireUser(returnTo: string): Promise<AuthUser> {

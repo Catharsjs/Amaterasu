@@ -3,8 +3,16 @@ import { DraftSessionProvider } from "./draft-session";
 import { SiteFooter } from "../site-chrome";
 import "./admin.css";
 import "./responsive.css";
+import { requireUser, hasAdminMfa } from "../lib/auth";
+import { redirect } from "next/navigation";
+import { canAccessAdmin, effectiveRole } from "../lib/access";
 
-export default function AdminLayout({ children }: { children: ReactNode }) {
+export default async function AdminLayout({ children }: { children: ReactNode }) {
+  if (!(process.env.NODE_ENV === "development" && process.env.ADMIN_PREVIEW === "true")) {
+    const user = await requireUser("/admin");
+    if (!canAccessAdmin(effectiveRole(user.email, user.role))) redirect("/profile");
+    if (!hasAdminMfa(user)) redirect("/security");
+  }
   return (
     <DraftSessionProvider>
       {children}

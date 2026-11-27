@@ -244,6 +244,9 @@ export default function ProfileClient({
                 </svg>
                 <div className="profile-title">
                   <h1 title={fullName}>{fullName}</h1>
+                  {!preview && (
+                    <a href="/security">{en ? "Account security" : "Безпека акаунта"}</a>
+                  )}
                   <p className="profile-user-id">ID: {preview ? "N/A" : identity.id}</p>
                 </div>
               </section>

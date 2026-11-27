@@ -1,3 +1,4 @@
+import { readJsonBody, RequestBodyError } from "../../../lib/request-body";
 import { getDb } from "../../../../db";
 import { gameProfiles } from "../../../../db/schema";
 import { getCurrentUser } from "../../../lib/auth";
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
   try {
     const identity = await getCurrentUser();
     if (!identity) return Response.json({ error: "Потрібно увійти." }, { status: 401 });
-    const body = await request.json().catch(() => null);
+    const body = await readJsonBody(request, 8192);
     const nickname =
       typeof body?.identifier === "string" ? body.identifier.trim().slice(0, 40) : "";
     if (!nickname) return Response.json({ error: "Вкажіть нікнейм FACEIT." }, { status: 400 });
@@ -33,14 +34,14 @@ export async function POST(request: Request) {
     const headers = { Authorization: `Bearer ${apiKey}`, accept: "application/json" };
     const playerResponse = await fetch(
       `https://open.faceit.com/data/v4/players?nickname=${encodeURIComponent(nickname)}&game=cs2`,
-      { headers },
+      { headers, signal: AbortSignal.timeout(10000) },
     );
     if (!playerResponse.ok)
       return Response.json({ error: "Гравця FACEIT не знайдено." }, { status: 404 });
     const player = (await playerResponse.json()) as FaceitPlayer;
     const statsResponse = await fetch(
       `https://open.faceit.com/data/v4/players/${player.player_id}/stats/cs2`,
-      { headers },
+      { headers, signal: AbortSignal.timeout(10000) },
     );
     const stats = statsResponse.ok
       ? ((await statsResponse.json()) as { lifetime?: Record<string, string> })
@@ -72,7 +73,8 @@ export async function POST(request: Request) {
       .values(values)
       .onConflictDoUpdate({ target: [gameProfiles.userId, gameProfiles.game], set: values });
     return Response.json({ game: values });
-  } catch {
+  } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     return Response.json({ error: "Не вдалося отримати дані FACEIT." }, { status: 500 });
   }
 }

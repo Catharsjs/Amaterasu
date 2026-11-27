@@ -1,3 +1,4 @@
+import { readJsonBody, RequestBodyError } from "../../../lib/request-body";
 import { getDb } from "../../../../db";
 import { gameProfiles } from "../../../../db/schema";
 import { getCurrentUser } from "../../../lib/auth";
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
   try {
     const identity = await getCurrentUser();
     if (!identity) return Response.json({ error: "Потрібно увійти." }, { status: 401 });
-    const body = await request.json().catch(() => null);
+    const body = await readJsonBody(request, 8192);
     const accountId = typeof body?.identifier === "string" ? body.identifier.trim() : "";
     if (!/^\d{5,12}$/.test(accountId))
       return Response.json({ error: "Вкажіть числовий OpenDota Account ID." }, { status: 400 });
@@ -34,9 +35,11 @@ export async function POST(request: Request) {
     const [playerResponse, wlResponse] = await Promise.all([
       fetch(`https://api.opendota.com/api/players/${accountId}`, {
         headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
       }),
       fetch(`https://api.opendota.com/api/players/${accountId}/wl`, {
         headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(10000),
       }),
     ]);
     if (!playerResponse.ok || !wlResponse.ok)
@@ -74,7 +77,8 @@ export async function POST(request: Request) {
       .values(values)
       .onConflictDoUpdate({ target: [gameProfiles.userId, gameProfiles.game], set: values });
     return Response.json({ game: values });
-  } catch {
+  } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     return Response.json({ error: "Не вдалося отримати дані OpenDota." }, { status: 500 });
   }
 }

@@ -84,6 +84,12 @@ async function main() {
     });
     const email = testModule.exports;
     assert.equal(email.emailDevMode(), false, "Production must ignore development codes");
+    await assert.rejects(
+      email.sendVerificationEmail("verify@example.test", "123456"),
+      "Production SMTP must require STARTTLS",
+    );
+    environment.NODE_ENV = "test";
+    environment.EMAIL_DEV_MODE = "false";
     await email.sendVerificationEmail("verify@example.test", "123456");
     await email.sendPasswordResetEmail("reset@example.test", "654321");
     assert.equal(deliveries.length, 2);
@@ -107,6 +113,7 @@ async function main() {
     }
     assert.equal(loggedCodes.length, 0);
     environment.NODE_ENV = "development";
+    environment.EMAIL_DEV_MODE = "true";
     assert.equal(email.emailDevMode(), true);
     await email.sendVerificationEmail("preview@example.test", "111111");
     await email.sendPasswordResetEmail("preview@example.test", "222222");

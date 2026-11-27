@@ -1,12 +1,52 @@
+{
+  servers {
+    timeouts {
+      read_header 10s
+      read_body 65s
+      idle 2m
+    }
+  }
+}
+
 {$SITE_ADDRESS} {
+  @plaintext protocol http
+  redir @plaintext {$PUBLIC_SITE_URL}{uri} 308
   encode zstd gzip
-  reverse_proxy app:3000
+  request_body {
+    max_size 54MB
+  }
+  reverse_proxy app:3000 {
+    header_up X-Amaterasu-Client-IP {remote_host}
+  }
 
   header {
     -Server
+    Strict-Transport-Security "max-age=31536000"
     X-Content-Type-Options "nosniff"
     Referrer-Policy "strict-origin-when-cross-origin"
-    X-Frame-Options "SAMEORIGIN"
+    X-Frame-Options "DENY"
+    Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  }
+}
+
+# Dedicated Cloudflare Tunnel origin. Compose publishes this only on host loopback.
+# Point cloudflared to http://127.0.0.1:8080; never expose it on a public interface.
+:8080 {
+  encode zstd gzip
+  request_body {
+    max_size 54MB
+  }
+  @missingVisitor not header CF-Connecting-IP *
+  respond @missingVisitor "Missing Cloudflare visitor identity" 400
+  reverse_proxy app:3000 {
+    header_up X-Amaterasu-Client-IP {http.request.header.CF-Connecting-IP}
+  }
+  header {
+    -Server
+    Strict-Transport-Security "max-age=31536000"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    X-Frame-Options "DENY"
     Permissions-Policy "camera=(), microphone=(), geolocation=()"
   }
 }

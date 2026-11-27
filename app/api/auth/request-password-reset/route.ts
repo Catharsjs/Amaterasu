@@ -1,3 +1,4 @@
+import { prepareAuthRequest } from "../../../lib/auth-request";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { eq } from "drizzle-orm";
 import { getDb } from "../../../../db";
@@ -13,7 +14,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid request origin." }, { status: 403 });
   const genericResponse = { ok: true, message: "Якщо акаунт існує, код уже надіслано." };
   try {
-    const body = (await request.json()) as { email?: unknown };
+    const body = await prepareAuthRequest(request, "request-password-reset");
+    if (body instanceof Response) return body;
     const email = normalizeEmail(body.email);
     const db = getDb();
     const [user] = await db

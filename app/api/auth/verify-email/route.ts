@@ -1,3 +1,4 @@
+import { prepareAuthRequest } from "../../../lib/auth-request";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { and, eq, gt, lt } from "drizzle-orm";
 import { getDb } from "../../../../db";
@@ -12,7 +13,8 @@ export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Invalid request origin." }, { status: 403 });
   try {
-    const body = (await request.json()) as { email?: unknown; code?: unknown };
+    const body = await prepareAuthRequest(request, "verify-email");
+    if (body instanceof Response) return body;
     const email = normalizeEmail(body.email);
     const code = typeof body.code === "string" ? body.code.trim() : "";
     if (!email || !/^\d{6}$/.test(code)) {

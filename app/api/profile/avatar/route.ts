@@ -1,3 +1,4 @@
+import { readMultipartBody, RequestBodyError } from "../../../lib/request-body";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { eq } from "drizzle-orm";
@@ -51,7 +52,8 @@ export async function GET() {
         "x-content-type-options": "nosniff",
       },
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     return new Response(null, { status: 404 });
   }
 }
@@ -62,7 +64,7 @@ export async function POST(request: Request) {
   try {
     const user = await getCurrentUser();
     if (!user) return Response.json({ error: "Потрібно увійти." }, { status: 401 });
-    const form = await request.formData();
+    const form = await readMultipartBody(request, 6291456);
     const file = form.get("avatar");
     if (!(file instanceof File))
       return Response.json({ error: "Файл не вибрано." }, { status: 400 });
@@ -94,6 +96,7 @@ export async function POST(request: Request) {
     }
     return Response.json({ avatarKey: relativeKey });
   } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     console.error("Avatar upload failed", error);
     return Response.json({ error: "Не вдалося завантажити аватарку." }, { status: 500 });
   }

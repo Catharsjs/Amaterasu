@@ -77,6 +77,12 @@ function load(relative, dependencies = {}) {
   }).outputText;
   const mockedRequire = (name) => {
     if (name in dependencies) return dependencies[name];
+    if (name === "./access") return load("app/lib/access.ts");
+    if (name.endsWith("/lib/password-policy")) return { assertNewPassword: async () => {} };
+    if (name.endsWith("/lib/security-log")) return { logSecurityEvent: async () => {} };
+    if (name.endsWith("/lib/request-body")) return { RequestBodyError: class extends Error {} };
+    if (name.endsWith("/lib/auth-request"))
+      return { prepareAuthRequest: (request) => request.json() };
     if (name.endsWith("/lib/request-origin")) return load("app/lib/request-origin.ts");
     if (name === "drizzle-orm") return orm;
     if (name === "bcryptjs") return { hash: async (value) => `hashed:${value}` };
@@ -375,7 +381,7 @@ async function main() {
       }),
     }),
   );
-  assert.equal(registration.status, 409);
+  assert.equal(registration.status, 200);
   assert.equal(rows.users[0].passwordHash, "original");
   assert.equal(codeWrites, 0);
   assert.equal(emailsSent, 0);

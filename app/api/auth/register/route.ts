@@ -1,3 +1,6 @@
+import { prepareAuthRequest } from "../../../lib/auth-request";
+import { assertNewPassword } from "../../../lib/password-policy";
+import { RequestBodyError } from "../../../lib/request-body";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { hashPassword } from "../../../lib/password";
 import { eq } from "drizzle-orm";
@@ -22,12 +25,21 @@ export const runtime = "nodejs";
 export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Invalid request origin." }, { status: 403 });
+  let registrationEmail = "";
+  const genericResponse = () => ({
+    ok: true,
+    email: registrationEmail,
+    message:
+      "Якщо дані доступні для реєстрації, код підтвердження надіслано. Якщо акаунт уже існує — увійдіть або відновіть пароль.",
+  });
   try {
-    const body = (await request.json()) as Record<string, unknown>;
+    const body = await prepareAuthRequest(request, "register");
+    if (body instanceof Response) return body;
     const firstName = normalizeName(body.firstName, profileLimits.firstName);
     const lastName = normalizeName(body.lastName, profileLimits.lastName);
     const nickname = cleanText(body.nickname, profileLimits.nickname);
     const email = normalizeEmail(body.email);
+    registrationEmail = email;
     const password = body.password;
 
     if (
@@ -41,22 +53,16 @@ export async function POST(request: Request) {
     }
 
     const db = getDb();
+    await assertNewPassword(password);
+    const passwordHash = await hashPassword(password);
+    const generic = genericResponse();
     const [existing] = await db
       .select({ id: users.id, verified: users.emailVerified })
       .from(users)
       .where(eq(users.email, email))
       .limit(1);
-    if (existing?.verified) {
-      return Response.json(
-        {
-          error: "Акаунт із такою електронною поштою вже існує.",
-          fieldErrors: { email: "Акаунт із такою електронною поштою вже існує." },
-        },
-        { status: 409 },
-      );
-    }
+    if (existing?.verified) return Response.json(generic);
 
-    const passwordHash = await hashPassword(password);
     const displayName = `${firstName} ${lastName}`;
     const code = generateVerificationCode();
     const user = await db.transaction(async (tx) => {
@@ -97,26 +103,16 @@ export async function POST(request: Request) {
 
       return user;
     });
-    if (!user)
-      return Response.json(
-        { error: "Акаунт із такою електронною поштою вже існує." },
-        { status: 409 },
-      );
+    if (!user) return Response.json(generic);
     await sendVerificationEmail(email, code);
     return Response.json({
-      ok: true,
-      email,
+      ...generic,
       ...(emailDevMode() ? { devCode: code } : {}),
     });
   } catch (error) {
-    if (isNicknameConflict(error))
-      return Response.json(
-        {
-          error: "Цей нікнейм уже зайнятий. Оберіть інший.",
-          fieldErrors: { nickname: "Цей нікнейм уже зайнятий. Оберіть інший." },
-        },
-        { status: 409 },
-      );
+    if (error instanceof RequestBodyError) return error.response();
+    // Uniqueness errors must not become an oracle for whether the email exists.
+    if (isNicknameConflict(error)) return Response.json(genericResponse());
     console.error("Registration failed", error);
     return Response.json(
       { error: "Не вдалося створити акаунт. Спробуйте пізніше." },

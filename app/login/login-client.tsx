@@ -521,8 +521,11 @@ function PasswordFeedback({ value, lang }: { value: string; lang: Lang }) {
     length = Array.from(value).length;
   const lengthValid = length >= passwordLimits.min && length <= passwordLimits.max;
   const level = value && lengthValid ? types : 0;
-  const message =
-    types < 2 ? t.passwordLevels[0] : !lengthValid ? t.passwordLength : t.passwordLevels[types - 1];
+  const message = !lengthValid
+    ? t.passwordLength
+    : !validPassword(value)
+      ? t.passwordLevels[0]
+      : t.passwordLevels[Math.max(1, types - 1)];
   return (
     <div className="auth-password-feedback" data-level={level}>
       <div className="auth-password-meter" aria-hidden="true">

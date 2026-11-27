@@ -1701,8 +1701,7 @@ footer#footer .socials {
   object-fit: contain;
 }
 .auth-card h1,
-.profile-hero h1,
-.users-intro h1 {
+.profile-hero h1 {
   font-family: var(--display);
   text-transform: uppercase;
   letter-spacing: -0.045em;
@@ -1838,8 +1837,7 @@ footer#footer .socials {
 }
 .profile-panel input,
 .profile-panel textarea,
-.connect-form input,
-.user-row select {
+.connect-form input {
   width: 100%;
   border: 1px solid #302828;
   background: #080505;
@@ -1976,58 +1974,6 @@ footer#footer .socials {
   color: var(--red);
   font-size: 10px;
 }
-.users-intro {
-  position: relative;
-  z-index: 1;
-  padding: 68px 0 38px;
-  max-width: 850px;
-}
-.users-intro h1 {
-  font-size: clamp(42px, 6vw, 76px);
-  margin: 13px 0;
-}
-.users-intro > p:last-child {
-  color: #8b8383;
-  font-size: 12px;
-  line-height: 1.7;
-}
-.users-table {
-  position: relative;
-  z-index: 1;
-  border-top: 1px solid #372a2a;
-}
-.user-row {
-  min-height: 86px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid #2d2424;
-}
-.user-row > div {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.user-row b {
-  font-size: 14px;
-}
-.user-row span {
-  font-size: 9px;
-  color: #716969;
-}
-.user-row select {
-  width: 180px;
-}
-.owner-row strong {
-  font-size: 9px;
-  color: var(--red);
-  letter-spacing: 0.18em;
-}
-.table-empty {
-  padding: 50px 0;
-  color: #716969;
-  font-size: 12px;
-}
 @media (max-width: 900px) {
   .profile-layout {
     grid-template-columns: 1fr;
@@ -2076,15 +2022,6 @@ footer#footer .socials {
   }
   .connect-form button {
     padding: 14px;
-  }
-  .user-row {
-    align-items: flex-start;
-    gap: 20px;
-    flex-direction: column;
-    padding: 22px 0;
-  }
-  .user-row select {
-    width: 100%;
   }
   .auth-card {
     padding: 48px 26px;
@@ -5396,13 +5333,10 @@ button:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.user-row > div,
 .team-card,
 .cms-list button > div {
   min-width: 0;
 }
-.user-row b,
-.user-row span,
 .team-card h3,
 .cms-list strong,
 .member-profile-hero h1 {

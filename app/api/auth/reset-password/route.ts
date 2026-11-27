@@ -1,3 +1,7 @@
+import { prepareAuthRequest } from "../../../lib/auth-request";
+import { assertNewPassword } from "../../../lib/password-policy";
+import { RequestBodyError } from "../../../lib/request-body";
+import { logSecurityEvent } from "../../../lib/security-log";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { hashPassword } from "../../../lib/password";
 import { and, eq, gt, lt } from "drizzle-orm";
@@ -12,7 +16,8 @@ export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Invalid request origin." }, { status: 403 });
   try {
-    const body = (await request.json()) as { email?: unknown; code?: unknown; password?: unknown };
+    const body = await prepareAuthRequest(request, "reset-password");
+    if (body instanceof Response) return body;
     const email = normalizeEmail(body.email);
     const code = typeof body.code === "string" ? body.code.trim() : "";
     if (!/^\d{6}$/.test(code) || !validPassword(body.password)) {
@@ -45,6 +50,7 @@ export async function POST(request: Request) {
           .where(eq(passwordResetCodes.id, reset.id));
         return false;
       }
+      await assertNewPassword(body.password as string);
       const passwordHash = await hashPassword(body.password as string);
       await tx
         .update(users)
@@ -56,8 +62,10 @@ export async function POST(request: Request) {
     });
     if (!changed)
       return Response.json({ error: "Код недійсний або прострочений." }, { status: 400 });
+    await logSecurityEvent("password_reset", email);
     return Response.json({ ok: true });
   } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     console.error("Password reset failed", error);
     return Response.json({ error: "Не вдалося змінити пароль." }, { status: 500 });
   }

@@ -1,3 +1,5 @@
+import { readJsonBody, RequestBodyError } from "../../../lib/request-body";
+import { requireAdminSecurity } from "../../../lib/auth";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { asc, desc, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -14,6 +16,7 @@ import {
   validateEventDates,
   validateRoster,
   validDate,
+  newsPublicationTimestamp,
 } from "../../../lib/cms/content-model";
 import { writeAudit } from "../../../lib/cms/audit-server";
 import { auditTargetName } from "../../../lib/cms/audit";
@@ -31,6 +34,8 @@ async function authorize() {
   return user && canManageContent(user, isOwner(user.email)) ? user : null;
 }
 export async function GET() {
+  const security = await requireAdminSecurity();
+  if (security) return security;
   const user = await authorize();
   if (!user) return Response.json({ error: "Доступ заборонено." }, { status: 403 });
   try {
@@ -55,6 +60,7 @@ export async function GET() {
       ],
     });
   } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     console.error(error);
     return Response.json(
       { error: "Не вдалося прочитати БД. Перевірте міграції." },
@@ -63,9 +69,13 @@ export async function GET() {
   }
 }
 export async function POST(request: Request) {
+  const security = await requireAdminSecurity();
+  if (security) return security;
   return mutate(request, false);
 }
 export async function DELETE(request: Request) {
+  const security = await requireAdminSecurity();
+  if (security) return security;
   return mutate(request, true);
 }
 async function mutate(request: Request, remove: boolean) {
@@ -74,7 +84,7 @@ async function mutate(request: Request, remove: boolean) {
   const user = await authorize();
   if (!user) return Response.json({ error: "Доступ заборонено." }, { status: 403 });
   try {
-    const body = await request.json();
+    const body = await readJsonBody(request, 1048576);
     const { kind, id } = body;
     if (!canManageSection(effectiveRole(user.email, user.role), kind))
       return Response.json({ error: "Доступ заборонено." }, { status: 403 });
@@ -216,15 +226,21 @@ async function mutate(request: Request, remove: boolean) {
         const [previous] = id ? await db.select().from(newsPosts).where(eq(newsPosts.id, id)) : [];
         if (id && !previous) throw new Error("Запис не знайдено.");
         const status = body.visible ? "published" : "draft";
+        const newsData = { ...data };
+        delete newsData.publicationDate;
         const values = {
-          ...data,
+          ...newsData,
           slug: previous?.slug || `news-${randomUUID()}`,
           category: String(data.category || previous?.category || "amaterasu"),
           excerptUk: String(data.excerptUk || ""),
           status,
           publishWebsite: body.visible,
           updatedAt: new Date(),
-          publishedAt: previous?.publishedAt ?? (body.visible ? new Date() : null),
+          publishedAt: newsPublicationTimestamp(
+            inputData.publicationDate,
+            previous?.publishedAt,
+            body.visible,
+          ),
           approvedBy: body.visible ? user.email : "",
           approvedAt: body.visible ? new Date() : null,
         } as typeof newsPosts.$inferInsert;
@@ -291,6 +307,7 @@ async function mutate(request: Request, remove: boolean) {
       return Response.json({ ok: true, id: targetId });
     });
   } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     console.error("Content mutation failed", error);
     const dbError = error as { code?: string; cause?: { code?: string } };
     const duplicate = (dbError.code || dbError.cause?.code) === "23505";

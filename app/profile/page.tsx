@@ -31,5 +31,10 @@ export default async function ProfilePage({
     );
   }
   const user = await requireUser("/profile");
-  return <ProfileClient identity={user} />;
+  const { id, email, displayName, firstName, lastName, nickname, avatarKey, role } = user;
+  return (
+    <ProfileClient
+      identity={{ id, email, displayName, firstName, lastName, nickname, avatarKey, role }}
+    />
+  );
 }

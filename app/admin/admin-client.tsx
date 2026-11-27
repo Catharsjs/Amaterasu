@@ -18,7 +18,14 @@ import { eventFieldAvailable } from "../lib/cms/config";
 import { CurrencySelect } from "./currency-select";
 import { NewsBlockEditor } from "./news-block-editor";
 import { readNewsDocument, writeNewsDocument } from "../lib/cms/news-blocks";
-import { memberName, readRoster, recordIssues, type Member } from "../lib/cms/content-model";
+import {
+  memberName,
+  readRoster,
+  recordIssues,
+  newsPublicationDay,
+  newsPublicationTimestamp,
+  type Member,
+} from "../lib/cms/content-model";
 import { PhotoPicker, RosterEditor } from "./content-editors";
 import { AchievementRosterEditor } from "./achievement-roster-editor";
 import { achievementPlayers, parseAchievementName } from "../lib/cms/achievement-roster";
@@ -94,6 +101,8 @@ function emptyRecord(kind: string): ContentRecord {
 }
 function normalizeRecord(source: ContentRecord): ContentRecord {
   const record = structuredClone(source);
+  if (record.kind === "news" && record.data.publicationDate === undefined)
+    record.data.publicationDate = newsPublicationDay(String(record.data.publishedAt || ""));
   if (record.kind === "pantheon")
     record.data.rosterJson = JSON.stringify(achievementPlayers(readRoster(record.data.rosterJson)));
   record.data = Object.fromEntries(
@@ -565,6 +574,15 @@ export default function AdminClient({
             index >= 0
               ? savedRecords[index]
               : availableRecords.find((row) => row.id === id && row.kind === draft.kind);
+          const publishedAt =
+            draft.kind === "news"
+              ? newsPublicationTimestamp(
+                  draft.data.publicationDate,
+                  previous?.data.publishedAt ? new Date(String(previous.data.publishedAt)) : null,
+                  draft.visible,
+                  new Date(now),
+                )?.toISOString() || ""
+              : "";
           const saved = {
             ...structuredClone(draft),
             id,
@@ -573,7 +591,10 @@ export default function AdminClient({
               ...draft.data,
               createdAt: previous?.data.createdAt || now,
               ...(draft.kind === "news"
-                ? { publishedAt: previous?.data.publishedAt || (draft.visible ? now : "") }
+                ? {
+                    publishedAt,
+                    publicationDate: newsPublicationDay(publishedAt),
+                  }
                 : {}),
             },
           };
@@ -778,6 +799,9 @@ export default function AdminClient({
           min={field.key === "endDate" ? String(record.data.startDate || "") : undefined}
           required={field.required}
           disabled={busy}
+          placeholder={
+            kind === "news" && field.key === "publicationDate" ? "Поточна дата" : undefined
+          }
         />
       );
     if (kind === "news" && field.key.startsWith("title"))

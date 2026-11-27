@@ -1,0 +1,5 @@
+FROM postgres:17-alpine
+RUN apk add --no-cache nodejs
+COPY scripts/backup.sh /usr/local/bin/amaterasu-backup
+COPY scripts/encrypt-backup.mjs /usr/local/bin/encrypt-backup.mjs
+ENTRYPOINT ["sh", "/usr/local/bin/amaterasu-backup"]

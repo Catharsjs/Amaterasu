@@ -29,6 +29,11 @@ export const users = pgTable(
     lastName: text("last_name").notNull().default(""),
     nickname: text("nickname").notNull().default(""),
     avatarKey: text("avatar_key").notNull().default(""),
+    mfaSecret: text("mfa_secret"),
+    mfaPendingSecret: text("mfa_pending_secret"),
+    mfaPendingExpires: timestamp("mfa_pending_expires", { withTimezone: true }),
+    mfaCounter: integer("mfa_counter").notNull().default(-1),
+    mfaRecoveryHashes: jsonb("mfa_recovery_hashes").$type<string[]>().notNull().default([]),
     role: text("role", { enum: ["user", "editor", "admin"] })
       .notNull()
       .default("user"),
@@ -45,6 +50,16 @@ export const users = pgTable(
   ],
 );
 
+export const authRateLimits = pgTable(
+  "auth_rate_limits",
+  {
+    key: text("key").primaryKey(),
+    attempts: integer("attempts").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("auth_rate_limits_expiry_idx").on(table.expiresAt)],
+);
+
 export const sessions = pgTable(
   "sessions",
   {
@@ -54,8 +69,22 @@ export const sessions = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    authenticatedAt: timestamp("authenticated_at", { withTimezone: true }).notNull().defaultNow(),
+    mfaVerifiedAt: timestamp("mfa_verified_at", { withTimezone: true }),
   },
   (table) => [uniqueIndex("sessions_id_unique").on(table.id)],
+);
+
+export const securityEvents = pgTable(
+  "security_events",
+  {
+    id: serial("id").primaryKey(),
+    event: text("event").notNull(),
+    subject: text("subject").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("security_events_created_idx").on(table.createdAt)],
 );
 
 // Anonymous browser events; never store IP addresses, query strings or account details.

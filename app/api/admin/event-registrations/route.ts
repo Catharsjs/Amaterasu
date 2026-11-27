@@ -1,3 +1,4 @@
+import { requireAdminSecurity } from "../../../lib/auth";
 import { getCurrentUser } from "../../../lib/auth";
 import { canManageSection, effectiveRole } from "../../../lib/access";
 import {
@@ -6,6 +7,8 @@ import {
 } from "../../../lib/events/registration-server";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
+  const security = await requireAdminSecurity();
+  if (security) return security;
   try {
     const user = await getCurrentUser();
     if (!user || !canManageSection(effectiveRole(user.email, user.role), "events"))

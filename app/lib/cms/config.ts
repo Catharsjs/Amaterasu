@@ -30,6 +30,7 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
       photo("imageUrl", "Банер новини", "news", true),
       f("titleUk", "Заголовок", "text", true),
       f("titleEn", "Заголовок EN"),
+      f("publicationDate", "Дата публікації", "date"),
       {
         key: "category",
         required: true,

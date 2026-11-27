@@ -1,3 +1,4 @@
+import { readJsonBody, RequestBodyError } from "../../lib/request-body";
 import { eq } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { users } from "../../../db/schema";
@@ -20,9 +21,19 @@ export async function GET() {
     const identity = await getCurrentUser();
     if (!identity) return Response.json({ error: "Потрібно увійти." }, { status: 401 });
     return Response.json({
-      profile: { ...identity, role: effectiveRole(identity.email, identity.role) },
+      profile: {
+        id: identity.id,
+        email: identity.email,
+        displayName: identity.displayName,
+        firstName: identity.firstName,
+        lastName: identity.lastName,
+        nickname: identity.nickname,
+        avatarKey: identity.avatarKey,
+        role: effectiveRole(identity.email, identity.role),
+      },
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     return Response.json({ error: "Профіль тимчасово недоступний." }, { status: 500 });
   }
 }
@@ -33,7 +44,7 @@ export async function PATCH(request: Request) {
       return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
     const identity = await getCurrentUser();
     if (!identity) return Response.json({ error: "Потрібно увійти." }, { status: 401 });
-    const body = (await request.json()) as Record<string, unknown>;
+    const body = (await readJsonBody(request, 8192)) as Record<string, unknown>;
     const firstName = normalizeName(body.firstName, profileLimits.firstName);
     const lastName = normalizeName(body.lastName, profileLimits.lastName);
     const nickname = cleanText(body.nickname, profileLimits.nickname);
@@ -57,6 +68,7 @@ export async function PATCH(request: Request) {
       .where(eq(users.id, identity.id));
     return Response.json({ ok: true });
   } catch (error) {
+    if (error instanceof RequestBodyError) return error.response();
     if (isNicknameConflict(error))
       return Response.json(
         {
