@@ -179,7 +179,12 @@ export default function AboutPage() {
                 title: t.experienceTitle,
                 text: t.experienceText,
               },
-              { year: "2026", id: "new-era-2026", title: t.newEraTitle, text: t.newEraText },
+              {
+                year: "2026",
+                id: "new-era-2026",
+                title: t.newEraTitle,
+                text: t.newEraText.replaceAll("Amaterasu Esports 1.0", "Amaterasu Esports 1.1"),
+              },
             ].map(({ year, id, title, text }) => (
               <section
                 key={year}
@@ -196,6 +201,22 @@ export default function AboutPage() {
                     <p>{text}</p>
                   </div>
                 </div>
+                {year === "2026" && (
+                  <figure className="tournament-cover rebrand-cover">
+                    <img
+                      src="/assets/amaterasu-update-2026-1-1.png"
+                      alt={
+                        lang === "uk"
+                          ? "Банер оновлення Amaterasu Esports 1.1"
+                          : "Amaterasu Esports 1.1 update banner"
+                      }
+                      width="1080"
+                      height="320"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </figure>
+                )}
               </section>
             ))}
           </div>

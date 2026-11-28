@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState, type CSSProperties } from "react";
-import Link from "next/link";
+import { BackLink } from "../back-link";
 import Image from "next/image";
 import type { ContentRecord } from "../lib/cms/config";
 import { safeUrl } from "../lib/cms/config";
@@ -74,9 +74,10 @@ export function EventDetailContent({
   return (
     <main className="event-detail-page">
       <header className="event-detail-heading">
-        <Link className="event-back" href={rulesOnly ? `/events/${record.id}` : "/events"}>
-          ← {rulesOnly ? (uk ? "До події" : "Back to event") : uk ? "До подій" : "Back to events"}
-        </Link>
+        <BackLink
+          className="event-back"
+          fallback={rulesOnly ? `/events/${record.id}` : "/events"}
+        />
         <p className="kicker">
           AMATERASU / {tournament ? (uk ? "ТУРНІР" : "TOURNAMENT") : uk ? "ПАБСТОМП" : "PUBSTOMP"}
         </p>
@@ -172,6 +173,7 @@ export function EventDetailContent({
                   >
                     <PantheonCard
                       data={{ ...winners, eventId: record.id }}
+                      memberOrigin="event"
                       id={record.id}
                       lang={lang}
                     />

@@ -407,7 +407,12 @@ export default function Home() {
             {latestWinners ? (
               <section className="section cms-public-list">
                 <div className="content-pantheon-list">
-                  <PantheonCard data={latestWinners.data} id={latestWinners.id} lang={lang} />
+                  <PantheonCard
+                    data={latestWinners.data}
+                    id={latestWinners.id}
+                    lang={lang}
+                    memberOrigin="home"
+                  />
                 </div>
               </section>
             ) : (

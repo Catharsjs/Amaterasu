@@ -2,14 +2,19 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import {
+  navigationEntryKey,
+  navigationReturnKey,
+  navigationChanged,
+} from "./lib/navigation-history";
 
 type Position = { top: number; left: number };
-const historyKey = "amaterasuScrollKey";
+const historyKey = navigationEntryKey;
 
 export function NavigationScrollReset() {
   const pathname = usePathname();
   const positions = useRef(new Map<string, Position>());
-  const entry = useRef<{ key: string; pathname: string } | null>(null);
+  const entry = useRef<{ key: string; pathname: string; href: string } | null>(null);
   const pending = useRef<{ key: string | undefined; position: Position } | null>(null);
   const restoring = useRef(false);
 
@@ -65,10 +70,22 @@ export function NavigationScrollReset() {
     ) {
       key = crypto.randomUUID();
       // Preserve Next.js metadata while identifying this specific history entry.
-      window.history.replaceState({ ...window.history.state, [historyKey]: key }, "");
+      window.history.replaceState(
+        {
+          ...window.history.state,
+          [historyKey]: key,
+          [navigationReturnKey]: previous ? { key: previous.key, href: previous.href } : null,
+        },
+        "",
+      );
     }
-    entry.current = { key, pathname };
+    entry.current = {
+      key,
+      pathname,
+      href: pathname + (window.location.search || "") + window.location.hash,
+    };
     pending.current = null;
+    window.dispatchEvent(new Event(navigationChanged));
     if (window.location.hash && !back) return;
     const position = back && back.key === key ? back.position : { top: 0, left: 0 };
     restoring.current = true;

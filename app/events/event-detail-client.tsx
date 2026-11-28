@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { BackLink } from "../back-link";
 import { SiteFooter } from "../site-chrome";
 import { useLanguage } from "../use-language";
 import { readPreviewPublishedRecords } from "../admin/draft-session";
@@ -73,9 +73,7 @@ export default function EventDetailClient({
                 ? "Подію не знайдено"
                 : "Event not found"}
           </h1>
-          <Link className="text-btn" href="/events">
-            {lang === "uk" ? "До подій" : "Back to events"} ↗
-          </Link>
+          <BackLink className="text-btn" fallback="/events" />
         </main>
       )}
       <SiteFooter />

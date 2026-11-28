@@ -7,24 +7,21 @@ import { NewsBody } from "../news-body";
 import { newsText } from "../../lib/cms/news-localization";
 import { FormattedText } from "../../lib/cms/content-views";
 import Link from "next/link";
+import { BackLink } from "../../back-link";
 import Image from "next/image";
 
 const articleCopy = {
   uk: {
-    back: "Усі новини",
     published: "Опубліковано",
     source: "Джерело",
     notFound: "Новину не знайдено",
     notFoundText: "Матеріал міг бути видалений або ще не опублікований.",
-    return: "Повернутися до новин",
   },
   en: {
-    back: "All news",
     published: "Published",
     source: "Source",
     notFound: "Story not found",
     notFoundText: "This story may have been removed or is not published yet.",
-    return: "Return to news",
   },
 };
 
@@ -41,10 +38,7 @@ export default function NewsArticleClient({ slug }: { slug: string }) {
           <Image src="/assets/amaterasu-logo-vector.svg" alt="" width={90} height={90} />
           <h1>{t.notFound}</h1>
           <p>{t.notFoundText}</p>
-          <Link className="primary-btn" href="/news">
-            {t.return}
-            <span>↗</span>
-          </Link>
+          <BackLink className="primary-btn" fallback="/news" />
         </main>
         <SiteFooter />
       </>
@@ -70,10 +64,7 @@ export default function NewsArticleClient({ slug }: { slug: string }) {
       <main className="article-page">
         <section className="article-layout">
           <aside className="article-facts">
-            <Link className="article-back" href="/news" scroll={false}>
-              <span>←</span>
-              {t.back}
-            </Link>
+            <BackLink className="article-back" fallback="/news" />
             <span>
               {t.published}
               <b>{date}</b>

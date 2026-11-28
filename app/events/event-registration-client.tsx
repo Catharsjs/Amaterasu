@@ -2,6 +2,7 @@
 import { analyticsVisitor } from "../lib/analytics/client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { BackLink } from "../back-link";
 import { SiteFooter } from "../site-chrome";
 import { useLanguage } from "../use-language";
 import { readPreviewPublishedRecords } from "../admin/draft-session";
@@ -169,9 +170,7 @@ export default function EventRegistrationClient({
   return (
     <>
       <main className="event-detail-page event-registration-page">
-        <Link className="event-back" href={`/events/${id}`}>
-          ← {uk ? "До події" : "Back to event"}
-        </Link>
+        <BackLink className="event-back" fallback={`/events/${id}`} />
         <header className="event-detail-heading">
           <p className="kicker">AMATERASU / REGISTRATION</p>
           <div className="event-detail-title">

@@ -437,11 +437,13 @@ export function PantheonCard({
   id,
   lang,
   actionLabel,
+  memberOrigin = "pantheon",
 }: {
   data: ContentData;
   id: number;
   lang: Language;
   actionLabel?: string;
+  memberOrigin?: "home" | "pantheon" | "event";
 }) {
   const members = achievementPlayers(readRoster(data.rosterJson));
   const groupPhoto = imageSource(String(data.groupPhotoUrl || ""));
@@ -465,7 +467,7 @@ export function PantheonCard({
           )}
           <div className="pantheon-team-copy">
             <h3>{String(lang === "en" ? data.nameEn || data.name || "" : data.name || "")}</h3>
-            <strong className="pantheon-title">Tournament Champion</strong>
+            <strong className="pantheon-title">Tournament Champions</strong>
           </div>
         </div>
         <p className="kicker pantheon-tournament-name">{localized(data, "tournament", lang)}</p>
@@ -477,7 +479,7 @@ export function PantheonCard({
             member={member}
             lang={lang}
             showRole={false}
-            href={`/pantheon/${data.eventId ? `event-${data.eventId}` : id}/${member.id}`}
+            href={`/pantheon/${data.eventId ? `event-${data.eventId}` : id}/${member.id}?from=${memberOrigin}`}
           />
         ))}
       </div>

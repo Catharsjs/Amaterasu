@@ -31,7 +31,8 @@ function loader(react = React, globals = {}, dependencies = {}) {
       if (name.endsWith("use-language"))
         return { useLanguage: () => ({ lang: "en", toggleLanguage: () => {} }) };
       if (name.endsWith(".css")) return {};
-      if (name === "next/navigation") return { usePathname: () => "/about" };
+      if (name === "next/navigation")
+        return { usePathname: () => "/about", useRouter: () => ({ back: () => {} }) };
       if (name.startsWith(".")) {
         let resolved = path.resolve(path.dirname(file), name);
         if (!path.extname(resolved)) resolved += fs.existsSync(resolved + ".ts") ? ".ts" : ".tsx";
@@ -1262,6 +1263,68 @@ async function main() {
     }),
   );
   assert.equal((winnersWithoutPhotos.match(/class="person-photo-placeholder"/g) || []).length, 5);
+  assert.ok(winnersWithoutPhotos.includes("/pantheon/1/player-1?from=pantheon"));
+  const homeWinnerLinks = renderToString(
+    React.createElement(load("app/lib/cms/content-views.tsx").PantheonCard, {
+      id: 8,
+      lang: "en",
+      memberOrigin: "home",
+      data: { ...winnersData, eventId: 8, rosterJson: JSON.stringify(photoLessPlayers) },
+    }),
+  );
+  assert.ok(homeWinnerLinks.includes("/pantheon/event-8/player-1?from=home"));
+  const profileRoute = loader(
+    React,
+    {},
+    {
+      "../../../lib/cms/published-record": {
+        publishedRecord: async () => ({
+          ...detailRecord,
+          id: 8,
+          data: {
+            ...detailRecord.data,
+            winnersJson: JSON.stringify({
+              visible: true,
+              data: { ...winnersData, rosterJson: JSON.stringify(photoLessPlayers) },
+            }),
+          },
+        }),
+      },
+    },
+  )("app/pantheon/[id]/[memberId]/page.tsx").default;
+  for (const [from, expected] of [
+    ["home", "/"],
+    ["pantheon", "/pantheon"],
+    ["event", "/events/8"],
+    [undefined, "/events/8"],
+    ["https://evil.example", "/events/8"],
+  ]) {
+    const profile = await profileRoute({
+      params: Promise.resolve({ id: "event-8", memberId: "player-1" }),
+      searchParams: Promise.resolve({ from }),
+    });
+    assert.equal(
+      profile.props.back,
+      expected,
+      "Biography return links follow the originating page, using only known destinations",
+    );
+  }
+  const MemberPageClient = loader(
+    React,
+    {},
+    { "../site-chrome": { SiteFooter: () => null } },
+  )("app/team/member-page-client.tsx").default;
+  for (const [back, label] of [
+    ["/", "Back to home"],
+    ["/pantheon", "Back to the pantheon"],
+    ["/events/8", "Back to event"],
+  ]) {
+    const markup = renderToString(
+      React.createElement(MemberPageClient, { member: photoLessPlayers[0], back }),
+    );
+    assert.ok(markup.includes(label));
+    assert.ok(markup.includes(`href="${back}"`));
+  }
   for (const imageUrl of ["", "   "]) {
     const withoutLogo = renderToString(
       React.createElement(load("app/lib/cms/content-views.tsx").PantheonCard, {
@@ -1358,7 +1421,7 @@ async function main() {
     winnersHtml.indexOf('class="event-winners"') < winnersHtml.indexOf('class="event-roadmap"'),
   );
   assert.ok(winnersHtml.includes("Champion team"));
-  assert.ok(winnersHtml.includes('class="pantheon-title">Tournament Champion</strong>'));
+  assert.ok(winnersHtml.includes('class="pantheon-title">Tournament Champions</strong>'));
   assert.ok(winnersHtml.includes("/assets/group.png"));
   const hiddenWinners = {
     ...withWinners,

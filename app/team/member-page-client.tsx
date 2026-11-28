@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { BackLink } from "../back-link";
 import { SiteFooter } from "../site-chrome";
 import { useLanguage } from "../use-language";
 import { MemberProfile } from "../lib/cms/content-views";
@@ -17,9 +17,7 @@ export default function MemberPageClient({
   return (
     <>
       <main className="member-profile-page">
-        <Link className="member-profile-back" href={back} scroll={false}>
-          ← {lang === "uk" ? "Повернутися до команди" : "Back to the team"}
-        </Link>
+        <BackLink className="member-profile-back" fallback={back} />
         <MemberProfile member={member} lang={lang} context={context} />
       </main>
       <SiteFooter />

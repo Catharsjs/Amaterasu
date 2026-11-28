@@ -21,7 +21,7 @@ const entries = [
 ];
 const emit = (name, event = {}) =>
   [...(listeners.get(name) || [])].forEach((handler) => handler(event));
-const location = { pathname: "/", hash: "" };
+const location = { pathname: "/", search: "", hash: "" };
 const history = {
   scrollRestoration: "auto",
   get state() {
@@ -36,6 +36,10 @@ const window = {
   location,
   scrollY: 0,
   scrollX: 0,
+  dispatchEvent(event) {
+    emit(event.type, event);
+    return true;
+  },
   addEventListener(name, handler) {
     if (!listeners.has(name)) listeners.set(name, new Set());
     listeners.get(name).add(handler);
@@ -67,6 +71,13 @@ const react = {
   },
 };
 const testModule = { exports: {} };
+const historyModule = { exports: {} };
+vm.runInNewContext(
+  ts.transpileModule(fs.readFileSync("app/lib/navigation-history.ts", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText,
+  { module: historyModule, exports: historyModule.exports, URL },
+);
 vm.runInNewContext(
   ts.transpileModule(fs.readFileSync("app/navigation-scroll-reset.tsx", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -74,8 +85,14 @@ vm.runInNewContext(
   {
     exports: testModule.exports,
     module: testModule,
-    require: (name) => (name === "react" ? react : { usePathname: () => pathname }),
+    require: (name) =>
+      name === "react"
+        ? react
+        : name.endsWith("navigation-history")
+          ? historyModule.exports
+          : { usePathname: () => pathname },
     window,
+    Event,
     crypto: { randomUUID: () => `entry-${++entryId}` },
     sessionStorage: {
       getItem: (key) => storage.get(key),
@@ -104,14 +121,23 @@ function navigate(url) {
   entries.splice(index + 1);
   entries.push({ url, state: { __NA: true } });
   index++;
-  location.pathname = url;
+  Object.assign(location, {
+    pathname: new URL(url, "https://local.invalid").pathname,
+    search: new URL(url, "https://local.invalid").search,
+    hash: new URL(url, "https://local.invalid").hash,
+  });
   assert.equal(scrolls.length, before, "Do not scroll the outgoing page before the route commits");
-  pathname = url;
+  pathname = location.pathname;
   render();
 }
 function traverse(delta) {
   index += delta;
-  location.pathname = entries[index].url;
+  const destination = new URL(entries[index].url, "https://local.invalid");
+  Object.assign(location, {
+    pathname: destination.pathname,
+    search: destination.search,
+    hash: destination.hash,
+  });
   emit("popstate", { state: history.state });
   pathname = location.pathname;
   render();
@@ -174,9 +200,13 @@ assert.equal(window.scrollY, 1000, "User input cancels pending scroll restoratio
 navigate("/news");
 for (const [source, profile] of [
   ["/", "/team/5"],
+  ["/", "/pantheon/event-32/player-1?from=home"],
+  ["/pantheon", "/pantheon/event-32/player-1?from=pantheon"],
+  ["/events/32", "/pantheon/event-32/player-1?from=event"],
   ["/pantheon", "/pantheon/event-32/player-1"],
   ["/events/32", "/pantheon/event-32/player-1"],
 ]) {
+  navigate("/news");
   navigate(source);
   userScroll(1800);
   navigate(profile);
@@ -186,6 +216,106 @@ for (const [source, profile] of [
   assert.equal(window.scrollY, 1800, "Back restores the player's card position");
   assert.equal(scrolls.at(-1).behavior, "instant", "Back must not animate downward");
 }
+
+const linkModule = { exports: {} };
+let backCalls = 0;
+vm.runInNewContext(
+  ts.transpileModule(fs.readFileSync("app/back-link.tsx", "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText,
+  {
+    module: linkModule,
+    exports: linkModule.exports,
+    window,
+    require: (name) => {
+      if (name === "react")
+        return { useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot() };
+      if (name === "next/link") return "a";
+      if (name === "next/navigation")
+        return {
+          useRouter: () => ({
+            back: () => {
+              backCalls++;
+              traverse(-1);
+            },
+          }),
+        };
+      if (name.endsWith("use-language")) return { useLanguage: () => ({ lang: "uk" }) };
+      if (name.endsWith("navigation-history")) return historyModule.exports;
+      return require(name);
+    },
+  },
+);
+const backLink = (fallback) => linkModule.exports.BackLink({ fallback });
+const clickBack = (fallback) => {
+  const link = backLink(fallback);
+  let prevented = false;
+  link.props.onClick({
+    button: 0,
+    preventDefault: () => {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true);
+};
+navigate("/");
+userScroll(1500);
+navigate("/events/32");
+assert.equal(backLink("/events").props.href, "/");
+assert.ok(backLink("/events").props.children.join("").includes("Повернутися на головну"));
+userScroll(900);
+navigate("/pantheon/event-32/player-1");
+assert.equal(backLink("/pantheon").props.href, "/events/32");
+clickBack("/pantheon");
+assert.equal(pathname, "/events/32");
+assert.equal(window.scrollY, 900);
+assert.equal(
+  backLink("/events").props.href,
+  "/",
+  "Returning from a biography preserves the event's own origin",
+);
+clickBack("/events");
+assert.equal(pathname, "/");
+assert.equal(window.scrollY, 1500);
+navigate("/events?category=dota2#calendar");
+userScroll(700);
+navigate("/events/33");
+assert.equal(backLink("/events").props.href, "/events?category=dota2#calendar");
+clickBack("/events");
+assert.equal(location.search, "?category=dota2");
+assert.equal(location.hash, "#calendar");
+assert.equal(window.scrollY, 700);
+navigate("/");
+navigate("/news/article");
+assert.equal(backLink("/news").props.href, "/");
+const modifiedLink = backLink("/news");
+const callsBefore = backCalls;
+modifiedLink.props.onClick({
+  button: 0,
+  ctrlKey: true,
+  preventDefault: () => {
+    throw Error("Modified clicks must remain normal links");
+  },
+});
+assert.equal(backCalls, callsBefore);
+history.replaceState({ ...history.state, amaterasuReturnTo: null });
+assert.equal(backLink("/news").props.href, "/news", "Direct visits use a meaningful fallback");
+history.replaceState({
+  ...history.state,
+  amaterasuReturnTo: { key: "untrusted", href: "https://evil.example" },
+});
+assert.equal(backLink("/news").props.href, "/news", "Return links cannot leave the site");
+for (const unsafe of [
+  "javascript:alert(1)",
+  "//evil.example",
+  "/\\evil.example",
+  "/\n/evil.example",
+])
+  assert.equal(historyModule.exports.internalReturnPath(unsafe), "");
 for (const hook of hooks) hook?.cleanup?.();
 assert.equal(history.scrollRestoration, "auto");
 assert.equal(frames.size, 0);
