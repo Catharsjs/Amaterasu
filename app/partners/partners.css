@@ -1,15 +1,48 @@
-.partners-page > section.partner-slot-section,
+.partners-page .partner-slot-section,
 .partners-page .partner-collab-inner {
   width: 92%;
   max-width: 1200px;
   margin-inline: auto;
   padding-inline: clamp(20px, 3vw, 40px);
 }
+.partners-intro-open {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100svh - var(--site-chrome-height));
+}
+.partners-intro-open > .page-masthead {
+  flex-shrink: 0;
+}
+.partners-page .partner-open-slot {
+  flex: 1;
+}
 .partners-page > section.partner-collab {
   padding: 44px 0 48px;
+  background: #f1efed;
+}
+.partners-page .partner-collab .brand-wordmark-name {
+  color: #000;
+}
+.partner-collab-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, #000 1px, transparent 1px),
+    linear-gradient(to bottom, #000 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: center;
+  opacity: 0.12;
+  mask-image: radial-gradient(ellipse at center, #000 20%, #0009 48%, transparent 76%);
 }
 .partner-collab-inner {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 360px;
+  gap: 22px;
 }
 .partners-page .partner-published-section .partner-slot-copy {
   min-width: 0;
@@ -25,7 +58,7 @@
 .partner-collab-inner > .kicker {
   position: relative;
   z-index: 2;
-  margin: 0 0 22px;
+  margin: 0;
   color: var(--red);
   font-size: 12px;
 }
@@ -43,15 +76,20 @@
   position: relative;
   z-index: 2;
   max-width: 570px;
-  margin: 14px auto 0;
+  margin: 0;
   color: #423737;
   font-size: 11px;
   line-height: 1.6;
 }
 .partners-page .partner-collab .collab-lockup {
+  display: flex;
   flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
   gap: 28px;
-  margin-bottom: 26px;
+  margin: 0;
 }
 .partners-page .partner-collab .collab-brand {
   gap: 14px;
@@ -67,24 +105,11 @@
   font-size: 44px;
 }
 .partners-page .partner-collab .collab-unknown {
-  min-width: 140px;
+  min-width: 0;
   font-size: 60px;
 }
-.partners-page .partner-collab h2 {
-  max-width: 720px;
-  font-size: clamp(28px, 3vw, 42px);
-  line-height: 1.05;
-}
-.partners-page .partner-collab .orbit-a {
-  width: 460px;
-  height: 460px;
-}
-.partners-page .partner-collab .orbit-b {
-  width: 320px;
-  height: 320px;
-}
 @media (max-width: 600px) {
-  .partners-page > section.partner-slot-section,
+  .partners-page .partner-slot-section,
   .partners-page .partner-collab-inner {
     width: 100%;
     padding-inline: 20px;
@@ -92,9 +117,12 @@
   .partners-page > section.partner-collab {
     padding: 32px 0 36px;
   }
+  .partners-page .partner-collab-inner {
+    min-height: 300px;
+    gap: 20px;
+  }
   .partners-page .partner-collab .collab-lockup {
     gap: 12px;
-    margin-bottom: 22px;
   }
   .partners-page .partner-collab .collab-brand {
     gap: 8px;
@@ -110,11 +138,7 @@
     font-size: 28px;
   }
   .partners-page .partner-collab .collab-unknown {
-    min-width: 64px;
     font-size: 36px;
     -webkit-text-stroke-width: 1px;
-  }
-  .partners-page .partner-collab h2 {
-    font-size: clamp(26px, 6.8vw, 32px);
   }
 }

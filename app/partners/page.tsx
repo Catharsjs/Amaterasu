@@ -24,7 +24,6 @@ const copy = {
     slotText:
       "Станьте одним із перших партнерів Amaterasu Esports і зростайте разом із новою українською кіберспортивною організацією.",
     label: "Наступна колаборація",
-    heading: "ВАШ БРЕНД МОЖЕ СТАТИ ЧАСТИНОЮ AMATERASU",
     contact: "Написати нам",
     note: "Розкажіть коротко про свій бренд і бачення співпраці — ми зв’яжемося з вами.",
     logoAlt: "Логотип Amaterasu Esports",
@@ -39,7 +38,6 @@ const copy = {
     slotText:
       "Become one of the first Amaterasu Esports partners and grow alongside a new Ukrainian esports organisation.",
     label: "The next collaboration",
-    heading: "YOUR BRAND CAN BECOME PART OF AMATERASU",
     contact: "Contact us",
     note: "Tell us briefly about your brand and partnership vision — we will get back to you.",
     logoAlt: "Amaterasu Esports logo",
@@ -55,60 +53,61 @@ export default function PartnersPage() {
   return (
     <>
       <main className="partners-page">
-        <PageMasthead theme="partners" eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
+        <div className={partners.length ? "partners-intro" : "partners-intro partners-intro-open"}>
+          <PageMasthead theme="partners" eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 
-        {partners.length ? (
-          partners.map((partner, index) => (
-            <section
-              className={`partner-slot-section partner-published-section${index % 2 === 1 ? " partner-published-section-reversed" : ""}`}
-              key={partner.id}
-            >
-              <div className="partner-slot-copy">
-                <p className="kicker">{partnerStatusLabel(partner.data.status, lang)}</p>
-                <PartnerName name={String(partner.data.name || "")} />
-                <FormattedText text={localized(partner.data, "description", lang)} />
-              </div>
-              <a
-                className="partner-published-banner"
-                href={String(partner.data.url || "/partners")}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={String(partner.data.name || "")}
+          {partners.length ? (
+            partners.map((partner, index) => (
+              <section
+                className={`partner-slot-section partner-published-section${index % 2 === 1 ? " partner-published-section-reversed" : ""}`}
+                key={partner.id}
               >
-                <Image
-                  src={String(partner.data.imageUrl || "/assets/amaterasu-logo-vector.svg")}
-                  alt={String(partner.data.name || "")}
-                  width={600}
-                  height={300}
-                  unoptimized
-                />
-              </a>
+                <div className="partner-slot-copy">
+                  <p className="kicker">{partnerStatusLabel(partner.data.status, lang)}</p>
+                  <PartnerName name={String(partner.data.name || "")} />
+                  <FormattedText text={localized(partner.data, "description", lang)} />
+                </div>
+                <a
+                  className="partner-published-banner"
+                  href={String(partner.data.url || "/partners")}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={String(partner.data.name || "")}
+                >
+                  <Image
+                    src={String(partner.data.imageUrl || "/assets/amaterasu-logo-vector.svg")}
+                    alt={String(partner.data.name || "")}
+                    width={600}
+                    height={300}
+                    unoptimized
+                  />
+                </a>
+              </section>
+            ))
+          ) : (
+            <section className="partner-slot-section partner-open-slot">
+              <div className="partner-slot-copy">
+                <p className="kicker">{t.slot}</p>
+                <h2>{t.yourLogo}</h2>
+                <p>{t.slotText}</p>
+              </div>
+              <div className="partner-placeholder" aria-hidden="true">
+                <span>?</span>
+                <span>?</span>
+                <span>?</span>
+                <b>
+                  YOUR
+                  <br />
+                  LOGO
+                </b>
+              </div>
             </section>
-          ))
-        ) : (
-          <section className="partner-slot-section">
-            <div className="partner-slot-copy">
-              <p className="kicker">{t.slot}</p>
-              <h2>{t.yourLogo}</h2>
-              <p>{t.slotText}</p>
-            </div>
-            <div className="partner-placeholder" aria-hidden="true">
-              <span>?</span>
-              <span>?</span>
-              <span>?</span>
-              <b>
-                YOUR
-                <br />
-                LOGO
-              </b>
-            </div>
-          </section>
-        )}
+          )}
+        </div>
 
         <section className="partner-collab">
+          <div className="partner-collab-grid" aria-hidden="true" />
           <div className="partner-collab-inner">
-            <div className="collab-orbit orbit-a" aria-hidden="true" />
-            <div className="collab-orbit orbit-b" aria-hidden="true" />
             <p className="kicker">{t.label}</p>
             <div className="collab-lockup" aria-label="Amaterasu and future partner">
               <div className="collab-brand">
@@ -118,7 +117,6 @@ export default function PartnersPage() {
               <strong>×</strong>
               <div className="collab-unknown">???</div>
             </div>
-            <h2>{t.heading}</h2>
             <a
               className="primary-btn partner-contact"
               href={String(

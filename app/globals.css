@@ -4137,7 +4137,7 @@ footer#footer > p {
 .partner-contact {
   position: relative;
   z-index: 2;
-  color: #fff;
+  color: #000;
 }
 .partner-collab > small {
   position: relative;
