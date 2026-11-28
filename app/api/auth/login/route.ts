@@ -1,7 +1,7 @@
 import { prepareAuthRequest } from "../../../lib/auth-request";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { verifyPassword } from "../../../lib/password";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "../../../../db";
 import { users } from "../../../../db/schema";
 import { createSession } from "../../../lib/auth";
@@ -23,6 +23,7 @@ export async function POST(request: Request) {
         id: users.id,
         passwordHash: users.passwordHash,
         verified: users.emailVerified,
+        mfaEnabled: sql<boolean>`${users.mfaSecret} is not null`,
       })
       .from(users)
       .where(eq(users.email, email))
@@ -43,7 +44,10 @@ export async function POST(request: Request) {
 
     await createSession(user.id);
     await logSecurityEvent("login_success", email);
-    return Response.json({ ok: true });
+    return Response.json(
+      { ok: true, mfaRequired: Boolean(user.mfaEnabled) },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     console.error("Login failed", error);
     return Response.json({ error: "Не вдалося виконати вхід." }, { status: 500 });

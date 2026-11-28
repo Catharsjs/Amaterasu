@@ -65,7 +65,9 @@ export async function deleteCurrentSession() {
   cookieStore.set(SESSION_COOKIE, "", { ...cookieOptions(new Date(0)), maxAge: 0 });
 }
 
-export async function getCurrentUser(): Promise<AuthUser | null> {
+export async function getCurrentUser(
+  options: { allowPendingMfa?: boolean } = {},
+): Promise<AuthUser | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
@@ -100,6 +102,8 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     (privileged && now.getTime() - row.sessionCreatedAt.getTime() > 8 * 60 * 60 * 1000)
   )
     return null;
+  // A password-only session must not authenticate account APIs before the second factor.
+  if (row.mfaEnabled && !row.mfaVerifiedAt && !options.allowPendingMfa) return null;
   await getDb()
     .update(sessions)
     .set({ lastSeenAt: now })
@@ -128,20 +132,23 @@ export function hasAdminMfa(user: AuthUser | null, recent = false) {
 }
 
 export async function requireAdminSecurity(recent = false) {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser({ allowPendingMfa: true });
   if (!user || !canAccessAdmin(effectiveRole(user.email, user.role)))
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });
   if (!hasAdminMfa(user, recent))
     return Response.json(
-      { error: "Підтвердьте пароль і MFA на сторінці /security.", securityUrl: "/security" },
+      { error: "Введіть код підтвердження на сторінці /security.", securityUrl: "/security" },
       { status: 428 },
     );
   return null;
 }
 
 export async function requireUser(returnTo: string): Promise<AuthUser> {
-  const user = await getCurrentUser();
-  if (user) return user;
+  const user = await getCurrentUser({ allowPendingMfa: true });
+  if (user) {
+    if (user.mfaEnabled && !user.mfaVerifiedAt) redirect("/security");
+    return user;
+  }
   redirect(`/login?returnTo=${encodeURIComponent(safeReturnPath(returnTo))}`);
 }
 

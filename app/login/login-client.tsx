@@ -38,9 +38,11 @@ const initialForm: Registration = {
 export default function LoginClient({
   returnTo = "/",
   authMode = "login",
+  mfaChallenge = false,
 }: {
   returnTo?: string;
   authMode?: "login" | "register";
+  mfaChallenge?: boolean;
 }) {
   const { lang } = useLanguage();
   const t = authCopy[lang];
@@ -50,7 +52,9 @@ export default function LoginClient({
   const [verificationEmail, setVerificationEmail] = useState("");
   const [resetPassword, setResetPassword] = useState("");
   const [resetConfirm, setResetConfirm] = useState("");
-  const [step, setStep] = useState<"auth" | "verify" | "reset-request" | "reset-confirm">("auth");
+  const [step, setStep] = useState<"auth" | "verify" | "mfa" | "reset-request" | "reset-confirm">(
+    mfaChallenge ? "mfa" : "auth",
+  );
   const [notice, setNotice] = useState("");
   const [devCode, setDevCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -122,7 +126,17 @@ export default function LoginClient({
   async function submitLogin(event: FormEvent) {
     event.preventDefault();
     const data = await request("/api/auth/login", login);
-    if (data) window.location.href = returnTo;
+    if (data) window.location.href = data.mfaRequired ? "/security" : returnTo;
+  }
+
+  async function submitMfa(event: FormEvent) {
+    event.preventDefault();
+    const data = await request("/api/security", {
+      action: "verify",
+      code: verificationCode.trim(),
+    });
+    // Load a fresh document so prefetched admin redirects cannot reuse the MFA challenge.
+    if (data) window.location.replace("/");
   }
 
   async function submitRegistration(event: FormEvent) {
@@ -177,6 +191,61 @@ export default function LoginClient({
       setResetPassword("");
       setResetConfirm("");
     }
+  }
+
+  if (step === "mfa") {
+    return (
+      <>
+        <main className="account-shell auth-shell auth-shell-wide">
+          <section className="auth-card auth-card-wide auth-card-single auth-verification-card">
+            <header className="auth-heading auth-heading-centered">
+              <div>
+                <h1>{lang === "uk" ? "Підтвердження входу" : "Verify sign-in"}</h1>
+                <p>
+                  {lang === "uk"
+                    ? "Введіть код із застосунку-автентифікатора."
+                    : "Enter the code from your authenticator app."}
+                </p>
+              </div>
+            </header>
+            <form className="verification-form" onSubmit={submitMfa} aria-busy={busy}>
+              <label className="auth-field" htmlFor="mfa-code">
+                <span>{lang === "uk" ? "Код підтвердження" : "Verification code"}</span>
+                <input
+                  id="mfa-code"
+                  name="code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  required
+                  maxLength={24}
+                  value={verificationCode}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setVerificationCode(event.target.value);
+                    setNotice("");
+                  }}
+                />
+              </label>
+              <button
+                className="registration-submit"
+                type="submit"
+                disabled={busy || verificationCode.trim().length < 6}
+              >
+                {busy ? t.working : lang === "uk" ? "Підтвердити" : "Verify"}
+              </button>
+              {notice && (
+                <p className="auth-notice" role="alert">
+                  {notice}
+                </p>
+              )}
+            </form>
+          </section>
+        </main>
+        <SiteFooter />
+      </>
+    );
   }
 
   if (step === "reset-request" || step === "reset-confirm") {

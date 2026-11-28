@@ -17,7 +17,7 @@ import { logSecurityEvent } from "../../lib/security-log";
 
 const headers = { "Cache-Control": "no-store", Vary: "Cookie" };
 export async function GET() {
-  const user = await getCurrentUser();
+  const user = await getCurrentUser({ allowPendingMfa: true });
   if (!user) return Response.json({ error: "Потрібно увійти." }, { status: 401, headers });
   return Response.json({ enabled: user.mfaEnabled, verified: hasAdminMfa(user) }, { headers });
 }
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request))
     return Response.json({ error: "Invalid origin" }, { status: 403 });
   try {
-    const user = await getCurrentUser();
+    const user = await getCurrentUser({ allowPendingMfa: true });
     if (!user?.sessionId)
       return Response.json({ error: "Потрібно увійти." }, { status: 401, headers });
     const body = await prepareAuthRequest(request, "mfa");
@@ -36,8 +36,9 @@ export async function POST(request: Request) {
       const [account] = await tx.select().from(users).where(eq(users.id, user.id)).for("update");
       if (
         !account ||
-        typeof body.password !== "string" ||
-        !(await verifyPassword(body.password, account.passwordHash))
+        (body.action !== "verify" &&
+          (typeof body.password !== "string" ||
+            !(await verifyPassword(body.password, account.passwordHash))))
       )
         return null;
       if (body.action === "setup") {
@@ -115,7 +116,9 @@ export async function POST(request: Request) {
       : Response.json(
           {
             error:
-              "Пароль або код недійсний. Використайте новий код із застосунку або резервний код.",
+              body.action === "verify"
+                ? "Не вдалося підтвердити код. Спробуйте ще раз."
+                : "Пароль або код недійсний. Використайте новий код із застосунку або резервний код.",
           },
           { status: 400, headers },
         );

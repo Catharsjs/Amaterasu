@@ -302,6 +302,63 @@ async function main() {
       false,
       "Session hashes must never reach profile JSON",
     );
+    clock += 30000;
+    const loginRoute = load("app/api/auth/login/route.ts");
+    const loginResponse = await loginRoute.POST(
+      new Request(`${env.PUBLIC_SITE_URL}/api/auth/login`, {
+        method: "POST",
+        headers: { Origin: env.PUBLIC_SITE_URL, "Content-Type": "application/json" },
+        body: JSON.stringify({ email: env.OWNER_EMAIL, password }),
+      }),
+    );
+    assert.equal(loginResponse.status, 200);
+    assert.equal((await loginResponse.json()).mfaRequired, true);
+    assert.equal(
+      await auth.getCurrentUser(),
+      null,
+      "Password alone cannot authenticate an MFA account",
+    );
+    const pendingUser = await auth.getCurrentUser({ allowPendingMfa: true });
+    assert.equal(pendingUser.id, admin.id);
+    assert.notEqual(pendingUser.sessionId, user.sessionId, "Login creates a fresh session");
+    assert.equal((await profile.GET()).status, 401);
+    assert.equal(
+      (await adminApi.GET(new Request(`${env.PUBLIC_SITE_URL}/api/admin/users`))).status,
+      428,
+    );
+    const failedCode = await security.POST(
+      request({ action: "verify", code: "invalid", password: undefined }),
+    );
+    assert.equal(failedCode.status, 400);
+    assert.match((await failedCode.json()).error, /код/);
+    assert.equal(await auth.getCurrentUser(), null);
+    const currentCode = mfa.totp(secret, Math.floor(clock / 30000));
+    const verifiedCode = await security.POST(
+      request({ action: "verify", code: currentCode, password: undefined }),
+    );
+    assert.equal(
+      verifiedCode.status,
+      200,
+      "MFA login accepts the code without asking for the password again",
+    );
+    const verifiedUser = await auth.getCurrentUser();
+    assert.ok(auth.hasAdminMfa(verifiedUser));
+    assert.equal(verifiedUser.sessionId, pendingUser.sessionId);
+    assert.equal((await profile.GET()).status, 200);
+    assert.equal(
+      (await adminApi.GET(new Request(`${env.PUBLIC_SITE_URL}/api/admin/users`))).status,
+      200,
+      "Fresh navigation after MFA does not return to the challenge",
+    );
+    assert.equal(
+      (await security.POST(request({ action: "verify", code: currentCode, password: undefined })))
+        .status,
+      400,
+      "Passwordless verification still rejects TOTP replay",
+    );
+    console.log(
+      "PASS: password → pending session → code-only MFA → authenticated profile/admin access; invalid/replayed codes stay blocked.",
+    );
     clock += 6 * 60000;
     assert.equal(await auth.requireAdminSecurity(), null);
     assert.equal((await auth.requireAdminSecurity(true)).status, 428);

@@ -349,6 +349,7 @@ function load(file) {
         confirm: () => true,
         location: {
           assign: (url) => navigations.push(url),
+          replace: (url) => navigations.push(url),
           set href(url) {
             navigations.push(url);
           },
@@ -3336,9 +3337,10 @@ assert.equal(config.collections.news.fields.length, 8);
   state = [];
   interfaceLanguage = "en";
   let authMode = "login";
+  let mfaChallenge = false;
   const renderAuth = () => {
     cursor = 0;
-    return Login({ authMode });
+    return Login({ authMode, mfaChallenge });
   };
   const authFields = (tree) => all(tree, (node) => node.type?.name === "AuthField");
   const authLink = (tree) =>
@@ -3348,6 +3350,7 @@ assert.equal(config.collections.news.fields.length, 8);
     )[0];
   const navigateAuth = (mode) => {
     state = [];
+    mfaChallenge = false;
     authMode = mode;
     return renderAuth();
   };
@@ -3377,6 +3380,61 @@ assert.equal(config.collections.news.fields.length, 8);
     preventDefault: () => {},
   });
   assert.equal(navigations.at(-1), "/", "Successful login returns to the home page");
+  testFetch = async () => ({ ok: true, json: async () => ({ ok: true, mfaRequired: true }) });
+  await all(authTree, (node) => node.type === "form")[0].props.onSubmit({
+    preventDefault: () => {},
+  });
+  assert.equal(navigations.at(-1), "/security");
+  state = [];
+  mfaChallenge = true;
+  authTree = renderAuth();
+  assert.ok(
+    all(
+      authTree,
+      (node) =>
+        node.props.className === "auth-card auth-card-wide auth-card-single auth-verification-card",
+    ).length,
+  );
+  assert.equal(authFields(authTree).length, 0, "MFA has no password field");
+  assert.equal(all(authTree, (node) => node.type === "input").length, 1);
+  all(authTree, (node) => node.type === "input")[0].props.onChange({ target: { value: "000000" } });
+  authTree = renderAuth();
+  const beforeMfa = navigations.length;
+  testFetch = async (url, options) => {
+    assert.equal(url, "/api/security");
+    assert.deepEqual(JSON.parse(options.body), { action: "verify", code: "000000" });
+    return { ok: false, json: async () => ({ error: "Invalid confirmation code" }) };
+  };
+  await all(authTree, (node) => node.type === "form")[0].props.onSubmit({
+    preventDefault: () => {},
+  });
+  authTree = renderAuth();
+  assert.equal(navigations.length, beforeMfa);
+  assert.ok(
+    text(all(authTree, (node) => node.props.role === "alert")[0]).includes(
+      "Invalid confirmation code",
+    ),
+  );
+  all(authTree, (node) => node.type === "input")[0].props.onChange({ target: { value: "123456" } });
+  authTree = renderAuth();
+  let mfaRequests = 0;
+  testFetch = async (url, options) => {
+    mfaRequests++;
+    assert.equal(url, "/api/security");
+    assert.deepEqual(JSON.parse(options.body), { action: "verify", code: "123456" });
+    return { ok: true, json: async () => ({ ok: true }) };
+  };
+  const submitMfaForm = all(authTree, (node) => node.type === "form")[0].props.onSubmit;
+  await Promise.all([
+    submitMfaForm({ preventDefault: () => {} }),
+    submitMfaForm({ preventDefault: () => {} }),
+  ]);
+  assert.equal(mfaRequests, 1);
+  assert.equal(navigations.at(-1), "/", "MFA always navigates straight home");
+  assert.equal(all(renderAuth(), (node) => node.props.href === "/admin").length, 0);
+  console.log(
+    "PASS: MFA shares login design, only submits the code, reports errors and navigates straight home without duplicate requests.",
+  );
   authTree = navigateAuth("register");
   assert.equal(all(authTree, (node) => node.type === "form").length, 1);
   assert.equal(authFields(authTree).length, 6);

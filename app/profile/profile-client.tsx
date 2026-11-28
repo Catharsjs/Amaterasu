@@ -245,7 +245,7 @@ export default function ProfileClient({
                 <div className="profile-title">
                   <h1 title={fullName}>{fullName}</h1>
                   {!preview && (
-                    <a href="/security">{en ? "Account security" : "Безпека акаунта"}</a>
+                    <a href="/security?manage=1">{en ? "Account security" : "Безпека акаунта"}</a>
                   )}
                   <p className="profile-user-id">ID: {preview ? "N/A" : identity.id}</p>
                 </div>
