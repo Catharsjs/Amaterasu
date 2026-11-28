@@ -5,15 +5,24 @@ import { isOwner } from "../../../../lib/access";
 import { readJsonBody, RequestBodyError } from "../../../../lib/request-body";
 import { fetchRemoteImage } from "../../../../lib/cms/remote-image";
 import { limitApiRequest } from "../../../../lib/auth-request";
+import {
+  isLocalContentPreview,
+  limitLocalContentPreview,
+} from "../../../../lib/local-content-preview";
 
 export async function POST(request: Request) {
-  const security = await requireAdminSecurity();
-  if (security) return security;
   if (!hasValidRequestOrigin(request)) return new Response(null, { status: 403 });
-  const user = await getCurrentUser();
-  if (!user || !canManageContent(user, isOwner(user.email)))
-    return new Response(null, { status: 403 });
-  const blocked = await limitApiRequest(request, "upload");
+  const preview = isLocalContentPreview(request);
+  if (!preview) {
+    const security = await requireAdminSecurity();
+    if (security) return security;
+    const user = await getCurrentUser();
+    if (!user || !canManageContent(user, isOwner(user.email)))
+      return new Response(null, { status: 403 });
+  }
+  const blocked = preview
+    ? limitLocalContentPreview(request)
+    : await limitApiRequest(request, "upload");
   if (blocked) return blocked;
   try {
     const body = await readJsonBody(request, 8192);

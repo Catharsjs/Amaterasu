@@ -10,6 +10,8 @@ import { memberPages } from "../admin/members/member-list";
 import { PageMasthead } from "../page-masthead";
 import { NewsCard } from "./news-card";
 
+const pageSize = 10;
+
 export default function NewsClient() {
   const { lang } = useLanguage();
   const t = newsLabels[lang];
@@ -28,9 +30,9 @@ export default function NewsClient() {
       }),
     [posts, filter, query, lang],
   );
-  const pages = Math.max(1, Math.ceil(filtered.length / 20));
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, pages);
-  const visiblePosts = filtered.slice((currentPage - 1) * 20, currentPage * 20);
+  const visiblePosts = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const changePage = (next: number) => {
     setPage(Math.max(1, Math.min(next, pages)));
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -84,8 +86,8 @@ export default function NewsClient() {
           {pages > 1 && (
             <div className="news-pagination-footer">
               <span>
-                {(currentPage - 1) * 20 + 1}–{Math.min(currentPage * 20, filtered.length)} /{" "}
-                {filtered.length}
+                {(currentPage - 1) * pageSize + 1}–
+                {Math.min(currentPage * pageSize, filtered.length)} / {filtered.length}
               </span>
               <nav
                 className="news-pagination"

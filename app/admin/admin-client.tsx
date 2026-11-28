@@ -17,6 +17,7 @@ import type { ContentRecord, Field } from "../lib/cms/config";
 import { eventFieldAvailable } from "../lib/cms/config";
 import { CurrencySelect } from "./currency-select";
 import { NewsBlockEditor } from "./news-block-editor";
+import { NewsImport } from "./news-import";
 import { readNewsDocument, writeNewsDocument } from "../lib/cms/news-blocks";
 import {
   memberName,
@@ -271,6 +272,7 @@ export default function AdminClient({
           ? [
               ["general", t("Загальне")],
               ["blocks", t("Блоки")],
+              ["import", t("Імпорт")],
             ]
           : [["general", t(label)]];
   const missingNewsFields =
@@ -1472,6 +1474,20 @@ export default function AdminClient({
                                   }
                                 />
                               ))}
+                          </div>
+                          <div
+                            className="cms-news-text-card cms-field-wide cms-editor-tab-panel"
+                            role="tabpanel"
+                            id="news-editor-panel-import"
+                            aria-labelledby="news-editor-tab-import"
+                            hidden={newsTab !== "import"}
+                          >
+                            <NewsImport
+                              key={`${draftKey}:import`}
+                              recordId={record.id}
+                              records={[...availableRecords, ...Object.values(drafts)]}
+                              disabled={busy}
+                            />
                           </div>
                         </>
                       ) : kind === "sponsors" ? (

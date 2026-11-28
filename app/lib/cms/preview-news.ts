@@ -15,6 +15,8 @@ export function previewNews(records: ContentRecord[]): NewsPost[] {
       excerptUk: String(data.excerptUk || ""),
       excerptEn: String(data.excerptEn || ""),
       imageUrl: String(data.imageUrl || ""),
+      sourceUrl: String(data.sourceUrl || ""),
+      sourceName: String(data.sourceName || ""),
       reactions: 0,
       comments: 0,
       publishedAt: String(data.publishedAt || data.createdAt || updatedAt) || null,

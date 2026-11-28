@@ -37,6 +37,7 @@ services:
       EMAIL_DEV_MODE: "false"
       ADMIN_PREVIEW: "false"
       FACEIT_API_KEY: ${FACEIT_API_KEY:-}
+      DEEPL_API_KEY: ${DEEPL_API_KEY:-}
     volumes:
       - uploads_data:/app/data/uploads
     depends_on:
@@ -71,6 +72,19 @@ services:
       SMTP_USER: ${SMTP_USER}
       SMTP_PASSWORD: ${SMTP_PASSWORD}
       SMTP_FROM: ${SMTP_FROM}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  news-translation:
+    build: .
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: ["node", "scripts/translate-news.mjs", "--watch"]
+    environment:
+      DATABASE_URL: postgresql://${APP_DB_USER:-amaterasu_app}:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
+      DEEPL_API_KEY: ${DEEPL_API_KEY:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

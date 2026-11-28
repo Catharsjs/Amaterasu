@@ -352,3 +352,34 @@ recovery-code checks, session timeouts, Secure cookies, bounded bodies, password
 responses and backup ciphertext-tampering rejection. It does not contact production,
 Brevo or the real Pwned Passwords service. Docker backup/provisioning needs an additional
 container integration check on a machine with Docker installed.
+
+### Automatic news translation
+
+The website supports Ukrainian and English. Imports request Ukrainian content and
+follow same-site Ukrainian `hreflang` alternates when available. Otherwise, DeepL
+translates the retrieved title, description and article into Ukrainian. The import
+tab remains read-only: copy the content you need into the editor. A failed or
+unconfigured translator shows the original with an explicit warning.
+
+Create a **DeepL API** account (API Free or API Pro, not just the consumer translator)
+and generate a key: https://developers.deepl.com/docs/getting-started/auth.
+Set `DEEPL_API_KEY` in the server's private `.env`; never expose it through a
+`NEXT_PUBLIC_` variable or commit it. Free keys ending in `:fx` use the Free API
+endpoint automatically. Set usage limits in the provider account before enabling
+translation. Article text is sent to DeepL; media files are not sent or duplicated.
+
+After the usual migration/build/deployment, Compose starts `news-translation`.
+Without a key, this optional service stays idle. With a key, it checks published
+website news every 15 seconds, processes up to ten articles per pass, and stores
+English titles, excerpts, text and media captions. This includes previously
+published articles without a complete English version. Reader requests never call
+DeepL. Local development can run `npm run news:translate` for one pass.
+
+Automatic translations record source/result hashes. Unchanged articles are not
+translated again; Ukrainian edits refresh automatically generated English content.
+Complete pre-existing English translations and subsequently edited English
+translations are preserved. Concurrent edits or unpublishing cancel the database
+write. Translation does not change publication dates, media URLs, block layout,
+video playback settings or the article's editorial update time. Provider failures
+leave saved content intact and the background service waits 15 minutes before
+retrying. Review machine translations, particularly game terminology.

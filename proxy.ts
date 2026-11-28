@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 import { limitApiRequest } from "./app/lib/auth-request";
+import { isLocalContentPreview } from "./app/lib/local-content-preview";
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -8,7 +9,8 @@ export async function proxy(request: NextRequest) {
     path.startsWith("/api/") &&
     !path.startsWith("/api/auth/") &&
     path !== "/api/security" &&
-    !["GET", "HEAD", "OPTIONS"].includes(request.method)
+    !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
+    !isLocalContentPreview(request)
   ) {
     const action =
       path.includes("/media") || path.endsWith("/avatar")

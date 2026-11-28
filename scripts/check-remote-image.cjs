@@ -51,7 +51,9 @@ function load(file) {
                     ? Buffer.from("<html>test</html>")
                     : png,
               ]);
-              r.headers = {};
+              r.headers = {
+                "content-type": mode === "html" ? "text/html; charset=utf-8" : "image/png",
+              };
               r.statusCode = 200;
               if (mode === "redirect") {
                 r.statusCode = 302;
@@ -113,6 +115,21 @@ function load(file) {
     mode = testMode;
     await assert.rejects(remote.fetchRemoteImage("https://public.example/a.png", signal));
   }
+  mode = "html";
+  const page = await remote.fetchRemoteResource("https://public.example/news", signal, {
+    maxBytes: 1024,
+    accept: "text/html",
+    contentTypes: ["text/html"],
+  });
+  assert.equal(page.bytes.toString(), "<html>test</html>");
+  mode = "image";
+  await assert.rejects(
+    remote.fetchRemoteResource("https://public.example/news", signal, {
+      maxBytes: 1024,
+      accept: "text/html",
+      contentTypes: ["text/html"],
+    }),
+  );
   const abort = new AbortController();
   abort.abort();
   const cancelled = calls;

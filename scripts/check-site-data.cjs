@@ -857,7 +857,7 @@ async function main() {
   );
   assert.ok(!hiddenSocialFooter.includes('aria-label="Discord"'));
   const NewsClient = load("app/news/news-client.tsx").default;
-  for (const count of [0, 20, 21, 45]) {
+  for (const count of [0, 10, 11, 45]) {
     const forum = renderToString(
       React.createElement(
         SiteDataProvider,
@@ -874,13 +874,13 @@ async function main() {
         React.createElement(NewsClient),
       ),
     );
-    assert.equal((forum.match(/class="forum-news-card"/g) || []).length, Math.min(20, count));
-    assert.equal(forum.includes('class="news-pagination"'), count > 20);
+    assert.equal((forum.match(/class="forum-news-card"/g) || []).length, Math.min(10, count));
+    assert.equal(forum.includes('class="news-pagination"'), count > 10);
     assert.ok(
-      !forum.includes('href="/news/page-story-21"'),
+      !forum.includes('href="/news/page-story-11"'),
       "Later stories belong on the next page",
     );
-    if (count > 20) assert.ok(forum.replace(/<!--.*?-->/g, "").includes("1–20 / " + count));
+    if (count > 10) assert.ok(forum.replace(/<!--.*?-->/g, "").includes("1–10 / " + count));
   }
   function Probe() {
     const copy = usePageCopy("home", { title: "Fallback heading" }, "en");

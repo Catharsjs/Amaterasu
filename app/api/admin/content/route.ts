@@ -230,6 +230,8 @@ async function mutate(request: Request, remove: boolean) {
         delete newsData.publicationDate;
         const values = {
           ...newsData,
+          sourceUrl: String(inputData.sourceUrl ?? previous?.sourceUrl ?? ""),
+          sourceName: String(inputData.sourceName ?? previous?.sourceName ?? ""),
           slug: previous?.slug || `news-${randomUUID()}`,
           category: String(data.category || previous?.category || "amaterasu"),
           excerptUk: String(data.excerptUk || ""),

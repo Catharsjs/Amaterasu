@@ -172,6 +172,8 @@ export const newsPosts = pgTable(
     excerptEn: text("excerpt_en").notNull().default(""),
     bodyUk: text("body_uk").notNull().default(""),
     bodyEn: text("body_en").notNull().default(""),
+    translationSourceHash: text("translation_source_hash").notNull().default(""),
+    translationResultHash: text("translation_result_hash").notNull().default(""),
     imageUrl: text("image_url").notNull().default(""),
     sourceUrl: text("source_url").notNull().default(""),
     sourceName: text("source_name").notNull().default(""),

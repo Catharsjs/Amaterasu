@@ -16,6 +16,7 @@ export const authLimits = {
   mfa: { ip: 15, email: 10 },
   api: { ip: 120, email: 60 },
   upload: { ip: 20, email: 10 },
+  "news-import": { ip: 30, email: 15 },
   integration: { ip: 30, email: 15 },
   analytics: { ip: 120, email: 120 },
 } as const;

@@ -42,6 +42,8 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
       { ...f("excerptUk", "Короткий опис", "textarea"), maxLength: 220 },
       f("bodyUk", "Опис новини", "textarea", true),
       f("bodyEn", "Опис новини EN", "textarea"),
+      { ...f("sourceUrl", "Посилання на джерело", "url"), maxLength: 4096 },
+      { ...f("sourceName", "Назва джерела"), maxLength: 200 },
     ],
   },
   sponsors: {

@@ -25,6 +25,9 @@ COPY --from=builder /app/scripts/check-production-config.mjs ./scripts/check-pro
 COPY --from=builder /app/scripts/security-monitor.mjs ./scripts/security-monitor.mjs
 COPY --from=builder /app/scripts/audit-retention.mjs ./scripts/audit-retention.mjs
 COPY --from=builder /app/scripts/audit-retention-policy.mjs ./scripts/audit-retention-policy.mjs
+COPY --from=builder /app/scripts/news-translation.mjs ./scripts/news-translation.mjs
+COPY --from=builder /app/scripts/news-translation-store.mjs ./scripts/news-translation-store.mjs
+COPY --from=builder /app/scripts/translate-news.mjs ./scripts/translate-news.mjs
 
 RUN mkdir -p /app/data/uploads && chown -R node:node /app
 USER node

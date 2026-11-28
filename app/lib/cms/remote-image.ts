@@ -34,7 +34,16 @@ export function remoteImageUrl(value: string) {
   return url;
 }
 
-export async function fetchRemoteImage(value: string, parentSignal: AbortSignal) {
+export async function fetchRemoteResource(
+  value: string,
+  parentSignal: AbortSignal,
+  options: {
+    maxBytes: number;
+    accept: string;
+    contentTypes?: string[];
+    acceptLanguage?: string;
+  },
+) {
   const signal = AbortSignal.any([parentSignal, AbortSignal.timeout(20000)]);
   let url = remoteImageUrl(value);
   for (let redirects = 0; redirects <= 3; redirects++) {
@@ -54,7 +63,11 @@ export async function fetchRemoteImage(value: string, parentSignal: AbortSignal)
           family: 4,
           signal,
           lookup: (_host, _options, done) => done(null, addresses.address, 4),
-          headers: { Accept: "image/*", "Accept-Encoding": "identity" },
+          headers: {
+            Accept: options.accept,
+            "Accept-Encoding": "identity",
+            ...(options.acceptLanguage ? { "Accept-Language": options.acceptLanguage } : {}),
+          },
         },
         resolve,
       );
@@ -70,7 +83,11 @@ export async function fetchRemoteImage(value: string, parentSignal: AbortSignal)
     }
     if (
       response.statusCode !== 200 ||
-      Number(response.headers["content-length"]) > newsImageLimit
+      Number(response.headers["content-length"]) > options.maxBytes ||
+      (options.contentTypes &&
+        !options.contentTypes.includes(
+          (response.headers["content-type"] || "").split(";")[0].trim().toLowerCase(),
+        ))
     ) {
       response.destroy();
       throw new Error("Response");
@@ -80,28 +97,41 @@ export async function fetchRemoteImage(value: string, parentSignal: AbortSignal)
     for await (const chunk of response) {
       const bytes = Buffer.from(chunk);
       size += bytes.length;
-      if (size > newsImageLimit) {
+      if (size > options.maxBytes) {
         response.destroy();
         throw new Error("Size");
       }
       chunks.push(bytes);
     }
     const bytes = Buffer.concat(chunks);
-    // Never return HTML or active SVG content through the authenticated proxy.
-    const type = bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-      ? "image/png"
-      : bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
-        ? "image/jpeg"
-        : bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP"
-          ? "image/webp"
-          : /^GIF8[79]a$/.test(bytes.toString("ascii", 0, 6))
-            ? "image/gif"
-            : bytes.toString("ascii", 4, 8) === "ftyp" &&
-                ["avif", "avis"].includes(bytes.toString("ascii", 8, 12))
-              ? "image/avif"
-              : null;
-    if (!type) throw new Error("Image");
-    return { bytes, type };
+    return {
+      bytes,
+      url: url.href,
+      contentType: response.headers["content-type"] || "",
+      encoding: response.headers["content-encoding"] || "",
+    };
   }
   throw new Error("Redirect");
+}
+
+export async function fetchRemoteImage(value: string, parentSignal: AbortSignal) {
+  const { bytes } = await fetchRemoteResource(value, parentSignal, {
+    maxBytes: newsImageLimit,
+    accept: "image/*",
+  });
+  // Never return HTML or active SVG content through the authenticated proxy.
+  const type = bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    ? "image/png"
+    : bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
+      ? "image/jpeg"
+      : bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP"
+        ? "image/webp"
+        : /^GIF8[79]a$/.test(bytes.toString("ascii", 0, 6))
+          ? "image/gif"
+          : bytes.toString("ascii", 4, 8) === "ftyp" &&
+              ["avif", "avis"].includes(bytes.toString("ascii", 8, 12))
+            ? "image/avif"
+            : null;
+  if (!type) throw new Error("Image");
+  return { bytes, type };
 }

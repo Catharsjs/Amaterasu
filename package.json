@@ -13,7 +13,7 @@
     "lint": "eslint . --ignore-pattern .next",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node scripts/check-security-controls.cjs && node scripts/check-news-upload.cjs && node scripts/check-remote-image.cjs && node scripts/check-auth-security.cjs && node scripts/check-auth-rate-limits.cjs && node scripts/check-passwords.cjs && node scripts/check-content-editor.cjs && node scripts/check-email.cjs && node scripts/check-site-data.cjs && node scripts/check-navigation-scroll.cjs && node scripts/check-event-registration.cjs && node scripts/check-analytics.cjs",
+    "test": "node scripts/check-security-controls.cjs && node scripts/check-news-upload.cjs && node scripts/check-remote-image.cjs && node scripts/check-news-import.cjs && node scripts/check-news-translation.mjs && node scripts/check-auth-security.cjs && node scripts/check-auth-rate-limits.cjs && node scripts/check-passwords.cjs && node scripts/check-content-editor.cjs && node scripts/check-email.cjs && node scripts/check-site-data.cjs && node scripts/check-navigation-scroll.cjs && node scripts/check-event-registration.cjs && node scripts/check-analytics.cjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrate.mjs",
     "dev:services": "docker compose -f docker-compose.dev.yml up -d",
@@ -21,6 +21,7 @@
     "dev:services:logs": "docker compose -f docker-compose.dev.yml logs -f",
     "docker:start": "node scripts/check-production-config.mjs && node server.js",
     "audit:cleanup": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/audit-retention.mjs",
+    "news:translate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/translate-news.mjs",
     "security:config": "node scripts/check-production-config.mjs"
   },
   "dependencies": {
@@ -28,6 +29,7 @@
     "drizzle-orm": "0.45.2",
     "next": "16.4.5",
     "nodemailer": "10.4.0",
+    "parse5": "^8.1.1",
     "postgres": "^3.4.7",
     "react": "19.2.6",
     "react-dom": "19.2.6"

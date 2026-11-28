@@ -4,6 +4,49 @@ import { useLanguage, type Lang } from "../use-language";
 
 // Interface copy only. Never pass record values or editor content to this function.
 const english: Record<string, string> = {
+  "Новину автоматично перекладено українською. Перевірте переклад перед публікацією.":
+    "This article was automatically translated into Ukrainian. Review the translation before publishing.",
+  "Автопереклад не налаштовано. Додайте DEEPL_API_KEY на сервері. Показано оригінал.":
+    "Automatic translation is not configured. Set DEEPL_API_KEY on the server. Showing the original.",
+  "Не вдалося перекласти новину українською. Перевірте ключ і ліміт DeepL. Показано оригінал.":
+    "Could not translate this article into Ukrainian. Check the DeepL key and quota. Showing the original.",
+  Імпорт: "Import",
+  "Скопіюйте потрібний вміст у редактор вручну.":
+    "Copy the content you need into the editor manually.",
+  "Повний текст не знайдено у доступних даних сторінки.":
+    "Full text was not found in the available page data.",
+  Джерело: "Source",
+  "Імпорт новини": "Import news",
+  Відео: "Video",
+  Зображення: "Image",
+  "Імпорт новини за посиланням": "Import news from URL",
+  "Вкажіть HTTPS-посилання на новину.": "Enter an HTTPS news URL.",
+  "Отримання…": "Fetching…",
+  "Отримати дані": "Fetch details",
+  "Не вдалося отримати новину.": "Could not fetch this news article.",
+  "Не вдалося отримати новину. Перевірте посилання або спробуйте інше джерело.":
+    "Could not fetch this news article. Check the URL or try another source.",
+  "На сторінці не знайдено даних для імпорту новини.": "No news metadata was found on this page.",
+  "Дані перенесено в редактор. Перевірте їх перед збереженням.":
+    "Details added to the editor. Review them before saving.",
+  "Цю новину вже імпортовано.": "This article has already been imported.",
+  "Відкрити редактор": "Open editor",
+  "Дата джерела:": "Source date:",
+  "Мова джерела:": "Source language:",
+  "Оберіть поля для перенесення. Обрані заповнені поля буде замінено. Текст імпортується без перекладу.":
+    "Choose which fields to import. Existing values in selected fields will be replaced. Text is imported without translation.",
+  "Текст новини": "Article text",
+  "Переглянути текст": "Preview text",
+  "Повний текст не знайдено. В опис можна перенести короткий опис джерела.":
+    "Full text was not found. You can use the source description as the article text.",
+  "Додати джерело": "Include source",
+  Обкладинка: "Cover image",
+  "Попередній перегляд обкладинки": "Cover preview",
+  "Перенести в редактор": "Apply to editor",
+  "У новині вже є максимальна кількість блоків.":
+    "The article already has the maximum number of blocks.",
+  "Посилання на джерело": "Source URL",
+  "Назва джерела": "Source name",
   "Обрізати зображення": "Crop image",
   "Зображення новини": "News image",
   "Не вдалося відкрити зображення для обрізання. Перевірте посилання та розмір файлу (до 10 МБ).":

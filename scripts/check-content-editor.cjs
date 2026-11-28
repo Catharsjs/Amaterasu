@@ -1963,7 +1963,11 @@ for (const key of ["name", "url", "imageUrl", "descriptionUk"]) {
   complete.data[key] = "";
   assert.ok(model.recordIssues(complete).length > 0);
 }
-assert.equal(config.collections.news.fields.length, 8);
+assert.equal(config.collections.news.fields.find((field) => field.key === "sourceUrl").type, "url");
+assert.equal(
+  config.collections.news.fields.find((field) => field.key === "sourceName").required,
+  false,
+);
 
 (async () => {
   const api = load("app/api/admin/content/route.ts");
@@ -4595,7 +4599,7 @@ assert.equal(config.collections.news.fields.length, 8);
     };
     let singleTabTree = Admin(singleTabProps);
     const tabs = all(singleTabTree, (node) => node.props.role === "tab");
-    assert.equal(tabs.length, section === "sponsors" ? 1 : 2);
+    assert.equal(tabs.length, section === "sponsors" ? 1 : section === "news" ? 3 : 2);
     tabs[0].props.onClick();
     cursor = 0;
     singleTabTree = Admin(singleTabProps);
@@ -4617,6 +4621,21 @@ assert.equal(config.collections.news.fields.length, 8);
     );
     assert.equal(all(singleTabTree, (node) => node.props.className === "cms-actions").length, 1);
     if (section === "news") {
+      const importPanel = () =>
+        all(singleTabTree, (node) => node.props.id === "news-editor-panel-import")[0];
+      const importer = all(
+        importPanel(),
+        (node) => node.type === load("app/admin/news-import.tsx").NewsImport,
+      )[0];
+      assert.ok(importer, "News import has its own panel");
+      assert.equal(importer.props.onChange, undefined, "Import cannot modify the edited news");
+      all(singleTabTree, (node) => node.props.id === "news-editor-tab-import")[0].props.onClick();
+      cursor = 0;
+      singleTabTree = Admin(singleTabProps);
+      assert.equal(importPanel().props.hidden, false);
+      all(singleTabTree, (node) => node.props.id === "news-editor-tab-general")[0].props.onClick();
+      cursor = 0;
+      singleTabTree = Admin(singleTabProps);
       const general = () =>
         all(singleTabTree, (node) => node.props.id === "news-editor-panel-general")[0];
       const blocks = () =>
@@ -4894,7 +4913,13 @@ assert.equal(config.collections.news.fields.length, 8);
     "PASS: members show an empty state without demo users, distinguish empty searches and render real registered users.",
   );
   authIdentity = { email: "admin@example.com", role: "admin" };
-  previousNews = { id: 1, slug: "old-news", publishedAt: new Date("2026-10-01T10:00:00Z") };
+  previousNews = {
+    id: 1,
+    slug: "old-news",
+    publishedAt: new Date("2026-10-01T10:00:00Z"),
+    sourceUrl: "https://news.example/original",
+    sourceName: "Original source",
+  };
   const newsData = { titleUk: "Backdated news", bodyUk: "Body", imageUrl: "/assets/test.jpg" };
   assert.equal(
     (await api.POST(request("news", { ...newsData, publicationDate: "2020-02-29" }, true, 1)))
@@ -4903,6 +4928,30 @@ assert.equal(config.collections.news.fields.length, 8);
   );
   assert.equal(writes.at(-1).values.publishedAt.toISOString(), "2020-02-29T00:00:00.000Z");
   assert.equal(Object.hasOwn(writes.at(-1).values, "publicationDate"), false);
+  assert.equal(
+    writes.at(-1).values.sourceUrl,
+    previousNews.sourceUrl,
+    "Editing an existing article preserves attribution",
+  );
+  assert.equal(
+    (
+      await api.POST(
+        request(
+          "news",
+          {
+            ...newsData,
+            sourceUrl: "https://news.example/imported",
+            sourceName: "Imported source",
+          },
+          true,
+          1,
+        ),
+      )
+    ).status,
+    200,
+  );
+  assert.equal(writes.at(-1).values.sourceUrl, "https://news.example/imported");
+  assert.equal(writes.at(-1).values.sourceName, "Imported source");
   for (const publicationDate of ["2025-02-29", "2020-13-01", "yesterday"])
     assert.equal(
       (await api.POST(request("news", { ...newsData, publicationDate }, true, 1))).status,
