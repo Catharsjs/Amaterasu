@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactEventHandler } from "react";
 import { observeVideoVisibility } from "./video-visibility";
+import { newsVideoPlaybackUrl } from "../lib/cms/news-media";
 
 export function NewsVideo({
   src,
@@ -51,7 +52,7 @@ export function NewsVideo({
   return (
     <video
       ref={ref}
-      src={src}
+      src={newsVideoPlaybackUrl(src)}
       width={width}
       height={height}
       className={allowSeeking ? undefined : "news-video-passive"}

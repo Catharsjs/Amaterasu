@@ -5,7 +5,8 @@ import {
   NewsUploadError,
   readUploadDimensions,
   readPreviewImage,
-  uploadNewsMedia,
+  uploadAndVerifyNewsMedia,
+  type NewsUploadProgress,
 } from "./news-upload";
 import Image from "next/image";
 import { NewsEmbeddedVideo } from "../news/news-embedded-video";
@@ -17,6 +18,7 @@ import {
   newsVideoTypes,
   newsImageLimit,
   newsVideoLimit,
+  newsVideoPlaybackUrl,
 } from "../lib/cms/news-media";
 import { NewsDescriptionEditor } from "./text-editor";
 import {
@@ -66,6 +68,7 @@ export function NewsBlockEditor({
   const [localPreviews, setLocalPreviews] = useState<
     Record<string, { url: string; mediaType: "image" | "video" }>
   >({});
+  const [uploadProgress, setUploadProgress] = useState<NewsUploadProgress | null>(null);
   const previewUrls = useRef(new Set<string>());
   const uploadController = useRef<AbortController | null>(null);
   const latestValue = useRef(value);
@@ -172,6 +175,7 @@ export function NewsBlockEditor({
     }
     onBusy(true);
     setUploadingId(blockId);
+    setUploadProgress({ phase: "preparing", percent: null });
     const controller = new AbortController();
     uploadController.current = controller;
     let url = "";
@@ -195,7 +199,8 @@ export function NewsBlockEditor({
         );
       let imageUrl: string;
       if (preview) imageUrl = video ? url : await readPreviewImage(file, controller.signal);
-      else imageUrl = await uploadNewsMedia(file, controller.signal, () => {});
+      else
+        imageUrl = await uploadAndVerifyNewsMedia(file, size, controller.signal, setUploadProgress);
       if (controller.signal.aborted) throw new NewsUploadError("cancelled");
       const current = readNewsDocument(latestValue.current);
       if (!current.blocks.some((block) => block.id === blockId)) return;
@@ -217,10 +222,14 @@ export function NewsBlockEditor({
       );
       // Keep large preview videos as object URLs instead of serializing 65+ MB into drafts.
       if (preview && video) previewUrls.current.delete(url);
+      if (!preview) clearLocalPreview(blockId);
     } catch (reason) {
       clearLocalPreview(blockId);
       if (reason instanceof NewsUploadError) {
         const messages = {
+          playback: uk
+            ? "Файл передано, але серверна копія не відтворюється. Спробуйте завантажити його повторно."
+            : "The file was transferred, but the stored copy cannot be played. Try uploading it again.",
           cancelled: uk
             ? "Завантаження скасовано. Можна вибрати файл повторно."
             : "Upload cancelled. You can choose the file again.",
@@ -249,11 +258,11 @@ export function NewsBlockEditor({
             ? "Сервер не підтвердив збереження файлу. Повторіть завантаження."
             : "The server did not confirm saving the file. Try again.",
         };
-        setError(
+        const message =
           reason.code === "response" && reason.message !== reason.code
             ? reason.message
-            : messages[reason.code],
-        );
+            : messages[reason.code];
+        setError(reason.status ? `${message} (HTTP ${reason.status})` : message);
       } else
         setError(
           reason instanceof Error
@@ -265,6 +274,7 @@ export function NewsBlockEditor({
     } finally {
       uploadController.current = null;
       setUploadingId(null);
+      setUploadProgress(null);
       onBusy(false);
     }
   };
@@ -423,6 +433,27 @@ export function NewsBlockEditor({
                       </label>
                     </div>
                     <div className="cms-image-frame-stage">
+                      {uploadingId === block.id && uploadProgress && (
+                        <progress
+                          className="cms-news-upload-progress"
+                          max={100}
+                          value={uploadProgress.percent ?? undefined}
+                          aria-label={
+                            uploadProgress.phase === "verifying"
+                              ? uk
+                                ? "Перевірка файлу на сервері"
+                                : "Verifying the stored file"
+                              : uk
+                                ? "Завантаження файлу"
+                                : "Uploading file"
+                          }
+                          aria-valuetext={
+                            uploadProgress.percent === null
+                              ? undefined
+                              : `${uploadProgress.percent}%`
+                          }
+                        />
+                      )}
                       <div className="cms-selected-image cms-image-frame cms-news-block-image-frame">
                         {newsMediaSource(block.imageUrl, block.mediaType === "video", true) ? (
                           block.mediaType === "video" && newsVideoLink(block.imageUrl)?.embed ? (
@@ -435,13 +466,14 @@ export function NewsBlockEditor({
                             />
                           ) : block.mediaType === "video" ? (
                             <video
-                              src={block.imageUrl}
+                              src={newsVideoPlaybackUrl(block.imageUrl)}
                               width={block.width || 800}
                               height={block.height || 450}
                               controls
                               playsInline
                               preload="metadata"
                               onLoadedMetadata={(event) => {
+                                if (local) return;
                                 const video = event.currentTarget;
                                 if (
                                   validNewsVideoSize(video.videoWidth, video.videoHeight) &&
@@ -476,6 +508,7 @@ export function NewsBlockEditor({
                               height={block.height || 600}
                               unoptimized
                               onLoad={(event) => {
+                                if (local) return;
                                 const image = event.currentTarget;
                                 if (validNewsImageSize(image.naturalWidth, image.naturalHeight)) {
                                   if (
@@ -523,12 +556,19 @@ export function NewsBlockEditor({
                       <button
                         type="button"
                         disabled={disabled || Boolean(uploadingId)}
+                        aria-busy={uploadingId === block.id}
                         onClick={() => {
                           target.current = block.id;
                           fileInput.current?.click();
                         }}
                       >
-                        {uk ? "Завантажити зображення / відео" : "Upload image / video"}
+                        {uploadingId === block.id
+                          ? uk
+                            ? "Завантаження та перевірка…"
+                            : "Uploading and verifying…"
+                          : uk
+                            ? "Завантажити зображення / відео"
+                            : "Upload image / video"}
                       </button>
                       <button
                         type="button"

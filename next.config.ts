@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
-  // Proxy buffers multipart bodies before route parsing; keep room for a 50 MiB video.
+  // Budget for multipart routes still passing through Proxy. News media bypasses it.
   experimental: { proxyClientMaxBodySize: 54 * 1024 * 1024 },
   async headers() {
     return [

@@ -1,9 +1,7 @@
-import { readMultipartBody, RequestBodyError } from "../../../lib/request-body";
+import { readMultipartBody, readRequestBytes, RequestBodyError } from "../../../lib/request-body";
 import { requireAdminSecurity } from "../../../lib/auth";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
-import { mkdir, writeFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
-import path from "node:path";
+import { storeMedia } from "../../../lib/cms/media-storage";
 import { getCurrentUser } from "../../../lib/auth";
 import { isOwner, effectiveRole, canManageSection } from "../../../lib/access";
 import { canManageContent } from "../../../lib/cms/config";
@@ -12,7 +10,14 @@ import { validNewsImageSize } from "../../../lib/cms/news-blocks";
 import { imageDimensions } from "../../../lib/cms/image-dimensions";
 import { newsVideoTypes, newsVideoLimit } from "../../../lib/cms/news-media";
 import { mediaUploadBodyTimeoutMs } from "../../../lib/upload-policy";
+import { limitApiRequest } from "../../../lib/auth-request";
 export async function POST(request: Request) {
+  const response = await uploadMedia(request);
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
+}
+
+async function uploadMedia(request: Request) {
   const security = await requireAdminSecurity();
   if (security) return security;
   if (!hasValidRequestOrigin(request))
@@ -20,9 +25,36 @@ export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user || !canManageContent(user, isOwner(user.email)))
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+  // This route bypasses Next Proxy's body buffering, so enforce its own budget.
+  const blocked = await limitApiRequest(request, "upload");
+  if (blocked) return blocked;
+  const startedAt = Date.now();
+  const contentLength = request.headers.get("content-length");
+  console.info("Media upload received", {
+    contentLength: contentLength === null ? undefined : Number(contentLength),
+  });
   try {
-    const form = await readMultipartBody(request, 53477376, mediaUploadBodyTimeoutMs),
-      file = form.get("file"),
+    const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    const binaryVideo = contentType && newsVideoTypes.includes(contentType);
+    if (binaryVideo && request.headers.get("x-upload-purpose") !== "news-block")
+      return new Response(null, { status: 400 });
+    // Videos arrive as binary, avoiding multipart parsing and proxy body copies.
+    // Keep multipart for existing image/SVG callers.
+    const form = binaryVideo
+      ? new FormData()
+      : await readMultipartBody(request, 53477376, mediaUploadBodyTimeoutMs);
+    if (binaryVideo) {
+      if (!canManageSection(effectiveRole(user.email, user.role), "news"))
+        return new Response(null, { status: 403 });
+      const bytes = await readRequestBytes(request, newsVideoLimit, mediaUploadBodyTimeoutMs);
+      if (request.signal.aborted) throw new RequestBodyError(408);
+      const declaredSize = request.headers.get("content-length");
+      if (declaredSize !== null && Number(declaredSize) !== bytes.byteLength)
+        throw new RequestBodyError(400);
+      form.set("purpose", "news-block");
+      form.set("file", new File([bytes], "video", { type: contentType }));
+    }
+    const file = form.get("file"),
       social = form.get("purpose") === "social",
       newsBlock = form.get("purpose") === "news-block",
       video = file instanceof File && newsBlock && newsVideoTypes.includes(file.type);
@@ -58,11 +90,7 @@ export async function POST(request: Request) {
           { status: 400 },
         );
       }
-      const name = `${randomUUID()}.svg`,
-        root = path.join(process.cwd(), "data", "uploads", "content");
-      await mkdir(root, { recursive: true });
-      await writeFile(path.join(root, name), svg, { flag: "wx" });
-      return Response.json({ url: `/api/media/${name}` });
+      return Response.json({ url: await storeMedia(svg, "svg") });
     }
     const b = Buffer.from(await file.arrayBuffer());
     if (video) {
@@ -79,11 +107,10 @@ export async function POST(request: Request) {
           { error: "Некоректний формат відео. Оберіть MP4 або WebM." },
           { status: 400 },
         );
-      const name = `${randomUUID()}.${mp4 ? "mp4" : "webm"}`;
-      const root = path.join(process.cwd(), "data", "uploads", "content");
-      await mkdir(root, { recursive: true });
-      await writeFile(path.join(root, name), b, { flag: "wx" });
-      return Response.json({ url: `/api/media/${name}` });
+      if (request.signal.aborted) throw new RequestBodyError(408);
+      const url = await storeMedia(b, mp4 ? "mp4" : "webm");
+      console.info("Media upload stored", { bytes: b.length, elapsedMs: Date.now() - startedAt });
+      return Response.json({ url });
     }
     const ext =
       file.type === "image/png" &&
@@ -107,14 +134,16 @@ export async function POST(request: Request) {
           { status: 400 },
         );
     }
-    const name = `${randomUUID()}.${ext}`,
-      root = path.join(process.cwd(), "data", "uploads", "content");
-    await mkdir(root, { recursive: true });
-    await writeFile(path.join(root, name), b, { flag: "wx" });
-    return Response.json({ url: `/api/media/${name}` });
+    return Response.json({ url: await storeMedia(b, ext) });
   } catch (error) {
+    const code =
+      error && typeof error === "object" && "code" in error ? String(error.code) : undefined;
+    console.error("Media upload failed", {
+      status: error instanceof RequestBodyError ? error.status : 500,
+      code: code && /^[A-Z0-9_]{1,40}$/.test(code) ? code : undefined,
+      elapsedMs: Date.now() - startedAt,
+    });
     if (error instanceof RequestBodyError) return error.response();
-    console.error(error);
     return Response.json({ error: "Не вдалося завантажити файл." }, { status: 500 });
   }
 }

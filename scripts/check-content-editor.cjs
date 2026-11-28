@@ -34,6 +34,8 @@ const pushAdmin = (url) => {
 };
 let interfaceLanguage = "uk";
 let authIdentity = { email: "test@example.com", role: "admin" };
+let uploadBlocked = false;
+let failMediaRename = false;
 const testEnvironment = {};
 const fakeUsers = {
   id: "id",
@@ -266,9 +268,16 @@ function load(file) {
           if (!mediaFiles.has(filename)) throw new Error("ENOENT");
           return mediaFiles.get(filename);
         },
-        rename: async () => {},
+        rename: async (from, to) => {
+          if (failMediaRename && from.endsWith(".part")) throw new Error("Storage unavailable");
+          if (mediaFiles.has(from)) {
+            mediaFiles.set(to, mediaFiles.get(from));
+            mediaFiles.delete(from);
+          }
+        },
         unlink: async (filename) => {
-          removedAvatars.push(filename);
+          if (!filename.endsWith(".part")) removedAvatars.push(filename);
+          mediaFiles.delete(filename);
         },
         writeFile: async (filename, data) => {
           mediaWrites.push({ filename, size: data.length });
@@ -311,7 +320,10 @@ function load(file) {
       return { getCurrentUser: async () => authIdentity, requireAdminSecurity: async () => null };
     if (name.endsWith("/lib/password-policy")) return { assertNewPassword: async () => {} };
     if (name.endsWith("/lib/auth-request"))
-      return { prepareAuthRequest: (request) => request.json() };
+      return {
+        prepareAuthRequest: (request) => request.json(),
+        limitApiRequest: async () => (uploadBlocked ? new Response(null, { status: 429 }) : null),
+      };
     if (name.endsWith("/db")) return { getDb: () => fakeDb };
     if (name.endsWith("/db/schema"))
       return {
@@ -367,6 +379,7 @@ function load(file) {
       CustomEvent,
       AbortController,
       File,
+      FormData,
       Buffer,
       fetch: (...args) => testFetch(...args),
       sessionStorage: {
@@ -4746,6 +4759,58 @@ assert.equal(config.collections.news.fields.length, 8);
   const largeUpload = await mediaApi.POST(videoRequest(largeVideo, "video/mp4"));
   assert.equal(largeUpload.status, 200);
   assert.equal(mediaWrites.at(-1).size, largeVideo.byteLength);
+  const binaryRequest = (bytes, headers = {}) =>
+    new Request("http://app:3000/api/admin/media", {
+      method: "POST",
+      headers: {
+        Origin: publicOrigin,
+        "Content-Type": "video/mp4",
+        "X-Upload-Purpose": "news-block",
+        ...headers,
+      },
+      body: bytes,
+    });
+  const binaryUpload = await mediaApi.POST(binaryRequest(largeVideo));
+  assert.equal(binaryUpload.status, 200);
+  assert.equal(binaryUpload.headers.get("Cache-Control"), "private, no-store");
+  const binaryUrl = (await binaryUpload.json()).url;
+  assert.deepEqual(
+    mediaFiles.get(path.join("/test", "data", "uploads", "content", binaryUrl.split("/").at(-1))),
+    largeVideo,
+  );
+  const writtenBefore = mediaWrites.length;
+  assert.equal(
+    (
+      await mediaApi.POST(
+        binaryRequest(largeVideo, { "Content-Length": String(largeVideo.length + 1) }),
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await mediaApi.POST(binaryRequest(largeVideo, { "Content-Length": String(51 * 1024 * 1024) })))
+      .status,
+    413,
+  );
+  assert.equal(
+    (await mediaApi.POST(binaryRequest(largeVideo, { "X-Upload-Purpose": "social" }))).status,
+    400,
+  );
+  uploadBlocked = true;
+  assert.equal((await mediaApi.POST(binaryRequest(largeVideo))).status, 429);
+  uploadBlocked = false;
+  assert.equal(mediaWrites.length, writtenBefore, "Rejected binary uploads must not write files");
+  assert.ok(
+    [...mediaFiles.keys()].every((filename) => !filename.endsWith(".part")),
+    "No temporary file remains after storage",
+  );
+  failMediaRename = true;
+  assert.equal((await mediaApi.POST(binaryRequest(largeVideo))).status, 500);
+  failMediaRename = false;
+  assert.ok(
+    [...mediaFiles.keys()].every((filename) => !filename.endsWith(".part")),
+    "Failed storage removes the temporary file",
+  );
   console.log("PASS: full 49 MiB video reaches media storage without truncation.");
 })().catch((error) => {
   console.error(error);
