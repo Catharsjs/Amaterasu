@@ -2,7 +2,7 @@ import { safeUrl } from "./config";
 
 export const newsImageTypes = ["image/jpeg", "image/png", "image/webp"];
 export const newsVideoTypes = ["video/mp4", "video/webm"];
-export const newsImageLimit = 5 * 1024 * 1024;
+export const newsImageLimit = 10 * 1024 * 1024;
 export const newsVideoLimit = 50 * 1024 * 1024;
 
 // Use a new cache key for existing uploads previously served without a length.

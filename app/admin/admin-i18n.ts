@@ -425,7 +425,7 @@ const english: Record<string, string> = {
   "Збережено. Оновіть сторінку сайту, щоб побачити зміни.":
     "Saved. Refresh the website to see the changes.",
   "Помилка збереження.": "Could not save.",
-  "Оберіть JPG, PNG або WebP до 5 МБ.": "Choose a JPG, PNG or WebP file up to 5 MB.",
+  "Оберіть JPG, PNG або WebP до 10 МБ.": "Choose a JPG, PNG or WebP file up to 10 MB.",
   "Не вдалося прочитати фото.": "Could not read the image.",
   "Не вдалося відкрити файл.": "Could not open the file.",
   "Фото завантажено. Збережіть матеріал.": "Image uploaded. Save the content.",

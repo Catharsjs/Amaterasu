@@ -8,7 +8,7 @@ import { canManageContent } from "../../../lib/cms/config";
 import { validateSocialSvg } from "../../../lib/cms/social-svg";
 import { validNewsImageSize } from "../../../lib/cms/news-blocks";
 import { imageDimensions } from "../../../lib/cms/image-dimensions";
-import { newsVideoTypes, newsVideoLimit } from "../../../lib/cms/news-media";
+import { newsVideoTypes, newsVideoLimit, newsImageLimit } from "../../../lib/cms/news-media";
 import { mediaUploadBodyTimeoutMs } from "../../../lib/upload-policy";
 import { limitApiRequest } from "../../../lib/auth-request";
 export async function POST(request: Request) {
@@ -65,7 +65,7 @@ async function uploadMedia(request: Request) {
     if (
       !(file instanceof File) ||
       file.size < 12 ||
-      file.size > (video ? newsVideoLimit : 5 * 1024 * 1024)
+      file.size > (video ? newsVideoLimit : social ? 5 * 1024 * 1024 : newsImageLimit)
     )
       return Response.json(
         {
@@ -73,7 +73,7 @@ async function uploadMedia(request: Request) {
             ? "Оберіть SVG до 5 МБ."
             : video
               ? "Оберіть MP4 або WebM до 50 МБ."
-              : "Оберіть JPG, PNG або WebP до 5 МБ.",
+              : "Оберіть JPG, PNG або WebP до 10 МБ.",
         },
         { status: 400 },
       );

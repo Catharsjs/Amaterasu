@@ -3602,6 +3602,25 @@ assert.equal(config.collections.news.fields.length, 8);
     "Article images retain their original proportions",
   );
   const mediaReadApi = load("app/api/media/[file]/route.ts");
+  for (const [bytes, expectedStatus] of [
+    [8 * 1024 * 1024, 200],
+    [10 * 1024 * 1024, 200],
+    [10 * 1024 * 1024 + 1, 400],
+  ]) {
+    const padded = Buffer.alloc(bytes);
+    fs.readFileSync(path.resolve("public/assets/amaterasu-logo.png")).copy(padded);
+    const form = new FormData();
+    form.set("purpose", "news-block");
+    form.set("file", new File([padded], "large.png", { type: "image/png" }));
+    const result = await mediaApi.POST(
+      new Request("http://app:3000/api/admin/media", {
+        method: "POST",
+        headers: { Origin: publicOrigin },
+        body: form,
+      }),
+    );
+    assert.equal(result.status, expectedStatus, `Image byte limit: ${bytes}`);
+  }
   const videoRequest = (bytes, type, purpose = "news-block") => {
     const form = new FormData();
     form.set("purpose", purpose);

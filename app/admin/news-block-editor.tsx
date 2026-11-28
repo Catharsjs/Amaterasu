@@ -168,8 +168,8 @@ export function NewsBlockEditor({
     ) {
       setError(
         uk
-          ? "Оберіть JPG, PNG або WebP до 5 МБ чи MP4 або WebM до 50 МБ."
-          : "Choose JPG, PNG or WebP up to 5 MB, or MP4 or WebM up to 50 MB.",
+          ? "Оберіть JPG, PNG або WebP до 10 МБ чи MP4 або WebM до 50 МБ."
+          : "Choose JPG, PNG or WebP up to 10 MB, or MP4 or WebM up to 50 MB.",
       );
       return;
     }

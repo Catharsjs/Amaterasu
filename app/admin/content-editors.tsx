@@ -1,5 +1,6 @@
 "use client";
 import { profileLimits } from "../lib/auth-validation";
+import { newsImageLimit } from "../lib/cms/news-media";
 import { useAdminTranslation } from "./admin-i18n";
 import Image from "next/image";
 import { useRef, useState } from "react";
@@ -68,9 +69,9 @@ export function PhotoPicker({
     }
     if (
       !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-      file.size > 5 * 1024 * 1024
+      file.size > newsImageLimit
     ) {
-      onNotice("Оберіть JPG, PNG або WebP до 5 МБ.");
+      onNotice(t("Оберіть JPG, PNG або WebP до 10 МБ."));
       return;
     }
     onBusy(true);

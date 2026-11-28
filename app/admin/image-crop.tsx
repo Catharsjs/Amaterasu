@@ -2,6 +2,7 @@
 import { useAdminTranslation } from "./admin-i18n";
 import { useEffect, useRef, useState } from "react";
 import { partnerSliderSize } from "../lib/cms/partner-slider";
+import { newsImageLimit } from "../lib/cms/news-media";
 import Image from "next/image";
 import {
   initialCrop,
@@ -215,7 +216,7 @@ export function ImageCropper({
           0.9,
         ),
       );
-      if (blob.size > 5 * 1024 * 1024) throw new Error("Зображення завелике. Оберіть інший файл.");
+      if (blob.size > newsImageLimit) throw new Error("Зображення завелике. Оберіть інший файл.");
       await onApply(new File([blob], `${preset}.${config.transparent ? "png" : "jpg"}`, { type }));
       onClose();
     } catch (error) {
