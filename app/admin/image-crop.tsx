@@ -15,6 +15,7 @@ import {
   type Corner,
 } from "./crop-geometry";
 import type { PointerEvent, KeyboardEvent } from "react";
+import { lockDialogScroll } from "./dialog-scroll-lock";
 
 export const imagePresets = {
   news: {
@@ -49,6 +50,13 @@ export const imagePresets = {
     label: "Спільне фото переможців",
     transparent: false,
   },
+  content: {
+    width: 1920,
+    height: 1080,
+    ratio: "16:9",
+    label: "Зображення новини",
+    transparent: false,
+  },
 };
 export type ImagePreset = keyof typeof imagePresets;
 export function cropArea(
@@ -71,14 +79,20 @@ export function ImageCropper({
   preset,
   onApply,
   onClose,
+  outputSize,
 }: {
   image: HTMLImageElement;
   preset: ImagePreset;
   onApply: (file: File) => Promise<void>;
   onClose: () => void;
+  outputSize?: { width: number; height: number };
 }) {
   const { t } = useAdminTranslation();
-  const config = imagePresets[preset],
+  const config = {
+      ...imagePresets[preset],
+      ...outputSize,
+      ...(outputSize ? { ratio: `${outputSize.width}:${outputSize.height}` } : {}),
+    },
     width = image.naturalWidth,
     height = image.naturalHeight;
   const dialogRef = useRef<HTMLDialogElement>(null),
@@ -99,8 +113,7 @@ export function ImageCropper({
   const lowQuality = cropNeedsUpscale(rect, config.width, config.height);
   useEffect(() => {
     dialogRef.current?.showModal();
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlock = lockDialogScroll();
     const stage = surfaceRef.current;
     const observer = new ResizeObserver((entries) => {
       const box = entries[0]?.contentRect;
@@ -114,7 +127,7 @@ export function ImageCropper({
     if (stage) observer.observe(stage);
     return () => {
       observer.disconnect();
-      document.body.style.overflow = previousOverflow;
+      unlock();
     };
   }, []);
   const plane = fitImagePlane(width, height, surface.width, surface.height);
@@ -216,7 +229,8 @@ export function ImageCropper({
           0.9,
         ),
       );
-      if (blob.size > newsImageLimit) throw new Error("Зображення завелике. Оберіть інший файл.");
+      if (blob.size > newsImageLimit)
+        throw new Error(t("Файл завеликий. Максимальний розмір — 10 МБ."));
       await onApply(new File([blob], `${preset}.${config.transparent ? "png" : "jpg"}`, { type }));
       onClose();
     } catch (error) {

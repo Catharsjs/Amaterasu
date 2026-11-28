@@ -980,6 +980,26 @@
 .cms .cms-image-upload-slider {
   max-width: 600px;
 }
+.cms .cms-image-upload-social {
+  max-width: 180px;
+}
+.cms .cms-image-upload-shell .cms-image-frame:has(> img) {
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  background: none;
+}
+.cms .cms-image-upload-shell .cms-image-frame > img {
+  position: static;
+  inset: auto;
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  object-fit: contain;
+}
 .cms .cms-image-upload-shell .cms-image-frame-stage,
 .cms .cms-news-block-upload .cms-image-frame-stage {
   padding: 0;
@@ -995,8 +1015,14 @@
   margin: 0;
   padding: 0;
   grid-auto-flow: row;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0;
+}
+.cms .cms-image-upload-shell .cms-remove-image {
+  grid-column: 1 / -1;
+}
+.cms .cms-image-upload-social .cms-image-buttons {
+  grid-template-columns: minmax(0, 1fr);
 }
 .cms .cms-image-upload-shell .cms-image-buttons > .cms-pick-file,
 .cms .cms-news-block-upload .cms-news-block-image-source > button {

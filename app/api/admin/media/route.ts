@@ -62,11 +62,13 @@ async function uploadMedia(request: Request) {
       return Response.json({ error: "Доступ заборонено." }, { status: 403 });
     if (social && !canManageSection(effectiveRole(user.email, user.role), "settings"))
       return Response.json({ error: "Доступ заборонено." }, { status: 403 });
-    if (
-      !(file instanceof File) ||
-      file.size < 12 ||
-      file.size > (video ? newsVideoLimit : social ? 5 * 1024 * 1024 : newsImageLimit)
-    )
+    const limit = video ? newsVideoLimit : social ? 5 * 1024 * 1024 : newsImageLimit;
+    if (file instanceof File && file.size > limit)
+      return Response.json(
+        { error: `Файл завеликий. Максимальний розмір — ${limit / 1024 / 1024} МБ.` },
+        { status: 413 },
+      );
+    if (!(file instanceof File) || file.size < 12)
       return Response.json(
         {
           error: social

@@ -293,6 +293,7 @@ async function main() {
       ["admin/logs", ["GET"], 403],
       ["admin/content", ["GET", "POST", "DELETE"], 403],
       ["admin/media", ["POST"], 403],
+      ["admin/media/source", ["POST"], 403],
       ["admin/partner-slider", ["DELETE", "POST"], 403],
       ["admin/analytics", ["GET"], 403],
       ["admin/event-registrations", ["GET"], 403],

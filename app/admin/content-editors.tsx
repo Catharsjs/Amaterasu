@@ -3,10 +3,12 @@ import { profileLimits } from "../lib/auth-validation";
 import { newsImageLimit } from "../lib/cms/news-media";
 import { useAdminTranslation } from "./admin-i18n";
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { imageSource, readRoster, type Member } from "../lib/cms/content-model";
 import { ImageCropper, imagePresets, type ImagePreset } from "./image-crop";
 import { validateSocialSvg } from "../lib/cms/social-svg";
+import { ImageLinkDialog } from "./image-link-dialog";
+import { loadCropImage, releaseCropImage } from "./crop-source";
 
 export function PhotoPicker({
   label,
@@ -33,24 +35,56 @@ export function PhotoPicker({
 }) {
   const { t } = useAdminTranslation();
   const [cropImage, setCropImage] = useState<HTMLImageElement | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [fileError, setFileError] = useState("");
+  const [cropLoading, setCropLoading] = useState(false);
+  const cropRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => releaseCropImage(cropImage), [cropImage]);
+  useEffect(() => () => cropRequest.current?.abort(), []);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dimensions = imagePresets[preset];
-  async function openCrop(source: string) {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new globalThis.Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => resolve(img);
-      img.onerror = () =>
-        reject(
-          new Error(
-            "Не вдалося відкрити зображення. Для зовнішнього URL завантажте файл з комп’ютера.",
-          ),
+  async function openCrop(source: string, parentSignal?: AbortSignal) {
+    if (cropRequest.current) return;
+    const controller = new AbortController();
+    const signal = parentSignal
+      ? AbortSignal.any([controller.signal, parentSignal])
+      : controller.signal;
+    cropRequest.current = controller;
+    setCropLoading(true);
+    setFileError("");
+    try {
+      const image = await loadCropImage(source, signal);
+      if (signal.aborted) releaseCropImage(image);
+      else setCropImage(image);
+    } catch {
+      if (!signal.aborted) {
+        const message = t(
+          "Не вдалося відкрити зображення для обрізання. Перевірте посилання та розмір файлу (до 10 МБ).",
         );
-      img.src = source;
-    });
-    setCropImage(image);
+        setFileError(message);
+        onNotice(message);
+        if (parentSignal && !parentSignal.aborted) throw new Error(message);
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        cropRequest.current = null;
+        setCropLoading(false);
+      }
+    }
   }
   async function pick(file: File) {
+    setFileError("");
+    const limit = preset === "social" ? 5 * 1024 * 1024 : newsImageLimit;
+    if (file.size > limit) {
+      const message = t(
+        preset === "social"
+          ? "Файл завеликий. Максимальний розмір — 5 МБ."
+          : "Файл завеликий. Максимальний розмір — 10 МБ.",
+      );
+      setFileError(message);
+      onNotice(message);
+      return;
+    }
     if (preset === "social") {
       if (!/\.svg$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
         onNotice(t("Оберіть SVG до 5 МБ."));
@@ -121,7 +155,11 @@ export function PhotoPicker({
         <div className="cms-image-frame-stage">
           <div
             className={`cms-selected-image cms-image-frame cms-selected-image-${preset}`}
-            style={{ aspectRatio: `${dimensions.width} / ${dimensions.height}` }}
+            style={
+              imageSource(value)
+                ? undefined
+                : { aspectRatio: `${dimensions.width} / ${dimensions.height}` }
+            }
           >
             {imageSource(value) ? (
               <Image
@@ -146,14 +184,24 @@ export function PhotoPicker({
             <button
               className="cms-pick-file"
               type="button"
+              disabled={cropLoading}
               onClick={() => fileInputRef.current?.click()}
             >
               {t(uploadLabel)}
+            </button>
+            <button
+              className="cms-pick-file cms-add-image-link"
+              type="button"
+              disabled={cropLoading}
+              onClick={() => setLinkOpen(true)}
+            >
+              {t("Додати зображення за посиланням")}
             </button>
             {value && (
               <button
                 className="cms-pick-file cms-remove-image"
                 type="button"
+                disabled={cropLoading}
                 onClick={() => onChange("")}
               >
                 {t("Прибрати зображення")}
@@ -164,6 +212,7 @@ export function PhotoPicker({
             ref={fileInputRef}
             hidden
             type="file"
+            disabled={cropLoading}
             accept={preset === "social" ? ".svg,image/svg+xml" : "image/jpeg,image/png,image/webp"}
             aria-label={t(`Вибрати файл: ${t(label)}`)}
             onChange={(event) => {
@@ -174,6 +223,24 @@ export function PhotoPicker({
           />
         </div>
       </div>
+      {fileError && (
+        <p className="field-error" role="alert">
+          {fileError}
+        </p>
+      )}
+      {linkOpen && (
+        <ImageLinkDialog
+          value={value}
+          svgOnly={preset === "social"}
+          onAdd={async (url, signal) => {
+            if (preset === "social") onChange(url);
+            else await openCrop(url, signal);
+            setFileError("");
+            onNotice("");
+          }}
+          onClose={() => setLinkOpen(false)}
+        />
+      )}
       {cropImage && (
         <ImageCropper
           image={cropImage}

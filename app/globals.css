@@ -3510,6 +3510,22 @@ footer#footer > p {
   font-size: 12px;
   line-height: 1.5;
 }
+.article-edit {
+  align-self: flex-start;
+  display: inline-flex;
+  padding: 9px 14px;
+  margin-top: 8px;
+  border: 1px solid var(--red);
+  color: var(--red);
+  font-size: 11px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.article-edit:hover,
+.article-edit:focus-visible {
+  background: var(--red);
+  color: #fff;
+}
 .article-facts .article-counts {
   display: block;
   padding-top: 25px;

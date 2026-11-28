@@ -4,6 +4,17 @@ import { useLanguage, type Lang } from "../use-language";
 
 // Interface copy only. Never pass record values or editor content to this function.
 const english: Record<string, string> = {
+  "Обрізати зображення": "Crop image",
+  "Зображення новини": "News image",
+  "Не вдалося відкрити зображення для обрізання. Перевірте посилання та розмір файлу (до 10 МБ).":
+    "Could not open the image for cropping. Check the URL and file size (up to 10 MB).",
+  "Додати зображення за посиланням": "Add image from URL",
+  "Вкажіть HTTPS-посилання на зображення.": "Enter an HTTPS image URL.",
+  "Вкажіть HTTPS-посилання на SVG.": "Enter an HTTPS SVG URL.",
+  "Не вдалося завантажити зображення за цим посиланням.": "Could not load the image from this URL.",
+  "Перевірка…": "Checking…",
+  "Файл завеликий. Максимальний розмір — 5 МБ.": "File is too large. Maximum size: 5 MB.",
+  "Файл завеликий. Максимальний розмір — 10 МБ.": "File is too large. Maximum size: 10 MB.",
   "Склад переможців": "Winning roster",
   "Ім’я «Нікнейм» Прізвище · Фото 600 × 750 px (4:5)":
     "First «Nickname» Last · Photo 600 × 750 px (4:5)",

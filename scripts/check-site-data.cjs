@@ -1021,6 +1021,33 @@ async function main() {
     "Homepage cards keep their category tags hidden",
   );
   const NewsArticle = load("app/news/[slug]/news-article-client.tsx").default;
+  for (const [authenticated, canAccessAdmin, visible] of [
+    [false, false, false],
+    [true, false, false],
+    [false, true, false],
+    [true, true, true],
+  ]) {
+    const post = initialData.news[0];
+    const article = renderToString(
+      React.createElement(
+        SiteDataProvider,
+        {
+          initialData: {
+            ...initialData,
+            session: { ...initialData.session, authenticated, canAccessAdmin },
+          },
+        },
+        React.createElement(NewsArticle, { slug: post.slug }),
+      ),
+    );
+    assert.equal(
+      article.includes(`href="/admin/news/${post.id}/edit"`),
+      visible,
+      "Article edit link follows authenticated admin access",
+    );
+    if (visible)
+      assert.ok(article.indexOf('class="article-edit"') > article.indexOf("article-facts"));
+  }
   const newsLocalization = load("app/lib/cms/news-localization.ts");
   for (const excerpt of [
     "",

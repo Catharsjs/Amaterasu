@@ -31,7 +31,7 @@ const articleCopy = {
 export default function NewsArticleClient({ slug }: { slug: string }) {
   const { lang } = useLanguage();
   const t = articleCopy[lang];
-  const { news } = useSiteData();
+  const { news, session } = useSiteData();
   const post = news.find((item) => item.slug === slug) || null;
 
   if (!post) {
@@ -77,6 +77,11 @@ export default function NewsArticleClient({ slug }: { slug: string }) {
             <span>
               {t.published}
               <b>{date}</b>
+              {session?.authenticated && session.canAccessAdmin && (
+                <Link className="article-edit" href={`/admin/news/${post.id}/edit`}>
+                  {lang === "uk" ? "Редагувати" : "Edit"}
+                </Link>
+              )}
             </span>
           </aside>
           <article className="article-content">

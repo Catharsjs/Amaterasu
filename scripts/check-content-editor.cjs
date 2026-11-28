@@ -35,6 +35,8 @@ const pushAdmin = (url) => {
 let interfaceLanguage = "uk";
 let authIdentity = { email: "test@example.com", role: "admin" };
 let uploadBlocked = false;
+let imageLinkFails = false;
+let imageLinkProbes = 0;
 let failMediaRename = false;
 const testEnvironment = {};
 const fakeUsers = {
@@ -251,6 +253,22 @@ function load(file) {
     },
   }).outputText;
   const localRequire = (name) => {
+    if (name === "./crop-source")
+      return {
+        loadCropImage: async (source, signal) => {
+          if (signal.aborted) throw new Error("Cancelled");
+          return { src: source, naturalWidth: 1280, naturalHeight: 720 };
+        },
+        releaseCropImage: () => {},
+      };
+    if (name === "./news-upload" && file.endsWith("image-link-dialog.tsx"))
+      return {
+        readUploadDimensions: async () => {
+          imageLinkProbes++;
+          if (imageLinkFails) throw new Error("Image unavailable");
+          return { width: 1280, height: 720 };
+        },
+      };
     if (name === "node:fs")
       return {
         ...fs,
@@ -378,6 +396,7 @@ function load(file) {
       Event,
       CustomEvent,
       AbortController,
+      AbortSignal,
       File,
       FormData,
       Buffer,
@@ -2343,11 +2362,12 @@ assert.equal(config.collections.news.fields.length, 8);
     0,
   );
   for (const preset of ["news", "partner", "slider", "portrait", "logo", "banner", "social"]) {
+    const imageChanges = [];
     const photoProps = {
       label: "Image",
       preview: true,
       preset,
-      onChange: () => {},
+      onChange: (value) => imageChanges.push(value),
       onBusy: () => {},
       onNotice: () => {},
     };
@@ -2364,7 +2384,15 @@ assert.equal(config.collections.news.fields.length, 8);
       )[0];
     assert.ok(frame(empty));
     assert.ok(frame(selected));
-    assert.deepEqual(frame(empty).props.style, frame(selected).props.style);
+    assert.ok(
+      frame(empty).props.style.aspectRatio,
+      "The empty placeholder keeps its preset proportions",
+    );
+    assert.equal(
+      frame(selected).props.style,
+      undefined,
+      "Loaded images use their own proportions without side padding",
+    );
     assert.equal(all(empty, (n) => n.type === "input" && !n.props.hidden).length, 0);
     assert.equal(all(selected, (n) => n.type === "input" && !n.props.hidden).length, 0);
     assert.equal(all(selected, (n) => n.type === "img").length, 1);
@@ -2379,7 +2407,115 @@ assert.equal(config.collections.news.fields.length, 8);
       (n) => n.type === "button" && n.props.className === "cms-pick-file",
     )[0].props.onClick();
     assert.equal(uploadClicks, 1, "Every image preset keeps file upload without a URL field");
+    all(
+      empty,
+      (node) => node.props.className === "cms-pick-file cms-add-image-link",
+    )[0].props.onClick();
+    cursor = 0;
+    const linked = editors.PhotoPicker({ ...photoProps, value: "" });
+    const linkDialog = load("app/admin/image-link-dialog.tsx");
+    assert.equal(
+      all(linked, (node) => node.type === linkDialog.ImageLinkDialog).length,
+      1,
+      `${preset} supports linked images`,
+    );
+    await all(linked, (node) => node.type === linkDialog.ImageLinkDialog)[0].props.onAdd(
+      "https://example.com/image.png",
+      new AbortController().signal,
+    );
+    cursor = 0;
+    const cropping = editors.PhotoPicker({ ...photoProps, value: "" });
+    if (preset !== "social") {
+      assert.equal(
+        imageChanges.length,
+        0,
+        "Linked image is not committed before cropping is applied",
+      );
+      const panel = all(
+        cropping,
+        (node) => node.type === load("app/admin/image-crop.tsx").ImageCropper,
+      )[0];
+      assert.ok(panel, `${preset} opens cropping immediately after a URL`);
+      panel.props.onClose();
+      assert.equal(imageChanges.length, 0, "Cancelling crop preserves the current image");
+    }
+    const oversized = new File(
+      [new Uint8Array((preset === "social" ? 5 : 10) * 1024 * 1024 + 1)],
+      "large.png",
+      { type: "image/png" },
+    );
+    all(linked, (node) => node.type === "input" && node.props.type === "file")[0].props.onChange({
+      target: { files: [oversized], value: "" },
+    });
+    cursor = 0;
+    const rejected = editors.PhotoPicker({ ...photoProps, value: "" });
+    assert.ok(
+      all(rejected, (node) => node.props.role === "alert")[0],
+      "Oversized files show an alert next to the picker",
+    );
   }
+  const linkedImages = load("app/admin/image-link-dialog.tsx");
+  assert.equal(
+    linkedImages.externalImageUrl("https://cdn.example.com/image?id=42"),
+    "https://cdn.example.com/image?id=42",
+  );
+  assert.equal(
+    linkedImages.externalImageUrl("https://cdn.example.com/logo.svg?token=42", true),
+    "https://cdn.example.com/logo.svg?token=42",
+  );
+  for (const value of [
+    "javascript:alert(1)",
+    "data:image/png;base64,AAAA",
+    "http://example.com/image.png",
+    "https://user:pass@example.com/image.png",
+    "https://example.com:3000/image.png",
+  ])
+    assert.equal(linkedImages.externalImageUrl(value), null);
+  assert.equal(linkedImages.externalImageUrl("https://example.com/image.png", true), null);
+  let appliedImage = "https://example.com/previous.png",
+    linkClosed = false;
+  const linkProps = {
+    value: appliedImage,
+    svgOnly: false,
+    onAdd: (url) => {
+      appliedImage = url;
+    },
+    onClose: () => {
+      linkClosed = true;
+    },
+  };
+  state = [];
+  const renderImageDialog = () => {
+    cursor = 0;
+    return linkedImages.ImageLinkDialog(linkProps);
+  };
+  let imageDialog = renderImageDialog();
+  const enterImageUrl = (value) => {
+    all(imageDialog, (node) => node.type === "input")[0].props.onChange({ target: { value } });
+    imageDialog = renderImageDialog();
+    all(imageDialog, (node) => node.props.className === "cms-primary")[0].props.onClick();
+  };
+  const probesBefore = imageLinkProbes;
+  enterImageUrl("javascript:alert(1)");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(imageLinkProbes, probesBefore, "Reject unsafe protocols before loading");
+  assert.equal(appliedImage, linkProps.value);
+  imageDialog = renderImageDialog();
+  imageLinkFails = true;
+  enterImageUrl("https://example.com/unavailable.png");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(linkClosed, false);
+  assert.equal(appliedImage, linkProps.value);
+  imageDialog = renderImageDialog();
+  assert.ok(all(imageDialog, (node) => node.props.role === "alert").length);
+  imageLinkFails = false;
+  enterImageUrl("https://cdn.example.com/image?id=42");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(appliedImage, "https://cdn.example.com/image?id=42");
+  assert.equal(linkClosed, true);
+  console.log(
+    "PASS: linked images for every picker preset, local file-size alerts, unsafe URL rejection, failed image retention and successful replacement without upload.",
+  );
   state = [];
   cursor = 0;
   let pickedDate = "";
@@ -3605,7 +3741,7 @@ assert.equal(config.collections.news.fields.length, 8);
   for (const [bytes, expectedStatus] of [
     [8 * 1024 * 1024, 200],
     [10 * 1024 * 1024, 200],
-    [10 * 1024 * 1024 + 1, 400],
+    [10 * 1024 * 1024 + 1, 413],
   ]) {
     const padded = Buffer.alloc(bytes);
     fs.readFileSync(path.resolve("public/assets/amaterasu-logo.png")).copy(padded);
@@ -4133,7 +4269,7 @@ assert.equal(config.collections.news.fields.length, 8);
     false,
   );
   assert.equal(all(blockTree, (node) => node.type === "img").length, 0);
-  const enterVideoUrl = (url) => {
+  const enterVideoUrl = async (url) => {
     all(
       blockTree,
       (node) =>
@@ -4146,13 +4282,13 @@ assert.equal(config.collections.news.fields.length, 8);
       target: { value: url },
     });
     blockTree = renderBlocks();
-    all(
+    await all(
       blockTree,
       (node) => node.type === "button" && /^(Add|Додати)$/.test(text(node)),
     )[0].props.onClick();
     blockTree = renderBlocks();
   };
-  enterVideoUrl("https://youtu.be/M7lc1UVf-VE?si=test");
+  await enterVideoUrl("https://youtu.be/M7lc1UVf-VE?si=test");
   assert.equal(all(blockTree, (node) => node.type === "dialog").length, 0);
   assert.equal(
     readNewsDocument(articleBody).blocks[0].imageUrl,
@@ -4188,7 +4324,7 @@ assert.equal(config.collections.news.fields.length, 8);
   )[0].props.onClick();
   blockTree = renderBlocks();
   assert.equal(readNewsDocument(articleBody).blocks[0].allowSeeking, true);
-  enterVideoUrl("javascript:alert(1)");
+  await enterVideoUrl("javascript:alert(1)");
   assert.equal(all(blockTree, (node) => node.type === "dialog").length, 1);
   assert.ok(all(blockTree, (node) => node.props.role === "alert").length);
   let cancelPrevented = false;
@@ -4204,7 +4340,7 @@ assert.equal(config.collections.news.fields.length, 8);
     readNewsDocument(articleBody).blocks[0].imageUrl,
     "https://www.youtube.com/watch?v=M7lc1UVf-VE",
   );
-  enterVideoUrl("https://cdn.example.com/video.webm?token=test");
+  await enterVideoUrl("https://cdn.example.com/video.webm?token=test");
   assert.equal(
     readNewsDocument(articleBody).blocks[0].imageUrl,
     "https://cdn.example.com/video.webm?token=test",
@@ -4216,7 +4352,25 @@ assert.equal(config.collections.news.fields.length, 8);
   console.log(
     "PASS: editor applies YouTube/direct video links, preserves media after invalid input and supports switching sources.",
   );
-  enterVideoUrl("https://cdn.example.com/photo.webp?token=test");
+  const beforeImageCrop = articleBody;
+  await enterVideoUrl("https://cdn.example.com/photo.webp?token=test");
+  assert.equal(articleBody, beforeImageCrop, "Linked block image waits for crop confirmation");
+  const blockCrop = all(
+    blockTree,
+    (node) => node.type === load("app/admin/image-crop.tsx").ImageCropper,
+  )[0];
+  assert.ok(blockCrop, "Linked block image opens the crop panel automatically");
+  blockCrop.props.onClose();
+  assert.equal(articleBody, beforeImageCrop, "Cancelling a linked block crop preserves its media");
+  existingArticle.blocks[0] = {
+    ...existingArticle.blocks[0],
+    mediaType: "image",
+    imageUrl: "https://cdn.example.com/photo.webp?token=test",
+    width: 0,
+    height: 0,
+  };
+  articleBody = load("app/lib/cms/news-blocks.ts").writeNewsDocument(existingArticle);
+  blockTree = renderBlocks();
   assert.equal(readNewsDocument(articleBody).blocks[0].mediaType, "image");
   assert.equal(readNewsDocument(articleBody).blocks[0].width, 0);
   const linkedPhoto = all(blockTree, (node) => typeof node.props.onLoad === "function")[0];
@@ -4230,6 +4384,7 @@ assert.equal(config.collections.news.fields.length, 8);
     (node) => node.props.className === "cms-news-block-image-source",
   )[0];
   assert.equal(all(mediaActions, (node) => node.type === "button").length, 2);
+  assert.equal(all(mediaActions, (node) => node.props.className === "cms-crop-image").length, 0);
   assert.ok(!text(blockTree).includes("Відеофайл залишається на зовнішньому сервісі"));
   existingArticle.blocks[0].mediaType = "image";
   existingArticle.blocks[0].imageUrl = "https://example.com/article.png";

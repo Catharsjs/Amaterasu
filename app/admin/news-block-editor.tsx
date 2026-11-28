@@ -21,6 +21,9 @@ import {
   newsVideoPlaybackUrl,
 } from "../lib/cms/news-media";
 import { NewsDescriptionEditor } from "./text-editor";
+import { ImageCropper } from "./image-crop";
+import { loadCropImage, releaseCropImage } from "./crop-source";
+import { lockDialogScroll } from "./dialog-scroll-lock";
 import {
   readNewsDocument,
   writeNewsDocument,
@@ -58,10 +61,9 @@ export function NewsBlockEditor({
     if (!linkTarget) return;
     linkDialog.current?.showModal();
     linkDialog.current?.querySelector<HTMLInputElement>("input")?.focus();
-    const previousOverflow = window.document.body.style.overflow;
-    window.document.body.style.overflow = "hidden";
+    const unlock = lockDialogScroll();
     return () => {
-      window.document.body.style.overflow = previousOverflow;
+      unlock();
     };
   }, [linkTarget]);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
@@ -69,6 +71,11 @@ export function NewsBlockEditor({
     Record<string, { url: string; mediaType: "image" | "video" }>
   >({});
   const [uploadProgress, setUploadProgress] = useState<NewsUploadProgress | null>(null);
+  const [crop, setCrop] = useState<{ id: string; image: HTMLImageElement } | null>(null);
+  const [cropLoadingId, setCropLoadingId] = useState<string | null>(null);
+  const cropRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => releaseCropImage(crop?.image || null), [crop]);
+  useEffect(() => () => cropRequest.current?.abort(), []);
   const previewUrls = useRef(new Set<string>());
   const uploadController = useRef<AbortController | null>(null);
   const latestValue = useRef(value);
@@ -122,8 +129,47 @@ export function NewsBlockEditor({
       delete next[id];
       return next;
     });
-  const addMediaLink = () => {
-    if (!linkTarget || disabled) return;
+  async function openImageCrop(id: string, source: string) {
+    if (cropRequest.current || uploadController.current) return;
+    const controller = new AbortController();
+    cropRequest.current = controller;
+    setCropLoadingId(id);
+    setError("");
+    try {
+      const image = await loadCropImage(source, controller.signal);
+      if (controller.signal.aborted) releaseCropImage(image);
+      else {
+        setCrop({ id, image });
+        return true;
+      }
+    } catch {
+      if (!controller.signal.aborted)
+        setError(
+          uk
+            ? "Не вдалося відкрити зображення для обрізання. Перевірте посилання та розмір файлу (до 10 МБ)."
+            : "Could not open the image for cropping. Check the URL and file size (up to 10 MB).",
+        );
+      if (!controller.signal.aborted)
+        setLinkError(
+          uk
+            ? "Не вдалося відкрити зображення для обрізання."
+            : "Could not open the image for cropping.",
+        );
+    } finally {
+      if (!controller.signal.aborted) {
+        cropRequest.current = null;
+        setCropLoadingId(null);
+      }
+    }
+  }
+  const closeMediaLink = () => {
+    cropRequest.current?.abort();
+    cropRequest.current = null;
+    setCropLoadingId(null);
+    setLinkTarget(null);
+  };
+  const addMediaLink = async () => {
+    if (!linkTarget || disabled || cropRequest.current) return;
     const link = newsExternalMediaLink(linkUrl);
     if (!link) {
       setLinkError(
@@ -131,6 +177,10 @@ export function NewsBlockEditor({
           ? "Вкажіть HTTPS-посилання на YouTube або безпосередньо на фото (JPG, PNG, WebP, GIF, AVIF) чи відео (MP4, WebM)."
           : "Enter an HTTPS YouTube URL or a direct photo (JPG, PNG, WebP, GIF, AVIF) or video (MP4, WebM) URL.",
       );
+      return;
+    }
+    if (link.mediaType === "image") {
+      if (await openImageCrop(linkTarget, link.url)) setLinkTarget(null);
       return;
     }
     change(linkTarget, {
@@ -161,6 +211,14 @@ export function NewsBlockEditor({
     setError("");
     const video = newsVideoTypes.includes(file.type);
     const blockId = target.current;
+    if (file.size > (video ? newsVideoLimit : newsImageLimit)) {
+      setError(
+        uk
+          ? `Файл завеликий. Максимальний розмір — ${video ? 50 : 10} МБ.`
+          : `File is too large. Maximum size: ${video ? 50 : 10} MB.`,
+      );
+      return;
+    }
     if (
       (!newsImageTypes.includes(file.type) && !video) ||
       file.size < 1 ||
@@ -223,6 +281,7 @@ export function NewsBlockEditor({
       // Keep large preview videos as object URLs instead of serializing 65+ MB into drafts.
       if (preview && video) previewUrls.current.delete(url);
       if (!preview) clearLocalPreview(blockId);
+      return true;
     } catch (reason) {
       clearLocalPreview(blockId);
       if (reason instanceof NewsUploadError) {
@@ -246,8 +305,8 @@ export function NewsBlockEditor({
             ? "З’єднання перервано. Спробуйте завантажити файл ще раз."
             : "Connection interrupted. Try uploading the file again.",
           "too-large": uk
-            ? "Сервер відхилив розмір файлу. Ліміт відео — 50 МБ."
-            : "The server rejected the file size. Video limit: 50 MB.",
+            ? `Файл завеликий. Максимальний розмір — ${video ? 50 : 10} МБ.`
+            : `File is too large. Maximum size: ${video ? 50 : 10} MB.`,
           session: uk
             ? "Підтвердьте доступ на /security та повторіть завантаження."
             : "Verify access at /security and retry the upload.",
@@ -287,18 +346,14 @@ export function NewsBlockEditor({
           aria-labelledby={linkTitleId}
           onCancel={(event) => {
             event.preventDefault();
-            setLinkTarget(null);
+            closeMediaLink();
           }}
         >
           <div className="cms-crop-heading">
             <h2 id={linkTitleId}>
               {uk ? "Додати фото/відео за посиланням" : "Add photo/video from URL"}
             </h2>
-            <button
-              type="button"
-              onClick={() => setLinkTarget(null)}
-              aria-label={uk ? "Закрити" : "Close"}
-            >
+            <button type="button" onClick={closeMediaLink} aria-label={uk ? "Закрити" : "Close"}>
               ✕
             </button>
           </div>
@@ -310,7 +365,7 @@ export function NewsBlockEditor({
                 placeholder="https://…"
                 maxLength={4096}
                 autoFocus
-                disabled={disabled}
+                disabled={disabled || !!cropLoadingId}
                 value={linkUrl}
                 onChange={(event) => {
                   setLinkUrl(event.target.value);
@@ -334,24 +389,53 @@ export function NewsBlockEditor({
             <button
               type="button"
               className="cms-primary"
-              disabled={disabled}
+              disabled={disabled || !!cropLoadingId}
               onClick={addMediaLink}
             >
-              {uk ? "Додати" : "Add"}
+              {cropLoadingId ? (uk ? "Перевірка…" : "Checking…") : uk ? "Додати" : "Add"}
             </button>
-            <button type="button" onClick={() => setLinkTarget(null)}>
+            <button type="button" onClick={closeMediaLink}>
               {uk ? "Скасувати" : "Cancel"}
             </button>
           </div>
         </dialog>
       )}
 
+      {crop && (
+        <ImageCropper
+          image={crop.image}
+          preset="content"
+          outputSize={(() => {
+            const ratio = Math.min(
+              3,
+              Math.max(1 / 3, crop.image.naturalWidth / crop.image.naturalHeight),
+            );
+            const long = Math.min(
+              3840,
+              Math.max(960, crop.image.naturalWidth, crop.image.naturalHeight),
+            );
+            return ratio >= 1
+              ? { width: long, height: Math.round(long / ratio) }
+              : { width: Math.round(long * ratio), height: long };
+          })()}
+          onApply={async (file) => {
+            target.current = crop.id;
+            if (!(await upload(file)))
+              throw new Error(
+                uk
+                  ? "Не вдалося зберегти обрізане зображення."
+                  : "Could not save the cropped image.",
+              );
+          }}
+          onClose={() => setCrop(null)}
+        />
+      )}
       <input
         ref={fileInput}
         type="file"
         hidden
         accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
-        disabled={disabled || Boolean(uploadingId)}
+        disabled={disabled || Boolean(uploadingId) || Boolean(cropLoadingId)}
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
@@ -555,7 +639,7 @@ export function NewsBlockEditor({
                     <div className="cms-news-block-image-source">
                       <button
                         type="button"
-                        disabled={disabled || Boolean(uploadingId)}
+                        disabled={disabled || Boolean(uploadingId) || Boolean(cropLoadingId)}
                         aria-busy={uploadingId === block.id}
                         onClick={() => {
                           target.current = block.id;
@@ -572,7 +656,7 @@ export function NewsBlockEditor({
                       </button>
                       <button
                         type="button"
-                        disabled={disabled || Boolean(uploadingId)}
+                        disabled={disabled || Boolean(uploadingId) || Boolean(cropLoadingId)}
                         onClick={() => {
                           setLinkUrl(/^https:\/\//.test(block.imageUrl) ? block.imageUrl : "");
                           setLinkError("");
