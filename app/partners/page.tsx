@@ -25,7 +25,6 @@ const copy = {
       "Станьте одним із перших партнерів Amaterasu Esports і зростайте разом із новою українською кіберспортивною організацією.",
     label: "Наступна колаборація",
     heading: "ВАШ БРЕНД МОЖЕ СТАТИ ЧАСТИНОЮ AMATERASU",
-    body: "Турніри, трансляції, контент і жива спільнота — створимо партнерство, яке буде помітним і цінним для обох сторін.",
     contact: "Написати нам",
     note: "Розкажіть коротко про свій бренд і бачення співпраці — ми зв’яжемося з вами.",
     logoAlt: "Логотип Amaterasu Esports",
@@ -41,7 +40,6 @@ const copy = {
       "Become one of the first Amaterasu Esports partners and grow alongside a new Ukrainian esports organisation.",
     label: "The next collaboration",
     heading: "YOUR BRAND CAN BECOME PART OF AMATERASU",
-    body: "Tournaments, broadcasts, content and a living community — let’s build a partnership that is visible and valuable for both sides.",
     contact: "Contact us",
     note: "Tell us briefly about your brand and partnership vision — we will get back to you.",
     logoAlt: "Amaterasu Esports logo",
@@ -121,7 +119,6 @@ export default function PartnersPage() {
               <div className="collab-unknown">???</div>
             </div>
             <h2>{t.heading}</h2>
-            <p>{t.body}</p>
             <a
               className="primary-btn partner-contact"
               href={String(

@@ -40,6 +40,7 @@ import { DateField } from "./date-field";
 import { DeleteContentButton } from "./delete-content-button";
 import { AdminSearch } from "./admin-search";
 import { AdminLoadingContent } from "./loading-content";
+import { memberPages } from "./members/member-list";
 import { EventStagesEditor } from "./event-stages-editor";
 import { EventWinnersEditor } from "./event-winners-editor";
 import { readEventWinners, withEventStageStatus } from "../lib/cms/event-winners";
@@ -203,6 +204,7 @@ export default function AdminClient({
   const eventEditorContent = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(preview || hasRecords);
   const [newsQuery, setNewsQuery] = useState("");
+  const [newsPage, setNewsPage] = useState(1);
   const [saveAttempted, setSaveAttempted] = useState(false);
   const [eventTab, setEventTab] = useState("general");
   const [teamTab, setTeamTab] = useState("card");
@@ -302,6 +304,10 @@ export default function AdminClient({
           ) || Math.abs(b.id) - Math.abs(a.id)
         : 0,
     );
+  const newsPages = Math.max(1, Math.ceil(items.length / 10));
+  const currentNewsPage = Math.min(newsPage, newsPages);
+  const visibleItems =
+    kind === "news" ? items.slice((currentNewsPage - 1) * 10, currentNewsPage * 10) : items;
   const fields = collections[kind].fields.filter(
     (f) =>
       isPage ||
@@ -432,6 +438,7 @@ export default function AdminClient({
   function changeSection(next: string) {
     if (busy) return;
     setNewsQuery("");
+    setNewsPage(1);
     router.push(adminPath(next), { scroll: false });
   }
   function openRecord(item?: ContentRecord) {
@@ -638,6 +645,7 @@ export default function AdminClient({
         window.dispatchEvent(new Event("amaterasu-preview-content"));
         if (!publicationAction) router.push(destination, { scroll: false });
         setNewsQuery("");
+        setNewsPage(1);
         setNotice("Матеріал збережено для поточної сесії.");
         setSaveAttempted(false);
       } catch (error) {
@@ -1240,7 +1248,10 @@ export default function AdminClient({
                 <div className="cms-admin-search-row">
                   <AdminSearch
                     value={newsQuery}
-                    onChange={setNewsQuery}
+                    onChange={(value) => {
+                      setNewsQuery(value);
+                      setNewsPage(1);
+                    }}
                     label={t(kind === "news" ? "Пошук новини" : "Пошук контенту")}
                     placeholder={t("Назва або ID, наприклад #000123")}
                   />
@@ -1268,7 +1279,7 @@ export default function AdminClient({
               ) : !record ? (
                 <>
                   <div className="cms-list">
-                    {items.map((item) => (
+                    {visibleItems.map((item) => (
                       <div className="cms-content-row" key={item.id}>
                         <button
                           type="button"
@@ -1315,10 +1326,54 @@ export default function AdminClient({
                     ))}
                   </div>
                   {kind === "news" && items.length > 0 && (
-                    <p className="cms-news-count">
-                      {items.length}
-                      {t(" матеріалів")}
-                    </p>
+                    <div className="cms-members-footer">
+                      <div>
+                        <span>
+                          {items.length}
+                          {t(" матеріалів")}
+                        </span>
+                        <small>
+                          {(currentNewsPage - 1) * 10 + 1}–
+                          {Math.min(currentNewsPage * 10, items.length)} / {items.length}
+                        </small>
+                      </div>
+                      {newsPages > 1 && (
+                        <nav className="cms-member-pagination" aria-label={t("Сторінки новин")}>
+                          <button
+                            type="button"
+                            disabled={busy || currentNewsPage === 1}
+                            onClick={() => setNewsPage(currentNewsPage - 1)}
+                            aria-label={t("Попередня сторінка")}
+                          >
+                            ‹
+                          </button>
+                          {memberPages(currentNewsPage, newsPages).map((value, index) =>
+                            value === "…" ? (
+                              <span key={`gap-${index}`}>…</span>
+                            ) : (
+                              <button
+                                type="button"
+                                key={value}
+                                disabled={busy}
+                                aria-current={currentNewsPage === value ? "page" : undefined}
+                                className={currentNewsPage === value ? "active" : ""}
+                                onClick={() => setNewsPage(value)}
+                              >
+                                {value}
+                              </button>
+                            ),
+                          )}
+                          <button
+                            type="button"
+                            disabled={busy || currentNewsPage === newsPages}
+                            onClick={() => setNewsPage(currentNewsPage + 1)}
+                            aria-label={t("Наступна сторінка")}
+                          >
+                            ›
+                          </button>
+                        </nav>
+                      )}
+                    </div>
                   )}
                   {loaded && !items.length && (
                     <div className="cms-empty">

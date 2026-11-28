@@ -4,6 +4,9 @@ import { useLanguage, type Lang } from "../use-language";
 
 // Interface copy only. Never pass record values or editor content to this function.
 const english: Record<string, string> = {
+  "Сторінки новин": "News pages",
+  "Попередня сторінка": "Previous page",
+  "Наступна сторінка": "Next page",
   "Новину автоматично перекладено українською. Перевірте переклад перед публікацією.":
     "This article was automatically translated into Ukrainian. Review the translation before publishing.",
   "Автопереклад не налаштовано. Додайте DEEPL_API_KEY на сервері. Показано оригінал.":
