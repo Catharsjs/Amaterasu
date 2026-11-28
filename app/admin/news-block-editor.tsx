@@ -1,7 +1,17 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+  NewsUploadError,
+  readUploadDimensions,
+  readPreviewImage,
+  uploadNewsMedia,
+} from "./news-upload";
 import Image from "next/image";
+import { NewsEmbeddedVideo } from "../news/news-embedded-video";
+import { NewsVideo } from "../news/news-video";
+import { newsVideoLink, newsExternalMediaLink } from "../lib/cms/news-video-link";
 import { useLanguage } from "../use-language";
 import {
   newsMediaSource,
@@ -15,6 +25,8 @@ import {
   readNewsDocument,
   writeNewsDocument,
   validNewsImageSize,
+  validNewsMediaSize,
+  validNewsVideoSize,
   newsBlockTypes,
   type NewsBlock,
   type NewsBlockType,
@@ -37,6 +49,42 @@ export function NewsBlockEditor({
   const uk = lang === "uk";
   const [selectedType, setSelectedType] = useState<NewsBlockType | "">("");
   const [error, setError] = useState("");
+  const [linkTarget, setLinkTarget] = useState<string | null>(null);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkError, setLinkError] = useState("");
+  const linkDialog = useRef<HTMLDialogElement>(null);
+  const linkTitleId = useId();
+  useEffect(() => {
+    if (!linkTarget) return;
+    linkDialog.current?.showModal();
+    linkDialog.current?.querySelector<HTMLInputElement>("input")?.focus();
+    const previousOverflow = window.document.body.style.overflow;
+    window.document.body.style.overflow = "hidden";
+    return () => {
+      window.document.body.style.overflow = previousOverflow;
+    };
+  }, [linkTarget]);
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const uploadController = useRef<AbortController | null>(null);
+  const latestValue = useRef(value);
+  useEffect(() => {
+    latestValue.current = value;
+  }, [value]);
+  useEffect(
+    () => () => {
+      uploadController.current?.abort();
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!uploading) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") uploadController.current?.abort();
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [uploading]);
   const fileInput = useRef<HTMLInputElement>(null);
   const target = useRef("");
   const document = readNewsDocument(value);
@@ -51,6 +99,27 @@ export function NewsBlockEditor({
   const save = (blocks: NewsBlock[]) => onChange(writeNewsDocument({ ...document, blocks }));
   const change = (id: string, patch: Partial<NewsBlock>) =>
     save(document.blocks.map((block) => (block.id === id ? { ...block, ...patch } : block)));
+  const addMediaLink = () => {
+    if (!linkTarget || disabled) return;
+    const link = newsExternalMediaLink(linkUrl);
+    if (!link) {
+      setLinkError(
+        uk
+          ? "Вкажіть HTTPS-посилання на YouTube або безпосередньо на фото (JPG, PNG, WebP, GIF, AVIF) чи відео (MP4, WebM)."
+          : "Enter an HTTPS YouTube URL or a direct photo (JPG, PNG, WebP, GIF, AVIF) or video (MP4, WebM) URL.",
+      );
+      return;
+    }
+    change(linkTarget, {
+      imageUrl: link.url,
+      mediaType: link.mediaType,
+      width: link.mediaType === "video" ? 1280 : 0,
+      height: link.mediaType === "video" ? 720 : 0,
+      allowSeeking: link.mediaType === "video",
+    });
+    setError("");
+    setLinkTarget(null);
+  };
   const add = (type: NewsBlockType) => {
     save([
       ...document.blocks,
@@ -64,11 +133,13 @@ export function NewsBlockEditor({
     save(blocks);
   };
   const upload = async (file: File) => {
+    if (uploadController.current) return;
     setError("");
     const video = newsVideoTypes.includes(file.type);
     const blockId = target.current;
     if (
       (!newsImageTypes.includes(file.type) && !video) ||
+      file.size < 1 ||
       file.size > (video ? newsVideoLimit : newsImageLimit)
     ) {
       setError(
@@ -79,73 +150,196 @@ export function NewsBlockEditor({
       return;
     }
     onBusy(true);
+    setUploading(true);
+    setProgress(null);
+    const controller = new AbortController();
+    uploadController.current = controller;
     let url = "";
     try {
       url = URL.createObjectURL(file);
-      const size = await new Promise<{ width: number; height: number }>((resolve, reject) => {
-        if (video) {
-          const player = window.document.createElement("video");
-          const cleanup = () => {
-            player.onloadedmetadata = null;
-            player.onerror = null;
-            player.removeAttribute("src");
-            player.load();
-          };
-          player.preload = "metadata";
-          player.onloadedmetadata = () => {
-            const dimensions = { width: player.videoWidth, height: player.videoHeight };
-            cleanup();
-            resolve(dimensions);
-          };
-          player.onerror = () => {
-            cleanup();
-            reject(new Error(uk ? "Не вдалося прочитати відео." : "Cannot read this video."));
-          };
-          player.src = url;
-          return;
-        }
-        const image = new window.Image();
-        image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
-        image.onerror = () =>
-          reject(new Error(uk ? "Не вдалося прочитати зображення." : "Cannot read this image."));
-        image.src = url;
-      });
-      if (!validNewsImageSize(size.width, size.height))
+      const size = await readUploadDimensions(url, video, controller.signal);
+      if (!validNewsMediaSize(size.width, size.height, video))
         throw new Error(
           uk
-            ? "Допустимі пропорції — від 1:3 до 3:1, розмір — від 64 до 8192 px, до 32 Мп."
-            : "Use a ratio between 1:3 and 3:1, dimensions from 64 to 8192 px, up to 32 MP.",
+            ? video
+              ? "Відео: від 1280×720 до 3840×2160 px або вертикальний відповідник. Пропорції — від 1:3 до 3:1."
+              : "Фото: від 320 до 3840 px по кожній стороні. Пропорції — від 1:3 до 3:1."
+            : video
+              ? "Video: 1280×720 to 3840×2160 px, or portrait equivalent. Aspect ratio: 1:3 to 3:1."
+              : "Photo: 320–3840 px per side. Aspect ratio: 1:3 to 3:1.",
         );
       let imageUrl: string;
-      if (preview)
-        imageUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result));
-          reader.onerror = () =>
-            reject(new Error(uk ? "Не вдалося прочитати файл." : "Cannot read this file."));
-          reader.readAsDataURL(file);
-        });
-      else {
-        const body = new FormData();
-        body.set("file", file);
-        body.set("purpose", "news-block");
-        const response = await fetch("/api/admin/media", { method: "POST", body });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error);
-        imageUrl = result.url;
-      }
-      change(blockId, { imageUrl, mediaType: video ? "video" : "image", ...size });
-    } catch (reason) {
-      setError(
-        reason instanceof Error ? reason.message : uk ? "Помилка завантаження." : "Upload failed.",
+      if (preview) imageUrl = video ? url : await readPreviewImage(file, controller.signal);
+      else imageUrl = await uploadNewsMedia(file, controller.signal, setProgress);
+      if (controller.signal.aborted) throw new NewsUploadError("cancelled");
+      const current = readNewsDocument(latestValue.current);
+      onChange(
+        writeNewsDocument({
+          ...current,
+          blocks: current.blocks.map((block) =>
+            block.id === blockId
+              ? {
+                  ...block,
+                  imageUrl,
+                  mediaType: video ? "video" : "image",
+                  allowSeeking: video ? (block.allowSeeking ?? true) : undefined,
+                  ...size,
+                }
+              : block,
+          ),
+        }),
       );
+      // Keep large preview videos as object URLs instead of serializing 65+ MB into drafts.
+      if (preview && video) url = "";
+    } catch (reason) {
+      if (reason instanceof NewsUploadError) {
+        const messages = {
+          cancelled: uk
+            ? "Завантаження скасовано. Можна вибрати файл повторно."
+            : "Upload cancelled. You can choose the file again.",
+          metadata: uk
+            ? "Браузер не зміг прочитати файл. Для MP4 використайте відео H.264."
+            : "The browser cannot read this file. Use H.264 video for MP4.",
+          "metadata-timeout": uk
+            ? "Не вдалося прочитати параметри файлу за 20 секунд. Спробуйте інший файл або MP4 із H.264."
+            : "Could not read the file metadata in 20 seconds. Try another file or an H.264 MP4.",
+          timeout: uk
+            ? "Час завантаження вичерпано. Перевірте з’єднання й спробуйте ще раз."
+            : "Upload timed out. Check your connection and try again.",
+          network: uk
+            ? "З’єднання перервано. Спробуйте завантажити файл ще раз."
+            : "Connection interrupted. Try uploading the file again.",
+          "too-large": uk
+            ? "Сервер відхилив розмір файлу. Ліміт відео — 50 МБ."
+            : "The server rejected the file size. Video limit: 50 MB.",
+          session: uk
+            ? "Підтвердьте доступ на /security та повторіть завантаження."
+            : "Verify access at /security and retry the upload.",
+          rate: uk
+            ? "Забагато завантажень. Спробуйте пізніше."
+            : "Too many uploads. Try again later.",
+          response: uk
+            ? "Сервер не підтвердив збереження файлу. Повторіть завантаження."
+            : "The server did not confirm saving the file. Try again.",
+        };
+        setError(
+          reason.code === "response" && reason.message !== reason.code
+            ? reason.message
+            : messages[reason.code],
+        );
+      } else
+        setError(
+          reason instanceof Error
+            ? reason.message
+            : uk
+              ? "Помилка завантаження."
+              : "Upload failed.",
+        );
     } finally {
       if (url) URL.revokeObjectURL(url);
+      uploadController.current = null;
+      setUploading(false);
       onBusy(false);
     }
   };
   return (
     <div className="cms-news-block-builder">
+      {linkTarget && (
+        <dialog
+          ref={linkDialog}
+          className="cms-crop-dialog cms-media-link-dialog"
+          aria-labelledby={linkTitleId}
+          onCancel={(event) => {
+            event.preventDefault();
+            setLinkTarget(null);
+          }}
+        >
+          <div className="cms-crop-heading">
+            <h2 id={linkTitleId}>
+              {uk ? "Додати фото/відео за посиланням" : "Add photo/video from URL"}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setLinkTarget(null)}
+              aria-label={uk ? "Закрити" : "Close"}
+            >
+              ✕
+            </button>
+          </div>
+          <div className="cms-media-link-body">
+            <label className="cms-field">
+              <span>{uk ? "Посилання на фото/відео" : "Photo/video URL"}</span>
+              <input
+                type="url"
+                placeholder="https://…"
+                maxLength={4096}
+                autoFocus
+                disabled={disabled}
+                value={linkUrl}
+                onChange={(event) => {
+                  setLinkUrl(event.target.value);
+                  setLinkError("");
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    addMediaLink();
+                  }
+                }}
+              />
+            </label>
+            {linkError && (
+              <p className="field-error" role="alert">
+                {linkError}
+              </p>
+            )}
+          </div>
+          <div className="cms-actions">
+            <button
+              type="button"
+              className="cms-primary"
+              disabled={disabled}
+              onClick={addMediaLink}
+            >
+              {uk ? "Додати" : "Add"}
+            </button>
+            <button type="button" onClick={() => setLinkTarget(null)}>
+              {uk ? "Скасувати" : "Cancel"}
+            </button>
+          </div>
+        </dialog>
+      )}
+      {uploading &&
+        createPortal(
+          <div
+            className="cms-upload-progress"
+            role="region"
+            aria-label={uk ? "Завантаження медіа" : "Media upload"}
+          >
+            <p role="status">
+              {progress === null
+                ? uk
+                  ? "Читання параметрів файлу…"
+                  : "Reading file metadata…"
+                : progress === 100
+                  ? uk
+                    ? "Збереження файлу на сервері…"
+                    : "Saving the file on the server…"
+                  : uk
+                    ? `Завантаження: ${progress}%`
+                    : `Uploading: ${progress}%`}
+            </p>
+            <progress
+              max={100}
+              value={progress ?? undefined}
+              aria-label={uk ? "Прогрес завантаження" : "Upload progress"}
+            />
+            <button type="button" onClick={() => uploadController.current?.abort()}>
+              {uk ? "Скасувати завантаження" : "Cancel upload"}
+            </button>
+          </div>,
+          window.document.body,
+        )}
       <input
         ref={fileInput}
         type="file"
@@ -219,14 +413,41 @@ export function NewsBlockEditor({
                   <div className="cms-image-frame-stage">
                     <div className="cms-selected-image cms-image-frame cms-news-block-image-frame">
                       {newsMediaSource(block.imageUrl, block.mediaType === "video", true) ? (
-                        block.mediaType === "video" ? (
-                          <video
+                        block.mediaType === "video" && newsVideoLink(block.imageUrl)?.embed ? (
+                          <NewsEmbeddedVideo
+                            src={block.imageUrl}
+                            title={block.mediaTitle || block.alt || "YouTube"}
+                            width={block.width || 1280}
+                            height={block.height || 720}
+                            allowSeeking={block.allowSeeking !== false}
+                          />
+                        ) : block.mediaType === "video" ? (
+                          <NewsVideo
                             src={block.imageUrl}
                             width={block.width || 800}
                             height={block.height || 450}
-                            controls
-                            playsInline
-                            preload="metadata"
+                            allowSeeking={block.allowSeeking === true}
+                            onLoadedMetadata={(event) => {
+                              const video = event.currentTarget;
+                              if (
+                                validNewsVideoSize(video.videoWidth, video.videoHeight) &&
+                                (block.width !== video.videoWidth ||
+                                  block.height !== video.videoHeight)
+                              )
+                                change(block.id, {
+                                  width: video.videoWidth,
+                                  height: video.videoHeight,
+                                });
+                              if (!validNewsVideoSize(video.videoWidth, video.videoHeight)) {
+                                setError(
+                                  uk
+                                    ? "Відео: від 1280×720 до 3840×2160 px або вертикальний відповідник. Пропорції — від 1:3 до 3:1."
+                                    : "Video: 1280×720 to 3840×2160 px, or portrait equivalent. Aspect ratio: 1:3 to 3:1.",
+                                );
+                                if (block.width || block.height)
+                                  change(block.id, { width: 0, height: 0 });
+                              }
+                            }}
                             onError={() =>
                               setError(
                                 uk ? "Не вдалося завантажити відео." : "Cannot load this video.",
@@ -255,8 +476,8 @@ export function NewsBlockEditor({
                               } else {
                                 setError(
                                   uk
-                                    ? "Допустимі пропорції зображення — від 1:3 до 3:1."
-                                    : "Allowed image ratios range from 1:3 to 3:1.",
+                                    ? "Фото: від 320 до 3840 px по кожній стороні. Пропорції — від 1:3 до 3:1."
+                                    : "Photo: 320–3840 px per side. Aspect ratio: 1:3 to 3:1.",
                                 );
                                 if (block.width || block.height)
                                   change(block.id, { width: 0, height: 0 });
@@ -278,7 +499,8 @@ export function NewsBlockEditor({
                           <span className="cms-image-frame-label">
                             {uk ? "Зображення / відео" : "Image / video"}
                           </span>
-                          <small>64–8192 px (1:3 — 3:1)</small>
+                          <small>Фото від 320px</small>
+                          <small>Відео від 720p</small>
                         </span>
                       )}
                     </div>
@@ -294,20 +516,67 @@ export function NewsBlockEditor({
                     >
                       {uk ? "Завантажити зображення / відео" : "Upload image / video"}
                     </button>
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        setLinkUrl(/^https:\/\//.test(block.imageUrl) ? block.imageUrl : "");
+                        setLinkError("");
+                        setLinkTarget(block.id);
+                      }}
+                    >
+                      {uk ? "Додати фото/відео за посиланням" : "Use photo/video URL"}
+                    </button>
                     {block.mediaType === "video" && (
-                      <label className="cms-check cms-news-video-seeking">
-                        <input
-                          type="checkbox"
-                          checked={block.allowSeeking === true}
-                          disabled={disabled}
-                          onChange={(event) =>
-                            change(block.id, { allowSeeking: event.target.checked })
+                      <div className="cms-news-video-mode">
+                        <button
+                          type="button"
+                          role="switch"
+                          className="cms-video-switch"
+                          aria-label={
+                            uk ? "Автовідтворення без звуку в циклі" : "Muted autoplay loop"
                           }
-                        />
-                        <span>{uk ? "Дозволити перемотування" : "Allow seeking"}</span>
-                      </label>
+                          disabled={disabled}
+                          aria-checked={
+                            block.allowSeeking === false ||
+                            (block.allowSeeking !== true && !newsVideoLink(block.imageUrl)?.embed)
+                          }
+                          onClick={() =>
+                            change(block.id, {
+                              allowSeeking:
+                                block.allowSeeking === false ||
+                                (block.allowSeeking !== true &&
+                                  !newsVideoLink(block.imageUrl)?.embed),
+                            })
+                          }
+                        >
+                          <span className="cms-video-switch-track" aria-hidden="true">
+                            <span />
+                          </span>
+                          <span className="cms-video-switch-copy">
+                            <span>{uk ? "Автовідтворення в циклі" : "Autoplay loop"}</span>
+                            <small>
+                              {block.allowSeeking === false ||
+                              (block.allowSeeking !== true && !newsVideoLink(block.imageUrl)?.embed)
+                                ? uk
+                                  ? "Без звуку, при прокручуванні"
+                                  : "Muted, on scroll"
+                                : uk
+                                  ? "Керування та перемотування"
+                                  : "Playback controls and seeking"}
+                            </small>
+                          </span>
+                        </button>
+                      </div>
                     )}
                   </div>
+                  {preview && block.mediaType === "video" && block.imageUrl.startsWith("blob:") && (
+                    <small className="cms-field-hint">
+                      {uk
+                        ? "У тестовому режимі після перезавантаження сторінки відео потрібно вибрати повторно."
+                        : "In preview mode, select the video again after reloading the page."}
+                    </small>
+                  )}
                 </div>
               </div>
             )}

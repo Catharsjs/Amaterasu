@@ -46,14 +46,28 @@ export function validNewsImageSize(width: number, height: number) {
   return (
     Number.isInteger(width) &&
     Number.isInteger(height) &&
-    width >= 64 &&
-    height >= 64 &&
-    width <= 8192 &&
-    height <= 8192 &&
-    width * height <= 32000000 &&
+    width >= 320 &&
+    height >= 320 &&
+    width <= 3840 &&
+    height <= 3840 &&
     width / height >= 1 / 3 &&
     width / height <= 3
   );
+}
+export function validNewsVideoSize(width: number, height: number) {
+  return (
+    Number.isInteger(width) &&
+    Number.isInteger(height) &&
+    Math.min(width, height) >= 720 &&
+    Math.max(width, height) >= 1280 &&
+    Math.min(width, height) <= 2160 &&
+    Math.max(width, height) <= 3840 &&
+    width / height >= 1 / 3 &&
+    width / height <= 3
+  );
+}
+export function validNewsMediaSize(width: number, height: number, video = false) {
+  return video ? validNewsVideoSize(width, height) : validNewsImageSize(width, height);
 }
 export function newsDocumentIssues(value: string, preview = false): string[] {
   if (!value.startsWith(prefix)) return [];
@@ -93,7 +107,7 @@ export function newsDocumentIssues(value: string, preview = false): string[] {
       return ["Заповніть текст у кожному текстовому блоці."];
     if (
       block.type !== "text" &&
-      (!validNewsImageSize(block.width, block.height) ||
+      (!validNewsMediaSize(block.width, block.height, block.mediaType === "video") ||
         typeof block.imageUrl !== "string" ||
         !block.imageUrl ||
         !newsMediaSource(block.imageUrl, block.mediaType === "video", preview))

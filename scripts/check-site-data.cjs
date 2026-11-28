@@ -45,6 +45,7 @@ function loader(react = React, globals = {}, dependencies = {}) {
       require: localRequire,
       structuredClone,
       AbortController,
+      URL,
       ...globals,
     });
     return testModule.exports;
@@ -211,6 +212,60 @@ async function main() {
   assert.equal(newsBlocks.validNewsImageSize(100, 2000), false);
   assert.equal(newsBlocks.validNewsImageSize(2000, 100), false);
   assert.equal(newsBlocks.validNewsImageSize(1200, 800), true);
+  for (const [width, height, valid] of [
+    [320, 320, true],
+    [3840, 3840, true],
+    [319, 320, false],
+    [320, 319, false],
+    [3841, 2160, false],
+    [1280, 320, false],
+  ]) {
+    assert.equal(newsBlocks.validNewsImageSize(width, height), valid, `photo ${width}x${height}`);
+  }
+  for (const [width, height, valid] of [
+    [1280, 720, true],
+    [720, 1280, true],
+    [1279, 720, false],
+    [720, 1279, false],
+    [1280, 719, false],
+    [719, 1280, false],
+    [640, 360, false],
+    [1920, 1080, true],
+    [3840, 2160, true],
+    [2160, 3840, true],
+    [2160, 2160, true],
+    [319, 180, false],
+    [320, 179, false],
+    [3841, 2160, false],
+    [2160, 3841, false],
+    [3840, 2161, false],
+    [1000, 320, false],
+  ]) {
+    assert.equal(newsBlocks.validNewsVideoSize(width, height), valid, `video ${width}x${height}`);
+  }
+  const smallVideo = {
+    intro: "Video",
+    blocks: [
+      {
+        id: "small-video",
+        type: "image",
+        text: "",
+        imageUrl: "/api/media/small.mp4",
+        mediaType: "video",
+        alt: "",
+        width: 1280,
+        height: 720,
+      },
+    ],
+  };
+  assert.equal(newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(smallVideo)).length, 0);
+  assert.ok(
+    renderToString(
+      React.createElement(load("app/news/news-body.tsx").NewsBody, {
+        value: newsBlocks.writeNewsDocument(smallVideo),
+      }),
+    ).includes("<video"),
+  );
   for (const mediaType of ["image", "video"]) {
     const captioned = {
       intro: "Article description",
@@ -219,6 +274,7 @@ async function main() {
           ...articleDocument.blocks[0],
           mediaType,
           imageUrl: mediaType === "video" ? "/api/media/clip.mp4" : "/assets/test.png",
+          ...(mediaType === "video" ? { width: 1280, height: 720 } : {}),
           mediaTitle: "Media title",
           mediaCaption: "Media caption",
         },
@@ -244,6 +300,82 @@ async function main() {
     captioned.blocks[0].mediaTitle = "x".repeat(201);
     assert.ok(newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(captioned)).length);
   }
+  const videoLink = load("app/lib/cms/news-video-link.ts").newsVideoLink;
+  for (const url of [
+    "https://youtu.be/M7lc1UVf-VE?si=shared",
+    "https://www.youtube.com/watch?v=M7lc1UVf-VE&feature=shared",
+    "https://m.youtube.com/shorts/M7lc1UVf-VE",
+    "https://www.youtube.com/live/M7lc1UVf-VE",
+    "https://www.youtube-nocookie.com/embed/M7lc1UVf-VE",
+  ]) {
+    const link = videoLink(url);
+    assert.equal(link.url, "https://www.youtube.com/watch?v=M7lc1UVf-VE");
+    assert.equal(link.embed, "https://www.youtube-nocookie.com/embed/M7lc1UVf-VE");
+    const value = newsBlocks.writeNewsDocument({
+      intro: "External video",
+      blocks: [
+        {
+          id: "external",
+          type: "image",
+          text: "",
+          imageUrl: link.url,
+          mediaType: "video",
+          width: 1280,
+          height: 720,
+          alt: "Highlights",
+        },
+      ],
+    });
+    assert.equal(newsBlocks.newsDocumentIssues(value).length, 0);
+    const html = renderToString(
+      React.createElement(load("app/news/news-body.tsx").NewsBody, { value }),
+    );
+    assert.ok(html.includes("<iframe"));
+    assert.ok(html.includes('src="https://www.youtube-nocookie.com/embed/M7lc1UVf-VE"'));
+    assert.ok(html.includes('referrerPolicy="strict-origin-when-cross-origin"'));
+    assert.ok(!html.includes("<video"));
+    assert.ok(!html.includes("/api/media/"));
+  }
+  const direct = "https://cdn.example.com/highlights.MP4?token=secret";
+  const mediaLink = load("app/lib/cms/news-video-link.ts").newsExternalMediaLink;
+  for (const extension of ["jpg", "JPEG", "png", "webp", "gif", "avif"]) {
+    const photo = `https://cdn.example.com/photo.${extension}?token=test`;
+    assert.equal(mediaLink(photo).url, photo);
+    assert.equal(mediaLink(photo).mediaType, "image");
+  }
+  assert.equal(mediaLink("https://youtu.be/M7lc1UVf-VE").mediaType, "video");
+  assert.equal(mediaLink("javascript:alert(1)"), null);
+  assert.equal(mediaLink("https://cdn.example.com/image.svg"), null);
+  assert.equal(mediaLink("https://cdn.example.com/page.html"), null);
+  assert.equal(videoLink(direct).url, direct);
+  assert.equal(videoLink(direct).embed, null);
+  assert.ok(videoLink("https://cdn.example.com/highlights.webm"));
+  for (const url of [
+    "javascript:alert(1)",
+    "data:text/html,test",
+    "http://cdn.example.com/test.mp4",
+    "https://youtube.com.evil.test/watch?v=M7lc1UVf-VE",
+    "https://youtube.com@evil.test/watch?v=M7lc1UVf-VE",
+    "https://youtube.com/watch?v=invalid",
+    "https://youtube.com/embed/M7lc1UVf-VE/extra",
+    '<iframe src="https://youtube.com"></iframe>',
+    "https://example.com/page",
+    "https://user:password@cdn.example.com/test.mp4",
+  ]) {
+    assert.equal(videoLink(url), null, url);
+    const html = renderToString(
+      React.createElement(load("app/news/news-embedded-video.tsx").NewsEmbeddedVideo, {
+        src: url,
+        title: "Test",
+        width: 1280,
+        height: 720,
+      }),
+    );
+    assert.equal(html, "");
+  }
+  console.log(
+    "PASS: external video URL normalization, YouTube rendering/publication, direct signed MP4/WebM links and malicious embed rejection.",
+  );
   const badDocument = structuredClone(articleDocument);
   badDocument.blocks[0].imageUrl = "javascript:alert(1)";
   assert.ok(newsBlocks.newsDocumentIssues(newsBlocks.writeNewsDocument(badDocument)).length);
@@ -311,7 +443,16 @@ async function main() {
   let playback = 0,
     pauses = 0,
     setupVideoEffect;
+  const captionTrack = { kind: "captions", mode: "showing" };
+  const captionListeners = new Map();
+  const mediaListeners = new Map();
+  const tracks = [captionTrack];
+  tracks.addEventListener = (name, callback) => captionListeners.set(name, callback);
+  tracks.removeEventListener = (name) => captionListeners.delete(name);
   const observedVideo = {
+    textTracks: tracks,
+    addEventListener: (name, callback) => mediaListeners.set(name, callback),
+    removeEventListener: (name) => mediaListeners.delete(name),
     play: () => {
       playback++;
       return Promise.resolve();
@@ -356,6 +497,14 @@ async function main() {
   assert.equal(passive.props.muted, true);
   assert.equal(passive.props.tabIndex, -1);
   const releaseVideo = setupVideoEffect();
+  assert.equal(captionTrack.mode, "disabled");
+  captionTrack.mode = "showing";
+  captionListeners.get("change")();
+  assert.equal(captionTrack.mode, "disabled");
+  const addedSubtitle = { kind: "subtitles", mode: "showing" };
+  tracks.push(addedSubtitle);
+  captionListeners.get("addtrack")();
+  assert.equal(addedSubtitle.mode, "disabled");
   assert.equal(playback, 0, "Do not play before the user scrolls to the video");
   observers[0].notify([{ isIntersecting: true, intersectionRatio: 0.6 }]);
   assert.equal(playback, 1);
@@ -375,6 +524,243 @@ async function main() {
   assert.equal(observers[0].disconnected, true);
   assert.equal(visibilityListeners.size, 0);
   assert.equal(pauses, 3);
+  assert.equal(captionListeners.size, 0);
+  assert.equal(mediaListeners.size, 0);
+  captionTrack.mode = "showing";
+  const controlled = Video({ src: "/clip.mp4", width: 1280, height: 720, allowSeeking: true });
+  assert.equal(controlled.props.controls, true);
+  assert.equal(controlled.props.muted, false);
+  assert.equal(controlled.props.loop, false);
+  assert.equal(setupVideoEffect(), undefined, "Normal videos wait for user playback");
+  assert.equal(captionTrack.mode, "showing", "Normal mode preserves caption preferences");
+  assert.equal(observers.length, 1, "Normal mode does not install autoplay observers");
+
+  let youtubeEffect, youtubeEvents, youtubePlayer;
+  const youtubeObservers = [];
+  const youtubeFrame = {
+    src: "https://www.youtube-nocookie.com/embed/M7lc1UVf-VE?enablejsapi=1",
+    parentNode: null,
+  };
+  const youtubeCalls = [];
+  const captionCalls = [];
+  let youtubeCaptionsLoaded = true;
+  const captionTimers = new Map();
+  let captionTimerId = 0;
+  const EmbeddedVideo = loader(
+    {
+      ...React,
+      useRef: () => ({ current: youtubeFrame }),
+      useEffect: (effect) => {
+        youtubeEffect = effect;
+      },
+    },
+    {
+      document: videoDocumentMock,
+      window: { location: { origin: "https://site.example" } },
+      setTimeout(callback) {
+        const id = ++captionTimerId;
+        captionTimers.set(id, () => {
+          captionTimers.delete(id);
+          callback();
+        });
+        return id;
+      },
+      clearTimeout(id) {
+        captionTimers.delete(id);
+      },
+      IntersectionObserver: class {
+        constructor(callback) {
+          this.notify = callback;
+          youtubeObservers.push(this);
+        }
+        observe(element) {
+          assert.equal(element, youtubeFrame);
+        }
+        disconnect() {
+          this.disconnected = true;
+        }
+      },
+    },
+    {
+      "./youtube-player": {
+        loadYouTubePlayer: () =>
+          Promise.resolve({
+            Player: class {
+              constructor(element, options) {
+                assert.equal(element, youtubeFrame);
+                // eslint-disable-next-line @typescript-eslint/no-this-alias -- Inspect the fake player created by the real effect.
+                youtubePlayer = this;
+                youtubeEvents = options.events;
+              }
+              mute() {
+                youtubeCalls.push("mute");
+              }
+              playVideo() {
+                youtubeCalls.push("play");
+              }
+              pauseVideo() {
+                youtubeCalls.push("pause");
+              }
+              destroy() {
+                youtubeCalls.push("destroy");
+              }
+              getOptions() {
+                return youtubeCaptionsLoaded ? ["captions"] : [];
+              }
+              setOption(module, option, value) {
+                captionCalls.push([module, option, value]);
+              }
+              unloadModule(module) {
+                assert.equal(module, "captions");
+                youtubeCaptionsLoaded = false;
+              }
+            },
+          }),
+      },
+    },
+  )("app/news/news-embedded-video.tsx").NewsEmbeddedVideo;
+  const automaticEmbed = EmbeddedVideo({
+    src: "https://youtu.be/M7lc1UVf-VE",
+    title: "Loop",
+    width: 1280,
+    height: 720,
+    allowSeeking: false,
+  });
+  const embedUrl = new URL(automaticEmbed.props.src);
+  for (const [name, value] of Object.entries({
+    enablejsapi: "1",
+    controls: "0",
+    mute: "1",
+    loop: "1",
+    playlist: "M7lc1UVf-VE",
+    playsinline: "1",
+    disablekb: "1",
+    cc_load_policy: "0",
+  }))
+    assert.equal(embedUrl.searchParams.get(name), value);
+  assert.equal(automaticEmbed.props.tabIndex, -1);
+  assert.ok(automaticEmbed.props.allow.includes("autoplay"));
+  const releaseYoutube = youtubeEffect();
+  assert.equal(new URL(youtubeFrame.src).searchParams.get("origin"), "https://site.example");
+  youtubeObservers[0].notify([{ isIntersecting: true, intersectionRatio: 0.6 }]);
+  assert.equal(youtubeCalls.length, 0, "Wait for YouTube readiness before playback");
+  await Promise.resolve();
+  assert.ok(youtubePlayer);
+  youtubeEvents.onReady();
+  assert.equal(youtubeCaptionsLoaded, false);
+  assert.equal(captionCalls[0][0], "captions");
+  assert.equal(captionCalls[0][1], "track");
+  youtubeCaptionsLoaded = true;
+  youtubeEvents.onApiChange();
+  assert.equal(youtubeCaptionsLoaded, false, "Late caption modules are disabled in autoplay mode");
+  youtubeEvents.onApiChange();
+  assert.equal(captionCalls.length, 2, "Unloading captions does not trigger an event loop");
+  youtubeCaptionsLoaded = false;
+  youtubeEvents.onApiChange();
+  youtubeCaptionsLoaded = true;
+  for (const callback of [...captionTimers.values()]) callback();
+  assert.equal(
+    youtubeCaptionsLoaded,
+    false,
+    "Disable captions when YouTube updates its cache after the API event",
+  );
+  assert.equal(captionCalls.length, 3);
+  assert.equal(captionTimers.size, 0);
+  assert.deepEqual(youtubeCalls.slice(-2), ["mute", "play"]);
+  youtubeObservers[0].notify([{ isIntersecting: false, intersectionRatio: 0 }]);
+  assert.equal(youtubeCalls.at(-1), "pause");
+  youtubeEvents.onStateChange({ data: 1 });
+  assert.equal(youtubeCalls.at(-1), "pause", "Late playback cannot run off screen");
+  youtubeObservers[0].notify([{ isIntersecting: true, intersectionRatio: 0.6 }]);
+  youtubeEvents.onStateChange({ data: 0 });
+  assert.deepEqual(youtubeCalls.slice(-2), ["mute", "play"], "Loop after the end while visible");
+  videoDocumentMock.hidden = true;
+  visibilityListeners.get("visibilitychange")();
+  assert.equal(youtubeCalls.at(-1), "pause");
+  videoDocumentMock.hidden = false;
+  visibilityListeners.get("visibilitychange")();
+  assert.deepEqual(youtubeCalls.slice(-2), ["mute", "play"]);
+  releaseYoutube();
+  assert.equal(captionTimers.size, 0, "Cancel pending caption retries on mode change or unmount");
+  assert.equal(youtubeCalls.at(-1), "destroy");
+  assert.equal(youtubeObservers[0].disconnected, true);
+  assert.equal(visibilityListeners.size, 0);
+  const normalEmbed = EmbeddedVideo({
+    src: "https://youtu.be/M7lc1UVf-VE",
+    title: "Normal",
+    width: 1280,
+    height: 720,
+    allowSeeking: true,
+  });
+  assert.equal(normalEmbed.props.src, "https://www.youtube-nocookie.com/embed/M7lc1UVf-VE");
+  assert.equal(youtubeEffect(), undefined);
+  assert.equal(youtubeObservers.length, 1);
+  EmbeddedVideo({
+    src: "https://youtu.be/M7lc1UVf-VE",
+    title: "Unmounted",
+    width: 1280,
+    height: 720,
+    allowSeeking: false,
+  });
+  youtubePlayer = null;
+  youtubeEffect()();
+  await Promise.resolve();
+  assert.equal(youtubePlayer, null, "Unmount before the API resolves does not create a player");
+  console.log(
+    "PASS: manual playback, muted viewport loops, hidden tabs, YouTube readiness, mode parameters and cleanup.",
+  );
+  const apiWindow = {};
+  let addedScript,
+    timerCallback,
+    previousReady = 0;
+  apiWindow.onYouTubeIframeAPIReady = () => {
+    previousReady++;
+  };
+  const apiLoader = loader(React, {
+    window: apiWindow,
+    document: {
+      createElement: () => ({
+        remove() {
+          this.removed = true;
+        },
+      }),
+      querySelector: () => ({ nonce: "trusted-nonce" }),
+      head: {
+        append(script) {
+          addedScript = script;
+        },
+      },
+    },
+    setTimeout(callback) {
+      timerCallback = callback;
+      return 1;
+    },
+    clearTimeout() {
+      timerCallback = null;
+    },
+  })("app/news/youtube-player.ts").loadYouTubePlayer;
+  const firstApi = apiLoader();
+  assert.equal(firstApi, apiLoader(), "Multiple embeds share one API script");
+  assert.equal(addedScript.src, "https://www.youtube.com/iframe_api");
+  assert.equal(addedScript.nonce, "trusted-nonce");
+  addedScript.onerror();
+  await assert.rejects(firstApi, /YouTube player unavailable/);
+  assert.equal(addedScript.removed, true);
+  assert.equal(timerCallback, null);
+  const retryApi = apiLoader();
+  const timeout = timerCallback;
+  timeout();
+  await assert.rejects(retryApi, /YouTube player unavailable/);
+  const readyApi = apiLoader();
+  apiWindow.YT = { Player: class {} };
+  apiWindow.onYouTubeIframeAPIReady();
+  assert.equal(await readyApi, apiWindow.YT);
+  assert.equal(await apiLoader(), apiWindow.YT);
+  assert.equal(previousReady, 1);
+  assert.equal(timerCallback, null);
+  console.log(
+    "PASS: shared YouTube API loader, CSP nonce, bounded failure, retry and existing readiness callbacks.",
+  );
   const { chronologicalEvents } = load("app/events/timeline-model.ts");
   const calendarRecord = (id, data, visible = true) => ({
     ...localEvent,

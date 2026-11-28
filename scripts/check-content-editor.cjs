@@ -4024,23 +4024,123 @@ assert.equal(config.collections.news.fields.length, 8);
   existingArticle.blocks[0].height = 1080;
   articleBody = load("app/lib/cms/news-blocks.ts").writeNewsDocument(existingArticle);
   blockTree = renderBlocks();
-  const videoPreview = all(blockTree, (node) => node.type === "video")[0];
+  const nativeVideo = load("app/news/news-video.tsx").NewsVideo;
+  const videoPreview = all(blockTree, (node) => node.type === nativeVideo)[0];
   assert.equal(videoPreview.props.src, "/api/media/clip.mp4");
-  assert.equal(videoPreview.props.controls, true);
-  const seekingCheckbox = all(
+  assert.equal(videoPreview.props.allowSeeking, false);
+  const videoSwitch = all(
     blockTree,
-    (node) => node.type === "input" && node.props.type === "checkbox",
+    (node) => node.type === "button" && node.props.role === "switch",
   )[0];
-  assert.equal(seekingCheckbox.props.checked, false);
-  seekingCheckbox.props.onChange({ target: { checked: true } });
+  assert.equal(videoSwitch.props["aria-checked"], true);
+  videoSwitch.props.onClick();
   assert.equal(readNewsDocument(articleBody).blocks[0].allowSeeking, true);
   blockTree = renderBlocks();
   assert.equal(
-    all(blockTree, (node) => node.type === "input" && node.props.type === "checkbox")[0].props
-      .checked,
-    true,
+    all(blockTree, (node) => node.type === "button" && node.props.role === "switch")[0].props[
+      "aria-checked"
+    ],
+    false,
   );
   assert.equal(all(blockTree, (node) => node.type === "img").length, 0);
+  const enterVideoUrl = (url) => {
+    all(
+      blockTree,
+      (node) =>
+        node.type === "button" &&
+        /Use photo\/video URL|Додати фото\/відео за посиланням/.test(text(node)),
+    )[0].props.onClick();
+    blockTree = renderBlocks();
+    assert.equal(all(blockTree, (node) => node.type === "dialog").length, 1);
+    all(blockTree, (node) => node.type === "input" && node.props.type === "url")[0].props.onChange({
+      target: { value: url },
+    });
+    blockTree = renderBlocks();
+    all(
+      blockTree,
+      (node) => node.type === "button" && /^(Add|Додати)$/.test(text(node)),
+    )[0].props.onClick();
+    blockTree = renderBlocks();
+  };
+  enterVideoUrl("https://youtu.be/M7lc1UVf-VE?si=test");
+  assert.equal(all(blockTree, (node) => node.type === "dialog").length, 0);
+  assert.equal(
+    readNewsDocument(articleBody).blocks[0].imageUrl,
+    "https://www.youtube.com/watch?v=M7lc1UVf-VE",
+  );
+  assert.equal(
+    all(
+      blockTree,
+      (node) => node.type === load("app/news/news-embedded-video.tsx").NewsEmbeddedVideo,
+    ).length,
+    1,
+  );
+  assert.equal(
+    all(blockTree, (node) => node.type === "input" && node.props.type === "checkbox").length,
+    0,
+  );
+  all(
+    blockTree,
+    (node) => node.type === "button" && node.props.role === "switch",
+  )[0].props.onClick();
+  blockTree = renderBlocks();
+  assert.equal(readNewsDocument(articleBody).blocks[0].allowSeeking, false);
+  assert.equal(
+    all(
+      blockTree,
+      (node) => node.type === load("app/news/news-embedded-video.tsx").NewsEmbeddedVideo,
+    )[0].props.allowSeeking,
+    false,
+  );
+  all(
+    blockTree,
+    (node) => node.type === "button" && node.props.role === "switch",
+  )[0].props.onClick();
+  blockTree = renderBlocks();
+  assert.equal(readNewsDocument(articleBody).blocks[0].allowSeeking, true);
+  enterVideoUrl("javascript:alert(1)");
+  assert.equal(all(blockTree, (node) => node.type === "dialog").length, 1);
+  assert.ok(all(blockTree, (node) => node.props.role === "alert").length);
+  let cancelPrevented = false;
+  all(blockTree, (node) => node.type === "dialog")[0].props.onCancel({
+    preventDefault: () => {
+      cancelPrevented = true;
+    },
+  });
+  blockTree = renderBlocks();
+  assert.equal(cancelPrevented, true);
+  assert.equal(all(blockTree, (node) => node.type === "dialog").length, 0);
+  assert.equal(
+    readNewsDocument(articleBody).blocks[0].imageUrl,
+    "https://www.youtube.com/watch?v=M7lc1UVf-VE",
+  );
+  enterVideoUrl("https://cdn.example.com/video.webm?token=test");
+  assert.equal(
+    readNewsDocument(articleBody).blocks[0].imageUrl,
+    "https://cdn.example.com/video.webm?token=test",
+  );
+  assert.equal(
+    all(blockTree, (node) => node.type === nativeVideo)[0].props.src,
+    "https://cdn.example.com/video.webm?token=test",
+  );
+  console.log(
+    "PASS: editor applies YouTube/direct video links, preserves media after invalid input and supports switching sources.",
+  );
+  enterVideoUrl("https://cdn.example.com/photo.webp?token=test");
+  assert.equal(readNewsDocument(articleBody).blocks[0].mediaType, "image");
+  assert.equal(readNewsDocument(articleBody).blocks[0].width, 0);
+  const linkedPhoto = all(blockTree, (node) => typeof node.props.onLoad === "function")[0];
+  assert.equal(linkedPhoto.props.src, "https://cdn.example.com/photo.webp?token=test");
+  linkedPhoto.props.onLoad({ currentTarget: { naturalWidth: 1280, naturalHeight: 720 } });
+  assert.equal(readNewsDocument(articleBody).blocks[0].width, 1280);
+  assert.equal(readNewsDocument(articleBody).blocks[0].height, 720);
+  blockTree = renderBlocks();
+  const mediaActions = all(
+    blockTree,
+    (node) => node.props.className === "cms-news-block-image-source",
+  )[0];
+  assert.equal(all(mediaActions, (node) => node.type === "button").length, 2);
+  assert.ok(!text(blockTree).includes("Відеофайл залишається на зовнішньому сервісі"));
   existingArticle.blocks[0].mediaType = "image";
   existingArticle.blocks[0].imageUrl = "https://example.com/article.png";
   articleBody = load("app/lib/cms/news-blocks.ts").writeNewsDocument(existingArticle);
@@ -4542,6 +4642,16 @@ assert.equal(config.collections.news.fields.length, 8);
   console.log(
     "PASS: manual news publication date, current-date default, leap-day validation, Kyiv dates and unchanged publication time.",
   );
+  // The real multipart parser must accept a video near the advertised 50 MiB limit.
+  authIdentity = { email: "admin@example.com", role: "admin" };
+  const largeVideo = Buffer.alloc(49 * 1024 * 1024);
+  testEnvironment.PUBLIC_SITE_URL = publicOrigin;
+  largeVideo.write("ftyp", 4);
+  largeVideo.write("isom", 8);
+  const largeUpload = await mediaApi.POST(videoRequest(largeVideo, "video/mp4"));
+  assert.equal(largeUpload.status, 200);
+  assert.equal(mediaWrites.at(-1).size, largeVideo.byteLength);
+  console.log("PASS: full 49 MiB video reaches media storage without truncation.");
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

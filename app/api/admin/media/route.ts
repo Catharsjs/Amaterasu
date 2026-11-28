@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       const size = imageDimensions(b, ext);
       if (!size || !validNewsImageSize(size.width, size.height))
         return Response.json(
-          { error: "Допустимі пропорції — від 1:3 до 3:1, розмір — від 64 до 8192 px, до 32 Мп." },
+          { error: "Фото: від 320 до 3840 px по кожній стороні. Пропорції — від 1:3 до 3:1." },
           { status: 400 },
         );
     }

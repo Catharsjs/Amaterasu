@@ -173,11 +173,25 @@ export function NewsDescriptionEditor({
 }) {
   const { t } = useAdminTranslation();
   const editor = useRef<HTMLDivElement>(null),
+    root = useRef<HTMLDivElement>(null),
+    editingLink = useRef<HTMLAnchorElement | null>(null),
     selection = useRef<Range | null>(null),
     lastValue = useRef<string | null>(null);
-  const [link, setLink] = useState<{ text: string; url: string } | null>(null),
+  const [link, setLink] = useState<{ text: string; url: string; editing?: boolean } | null>(null),
     [linkError, setLinkError] = useState("");
   const [activeTools, setActiveTools] = useState(inactiveTools);
+  useEffect(() => {
+    if (!link) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) {
+        setLink(null);
+        editingLink.current = null;
+        setLinkError("");
+      }
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [link]);
   useEffect(() => {
     function update() {
       const field = editor.current,
@@ -205,6 +219,9 @@ export function NewsDescriptionEditor({
       editor.current.innerHTML = markdownToEditorHtml(value);
       lastValue.current = value;
       selection.current = null;
+      editingLink.current = null;
+      setLink(null);
+      setLinkError("");
     }
   }, [value]);
   function rememberSelection() {
@@ -258,6 +275,7 @@ export function NewsDescriptionEditor({
         setLinkError("Спочатку виділіть текст, який має стати посиланням.");
         return;
       }
+      editingLink.current = null;
       setLink({ text: range.toString(), url: "" });
       setLinkError("");
       return;
@@ -276,7 +294,7 @@ export function NewsDescriptionEditor({
     }
   }
   function insertLink() {
-    if (!link) return;
+    if (!link || disabled) return;
     const url = link.url.trim();
     if (!url || !safeUrl(url) || /[\s()]/.test(url)) {
       setLinkError(
@@ -289,10 +307,16 @@ export function NewsDescriptionEditor({
       setLinkError("Виділіть текст посилання ще раз.");
       return;
     }
-    restoreSelection();
-    document.execCommand("createLink", false, url);
+    const anchor = editingLink.current;
+    if (anchor && editor.current?.contains(anchor)) {
+      anchor.setAttribute("href", url);
+    } else {
+      restoreSelection();
+      document.execCommand("createLink", false, url);
+    }
     sync();
     setLink(null);
+    editingLink.current = null;
     setLinkError("");
   }
   const tools: [Action, string, string][] = [
@@ -305,7 +329,7 @@ export function NewsDescriptionEditor({
     ["quote", "❝", "Цитата"],
   ];
   return (
-    <div className="cms-text-block cms-field-wide">
+    <div ref={root} className="cms-text-block cms-field-wide">
       <div className="cms-description-heading">
         <span className="cms-text-block-title">
           {t(label)}
@@ -352,18 +376,20 @@ export function NewsDescriptionEditor({
                 } else if (event.key === "Escape") {
                   event.preventDefault();
                   setLink(null);
+                  editingLink.current = null;
                   restoreSelection();
                 }
               }}
             />
           </label>
           <button type="button" onClick={insertLink}>
-            {t("Додати посилання")}
+            {t(link.editing ? "Оновити посилання" : "Додати посилання")}
           </button>
           <button
             type="button"
             onClick={() => {
               setLink(null);
+              editingLink.current = null;
               restoreSelection();
             }}
           >
@@ -406,7 +432,25 @@ export function NewsDescriptionEditor({
           event.preventDefault();
         }}
         onClick={(event) => {
-          if ((event.target as HTMLElement).closest("a")) event.preventDefault();
+          const anchor = (event.target as HTMLElement).closest<HTMLAnchorElement>("a");
+          if (anchor) event.preventDefault();
+          if (disabled) return;
+          if (anchor && editor.current?.contains(anchor)) {
+            const range = anchor.ownerDocument.createRange();
+            range.selectNodeContents(anchor);
+            selection.current = range;
+            editingLink.current = anchor;
+            setLink({
+              text: anchor.textContent || "",
+              url: anchor.getAttribute("href") || "",
+              editing: true,
+            });
+            setLinkError("");
+          } else {
+            setLink(null);
+            editingLink.current = null;
+            setLinkError("");
+          }
         }}
       />
     </div>

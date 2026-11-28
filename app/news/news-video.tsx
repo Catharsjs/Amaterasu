@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactEventHandler } from "react";
+import { observeVideoVisibility } from "./video-visibility";
 
 export function NewsVideo({
   src,
@@ -8,37 +9,44 @@ export function NewsVideo({
   height,
   label,
   allowSeeking = false,
+  onLoadedMetadata,
+  onError,
 }: {
   src: string;
   width: number;
   height: number;
   label?: string;
   allowSeeking?: boolean;
+  onLoadedMetadata?: ReactEventHandler<HTMLVideoElement>;
+  onError?: ReactEventHandler<HTMLVideoElement>;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const video = ref.current;
-    if (!video) return;
-    let visible = false;
-    const update = () => {
-      if (visible && !document.hidden) void video.play().catch(() => {});
+    if (!video || allowSeeking) return;
+    video.muted = true;
+    const hideCaptions = () => {
+      for (const track of Array.from(video.textTracks)) {
+        if (["captions", "subtitles"].includes(track.kind) && track.mode !== "disabled")
+          track.mode = "disabled";
+      }
+    };
+    hideCaptions();
+    video.textTracks.addEventListener("addtrack", hideCaptions);
+    video.textTracks.addEventListener("change", hideCaptions);
+    video.addEventListener("loadedmetadata", hideCaptions);
+    const stop = observeVideoVisibility(video, (visible) => {
+      hideCaptions();
+      if (visible) void video.play().catch(() => {});
       else video.pause();
-    };
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        visible = entry.isIntersecting && entry.intersectionRatio >= 0.15;
-        update();
-      },
-      { threshold: [0, 0.15] },
-    );
-    observer.observe(video);
-    document.addEventListener("visibilitychange", update);
+    });
     return () => {
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", update);
-      video.pause();
+      stop();
+      video.textTracks.removeEventListener("addtrack", hideCaptions);
+      video.textTracks.removeEventListener("change", hideCaptions);
+      video.removeEventListener("loadedmetadata", hideCaptions);
     };
-  }, [src]);
+  }, [src, allowSeeking]);
 
   return (
     <video
@@ -49,13 +57,15 @@ export function NewsVideo({
       className={allowSeeking ? undefined : "news-video-passive"}
       controls={allowSeeking}
       loop={!allowSeeking}
-      muted
+      muted={!allowSeeking}
       playsInline
       preload="metadata"
       disablePictureInPicture={!allowSeeking}
       disableRemotePlayback={!allowSeeking}
       tabIndex={allowSeeking ? undefined : -1}
       aria-label={label}
+      onLoadedMetadata={onLoadedMetadata}
+      onError={onError}
       onContextMenu={allowSeeking ? undefined : (event) => event.preventDefault()}
     />
   );

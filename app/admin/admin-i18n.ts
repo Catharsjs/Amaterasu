@@ -369,6 +369,7 @@ const english: Record<string, string> = {
   "Адреса посилання": "Link URL",
   "Вставте https://…": "Paste https://…",
   "Додати посилання": "Insert link",
+  "Оновити посилання": "Update link",
   "Форматування застосовується одразу до тексту.": "Formatting is applied directly to the text.",
   "Спочатку виділіть текст, який має стати посиланням.":
     "First select the text you want to turn into a link.",

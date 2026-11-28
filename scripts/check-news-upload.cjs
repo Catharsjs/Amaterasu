@@ -1,0 +1,184 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Exercise media and HTTP events without external services. */
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const ts = require("typescript");
+let mediaMode = "ready",
+  requestMode = "success",
+  status = 200,
+  response = { url: "/api/media/video.mp4" };
+let lastVideo, lastRequest;
+class FakeVideo {
+  constructor() {
+    this.videoWidth = 1280;
+    this.videoHeight = 720;
+    this.duration = 340;
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- Inspect the most recent fake media instance.
+    lastVideo = this;
+  }
+  set src(value) {
+    this.source = value;
+    queueMicrotask(() => {
+      if (mediaMode === "ready") this.onloadedmetadata?.();
+      else if (mediaMode === "error") this.onerror?.();
+    });
+  }
+  removeAttribute() {
+    this.source = "";
+  }
+  load() {
+    this.cleaned = true;
+  }
+}
+class FakeImage {
+  constructor() {
+    this.naturalWidth = 1200;
+    this.naturalHeight = 800;
+  }
+  set src(value) {
+    if (value) queueMicrotask(() => this.onload?.());
+  }
+}
+class FakeRequest {
+  constructor() {
+    this.upload = {};
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- Inspect the most recent fake transport instance.
+    lastRequest = this;
+  }
+  open(method, url) {
+    assert.equal(method, "POST");
+    assert.equal(url, "/api/admin/media");
+  }
+  send(body) {
+    this.body = body;
+    assert.equal(body.get("purpose"), "news-block");
+    queueMicrotask(() => {
+      this.upload.onprogress?.({ lengthComputable: true, loaded: 49, total: 98 });
+      if (requestMode === "pending") return;
+      if (requestMode === "timeout") this.ontimeout?.();
+      else if (requestMode === "network") this.onerror?.();
+      else {
+        this.status = status;
+        this.response = response;
+        this.onload?.();
+      }
+    });
+  }
+  abort() {
+    this.aborted = true;
+    this.onabort?.();
+  }
+}
+function load(file) {
+  const testModule = { exports: {} };
+  const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  vm.runInNewContext(code, {
+    module: testModule,
+    exports: testModule.exports,
+    require,
+    setTimeout,
+    clearTimeout,
+    FormData,
+    XMLHttpRequest: FakeRequest,
+    HTMLVideoElement: FakeVideo,
+    Image: FakeImage,
+    document: { createElement: () => new FakeVideo() },
+    process: { env: { NODE_ENV: "test" } },
+  });
+  return testModule.exports;
+}
+async function main() {
+  const upload = load("app/admin/news-upload.ts");
+  assert.deepEqual(
+    JSON.parse(
+      JSON.stringify(
+        await upload.readUploadDimensions("blob:test", true, new AbortController().signal),
+      ),
+    ),
+    { width: 1280, height: 720 },
+  );
+  assert.equal(lastVideo.cleaned, true);
+  mediaMode = "pending";
+  await assert.rejects(
+    upload.readUploadDimensions("blob:test", true, new AbortController().signal, 10),
+    (error) => error.code === "metadata-timeout",
+  );
+  assert.equal(lastVideo.source, "");
+  const metadataAbort = new AbortController();
+  const pendingMetadata = upload.readUploadDimensions("blob:test", true, metadataAbort.signal);
+  metadataAbort.abort();
+  await assert.rejects(pendingMetadata, (error) => error.code === "cancelled");
+  mediaMode = "error";
+  await assert.rejects(
+    upload.readUploadDimensions("blob:test", true, new AbortController().signal),
+    (error) => error.code === "metadata",
+  );
+  const file = new File([new Uint8Array(49 * 1024 * 1024)], "large-video.mp4", {
+    type: "video/mp4",
+  });
+  const progress = [];
+  assert.equal(
+    await upload.uploadNewsMedia(file, new AbortController().signal, (value) =>
+      progress.push(value),
+    ),
+    "/api/media/video.mp4",
+  );
+  assert.equal(lastRequest.body.get("file").size, file.size);
+  assert.equal(lastRequest.timeout, 75000);
+  assert.deepEqual(progress, [50, 100]);
+  assert.equal(lastRequest.upload.onprogress, null);
+  for (const [httpStatus, code] of [
+    [413, "too-large"],
+    [428, "session"],
+    [429, "rate"],
+    [504, "timeout"],
+    [500, "response"],
+  ]) {
+    status = httpStatus;
+    response = null;
+    await assert.rejects(
+      upload.uploadNewsMedia(file, new AbortController().signal, () => {}),
+      (error) => error.code === code,
+    );
+  }
+  status = 200;
+  response = { unexpected: true };
+  await assert.rejects(
+    upload.uploadNewsMedia(file, new AbortController().signal, () => {}),
+    (error) => error.code === "response",
+  );
+  for (const mode of ["timeout", "network"]) {
+    requestMode = mode;
+    await assert.rejects(
+      upload.uploadNewsMedia(file, new AbortController().signal, () => {}),
+      (error) => error.code === mode,
+    );
+  }
+  requestMode = "pending";
+  const controller = new AbortController();
+  const pendingUpload = upload.uploadNewsMedia(file, controller.signal, () => {});
+  controller.abort();
+  await assert.rejects(pendingUpload, (error) => error.code === "cancelled");
+  assert.equal(lastRequest.aborted, true);
+  assert.equal(lastRequest.onabort, null);
+  requestMode = "success";
+  response = { url: "/api/media/retry.mp4" };
+  assert.equal(
+    await upload.uploadNewsMedia(file, new AbortController().signal, () => {}),
+    "/api/media/retry.mp4",
+  );
+  const config = load("next.config.ts").default;
+  assert.ok(
+    config.experimental.proxyClientMaxBodySize >= file.size + 1024 * 1024,
+    "Proxy must buffer the whole multipart video",
+  );
+  console.log(
+    "PASS: 49 MiB uploads, 1280x720 metadata, timeouts, cancellation, progress, HTTP failures, retry and Proxy body budget.",
+  );
+}
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
