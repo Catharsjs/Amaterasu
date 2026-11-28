@@ -74,7 +74,7 @@ export async function GET(request: Request) {
   }
 }
 export async function PATCH(request: Request) {
-  const security = await requireAdminSecurity(true);
+  const security = await requireAdminSecurity();
   if (security) return security;
   const identity = await getCurrentUser();
   if (!identity || !isOwner(identity.email))

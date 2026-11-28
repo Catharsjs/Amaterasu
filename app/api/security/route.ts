@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       )
         return null;
       if (body.action === "setup") {
-        if (account.mfaSecret && !hasAdminMfa(user, true)) return null;
+        if (account.mfaSecret && !hasAdminMfa(user)) return null;
         const secret = newMfaSecret();
         await tx
           .update(users)

@@ -85,8 +85,6 @@ export async function getCurrentUser(
       mfaVerifiedAt: sessions.mfaVerifiedAt,
       authenticatedAt: sessions.authenticatedAt,
       mfaEnabled: sql<boolean>`${users.mfaSecret} is not null`,
-      sessionCreatedAt: sessions.createdAt,
-      lastSeenAt: sessions.lastSeenAt,
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
@@ -95,47 +93,27 @@ export async function getCurrentUser(
 
   if (!row) return null;
   const now = new Date();
-  const privileged = canAccessAdmin(effectiveRole(row.email, row.role));
-  const idleMs = privileged ? 15 * 60 * 1000 : 24 * 60 * 60 * 1000;
-  if (
-    now.getTime() - row.lastSeenAt.getTime() > idleMs ||
-    (privileged && now.getTime() - row.sessionCreatedAt.getTime() > 8 * 60 * 60 * 1000)
-  )
-    return null;
   // A password-only session must not authenticate account APIs before the second factor.
   if (row.mfaEnabled && !row.mfaVerifiedAt && !options.allowPendingMfa) return null;
-  await getDb()
+  const active = await getDb()
     .update(sessions)
     .set({ lastSeenAt: now })
-    .where(
-      and(
-        eq(sessions.id, row.sessionId),
-        gt(sessions.lastSeenAt, new Date(now.getTime() - idleMs)),
-      ),
-    );
-  // Keep session credentials and internal timestamps out of profile JSON.
-  const { sessionCreatedAt: _created, lastSeenAt: _seen, ...identity } = row;
-  void _created;
-  void _seen;
-  return identity;
+    .where(and(eq(sessions.id, row.sessionId), gt(sessions.expiresAt, now)))
+    .returning({ id: sessions.id });
+  return active.length ? row : null;
 }
 
-export function hasAdminMfa(user: AuthUser | null, recent = false) {
-  return Boolean(
-    user?.mfaEnabled &&
-    user.mfaVerifiedAt &&
-    user.authenticatedAt &&
-    Date.now() - new Date(user.mfaVerifiedAt).getTime() <
-      (recent ? 5 * 60 * 1000 : 8 * 60 * 60 * 1000) &&
-    (!recent || Date.now() - new Date(user.authenticatedAt).getTime() < 5 * 60 * 1000),
-  );
+export function hasAdminMfa(user: AuthUser | null) {
+  // getCurrentUser enforces the session's 30-day expiry and revocation.
+  // Successful MFA remains valid for that entire session.
+  return Boolean(user?.mfaEnabled && user.mfaVerifiedAt && user.authenticatedAt);
 }
 
-export async function requireAdminSecurity(recent = false) {
+export async function requireAdminSecurity() {
   const user = await getCurrentUser({ allowPendingMfa: true });
   if (!user || !canAccessAdmin(effectiveRole(user.email, user.role)))
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });
-  if (!hasAdminMfa(user, recent))
+  if (!hasAdminMfa(user))
     return Response.json(
       { error: "Введіть код підтвердження на сторінці /security.", securityUrl: "/security" },
       { status: 428 },

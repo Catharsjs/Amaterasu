@@ -307,7 +307,7 @@ async function main() {
       (await adminApi.GET(new Request("https://security.test/api/admin/users"))).status,
       200,
     );
-    assert.equal(await auth.requireAdminSecurity(true), null);
+    assert.equal(await auth.requireAdminSecurity(), null);
     assert.equal(
       (
         await security.POST(
@@ -393,13 +393,77 @@ async function main() {
     );
     clock += 6 * 60000;
     assert.equal(await auth.requireAdminSecurity(), null);
-    assert.equal((await auth.requireAdminSecurity(true)).status, 428);
     assert.equal(
       (await adminApi.PATCH(request({ email: "other@example.com", role: "admin" }))).status,
-      428,
+      404,
+      "Role management does not introduce a separate MFA timer",
     );
-    clock += 16 * 60000;
-    assert.equal(await auth.getCurrentUser(), null, "Idle admin session expires");
+    clock += 29 * 24 * 60 * 60000;
+    assert.equal(
+      await auth.requireAdminSecurity(),
+      null,
+      "Inactivity does not expire an admin session or MFA before 30 days",
+    );
+    const oldToken = cookieJar.get("amaterasu_session");
+    const logout = load("app/api/auth/logout/route.ts");
+    assert.equal((await logout.POST(request({}))).status, 200);
+    assert.equal(await auth.getCurrentUser(), null);
+    cookieJar.set("amaterasu_session", oldToken);
+    assert.equal(
+      await auth.getCurrentUser(),
+      null,
+      "Logout revokes the database session, including a copied cookie",
+    );
+    const sessionStart = clock;
+    await auth.createSession(admin.id);
+    assert.equal((await auth.requireAdminSecurity()).status, 428, "A new login requires MFA again");
+    assert.equal(
+      (
+        await security.POST(
+          request({
+            action: "verify",
+            code: mfa.totp(secret, Math.floor(clock / 30000)),
+            password: undefined,
+          }),
+        )
+      ).status,
+      200,
+    );
+    const adminToken = cookieJar.get("amaterasu_session");
+    const [member] = await database
+      .insert(schema.users)
+      .values({
+        email: "member@example.com",
+        displayName: "Member",
+        passwordHash: storedPassword,
+        emailVerified: true,
+        role: "user",
+      })
+      .returning();
+    await auth.createSession(member.id);
+    const memberToken = cookieJar.get("amaterasu_session");
+    assert.equal(cookieOptions.at(-1).expires.getTime(), sessionStart + 30 * 24 * 60 * 60000);
+    clock = sessionStart + 30 * 24 * 60 * 60000 - 1;
+    assert.equal(
+      (await auth.getCurrentUser()).id,
+      member.id,
+      "An inactive ordinary user remains signed in for 30 days",
+    );
+    cookieJar.set("amaterasu_session", adminToken);
+    assert.equal(await auth.requireAdminSecurity(), null, "MFA lasts until the session expires");
+    clock++;
+    assert.equal(
+      await auth.getCurrentUser(),
+      null,
+      "Admin session expires at exactly 30 days, even after recent activity",
+    );
+    assert.equal((await auth.requireAdminSecurity()).status, 403);
+    cookieJar.set("amaterasu_session", memberToken);
+    assert.equal(
+      await auth.getCurrentUser(),
+      null,
+      "Ordinary user session expires at exactly 30 days",
+    );
     env.NODE_ENV = "production";
     const guard = load("app/lib/auth-request.ts");
     assert.equal(
@@ -408,7 +472,7 @@ async function main() {
       "Missing trusted IP must not create a shared global lockout",
     );
     console.log(
-      "PASS: production Secure cookies, mandatory admin MFA, enrollment, replay/recovery protection, recent reauthentication, idle expiration, safe profile serialization and missing-IP failure.",
+      "PASS: production Secure cookies, mandatory admin MFA, enrollment, replay/recovery protection, 30-day admin/member sessions, session-long MFA, logout revocation, safe profile serialization and missing-IP failure.",
     );
   } finally {
     await client.close();

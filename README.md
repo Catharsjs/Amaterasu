@@ -303,9 +303,9 @@ keys in a password manager and in a protected off-server recovery location.
 4. Sign in normally, then open `/security`. Enter the current password, add the displayed
    secret to a TOTP authenticator and confirm its six-digit code. Save the ten one-use
    recovery codes before leaving. All admin pages and API handlers require MFA, including
-   existing accounts. Role changes require password + MFA confirmation within five minutes.
-5. Admin sessions expire after eight hours, or 15 minutes of inactivity. Other sessions
-   expire after 24 hours of inactivity and retain their 30-day absolute lifetime. Use
+   existing accounts. MFA verification remains valid for the authenticated session.
+5. All sessions expire 30 days after login, without a separate inactivity timeout.
+   MFA is required again after logout or session expiration. Use
    `/security` to revoke other sessions or rotate the authenticator. Recovery codes require
    the account password; email password reset does not disable MFA.
 6. `security-monitor` checks failed authentication every minute. At 30 failures in 15
