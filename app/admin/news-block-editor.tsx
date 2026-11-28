@@ -10,7 +10,6 @@ import {
 } from "./news-upload";
 import Image from "next/image";
 import { NewsEmbeddedVideo } from "../news/news-embedded-video";
-import { NewsVideo } from "../news/news-video";
 import { newsVideoLink, newsExternalMediaLink } from "../lib/cms/news-video-link";
 import { useLanguage } from "../use-language";
 import {
@@ -321,17 +320,13 @@ export function NewsBlockEditor({
                 ? uk
                   ? "Читання параметрів файлу…"
                   : "Reading file metadata…"
-                : progress === 100
-                  ? uk
-                    ? "Збереження файлу на сервері…"
-                    : "Saving the file on the server…"
-                  : uk
-                    ? `Завантаження: ${progress}%`
-                    : `Uploading: ${progress}%`}
+                : uk
+                  ? "Завантаження файлу…"
+                  : "Uploading the file…"}
             </p>
             <progress
               max={100}
-              value={progress ?? undefined}
+              value={progress === 100 ? 100 : undefined}
               aria-label={uk ? "Прогрес завантаження" : "Upload progress"}
             />
             <button type="button" onClick={() => uploadController.current?.abort()}>
@@ -422,11 +417,13 @@ export function NewsBlockEditor({
                             allowSeeking={block.allowSeeking !== false}
                           />
                         ) : block.mediaType === "video" ? (
-                          <NewsVideo
+                          <video
                             src={block.imageUrl}
                             width={block.width || 800}
                             height={block.height || 450}
-                            allowSeeking={block.allowSeeking === true}
+                            controls
+                            playsInline
+                            preload="metadata"
                             onLoadedMetadata={(event) => {
                               const video = event.currentTarget;
                               if (

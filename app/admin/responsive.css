@@ -1413,12 +1413,14 @@
     min-width: 0;
   }
 }
-.cms .cms-news-block-image .cms-news-block-image-frame:has(> :is(video, iframe)) {
+.cms .cms-news-block-image .cms-news-block-image-frame:has(> :is(img, video, iframe)) {
   height: auto;
   border: 0;
   background: none;
 }
-.cms .cms-news-block-image-frame > :is(video, .news-embedded-video) {
+.cms .cms-news-block-image-frame > :is(img, video, .news-embedded-video) {
+  position: static;
+  inset: auto;
   display: block;
   width: 100%;
   height: auto;

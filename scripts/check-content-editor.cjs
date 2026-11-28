@@ -4082,10 +4082,10 @@ assert.equal(config.collections.news.fields.length, 8);
   existingArticle.blocks[0].height = 1080;
   articleBody = load("app/lib/cms/news-blocks.ts").writeNewsDocument(existingArticle);
   blockTree = renderBlocks();
-  const nativeVideo = load("app/news/news-video.tsx").NewsVideo;
+  const nativeVideo = "video";
   const videoPreview = all(blockTree, (node) => node.type === nativeVideo)[0];
   assert.equal(videoPreview.props.src, "/api/media/clip.mp4");
-  assert.equal(videoPreview.props.allowSeeking, false);
+  assert.equal(videoPreview.props.controls, true);
   const videoSwitch = all(
     blockTree,
     (node) => node.type === "button" && node.props.role === "switch",

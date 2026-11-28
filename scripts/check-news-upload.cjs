@@ -39,35 +39,28 @@ class FakeImage {
     if (value) queueMicrotask(() => this.onload?.());
   }
 }
-class FakeRequest {
-  constructor() {
-    this.upload = {};
-    // eslint-disable-next-line @typescript-eslint/no-this-alias -- Inspect the most recent fake transport instance.
-    lastRequest = this;
-  }
-  open(method, url) {
-    assert.equal(method, "POST");
-    assert.equal(url, "/api/admin/media");
-  }
-  send(body) {
-    this.body = body;
-    assert.equal(body.get("purpose"), "news-block");
+function fakeFetch(url, options) {
+  assert.equal(url, "/api/admin/media");
+  assert.equal(options.method, "POST");
+  assert.equal(options.body.get("purpose"), "news-block");
+  assert.equal(options.headers, undefined, "The browser supplies the multipart boundary");
+  lastRequest = options;
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(new DOMException("Aborted", "AbortError"));
+    options.signal.addEventListener("abort", abort, { once: true });
     queueMicrotask(() => {
-      this.upload.onprogress?.({ lengthComputable: true, loaded: 49, total: 98 });
       if (requestMode === "pending") return;
-      if (requestMode === "timeout") this.ontimeout?.();
-      else if (requestMode === "network") this.onerror?.();
-      else {
-        this.status = status;
-        this.response = response;
-        this.onload?.();
-      }
+      options.signal.removeEventListener("abort", abort);
+      if (requestMode === "network") reject(new TypeError("Network failed"));
+      else
+        resolve(
+          new Response(
+            requestMode === "html" ? "<html>Proxy error</html>" : JSON.stringify(response),
+            { status },
+          ),
+        );
     });
-  }
-  abort() {
-    this.aborted = true;
-    this.onabort?.();
-  }
+  });
 }
 function load(file) {
   const testModule = { exports: {} };
@@ -81,7 +74,8 @@ function load(file) {
     setTimeout,
     clearTimeout,
     FormData,
-    XMLHttpRequest: FakeRequest,
+    fetch: fakeFetch,
+    AbortController,
     HTMLVideoElement: FakeVideo,
     Image: FakeImage,
     document: { createElement: () => new FakeVideo() },
@@ -126,9 +120,7 @@ async function main() {
     "/api/media/video.mp4",
   );
   assert.equal(lastRequest.body.get("file").size, file.size);
-  assert.equal(lastRequest.timeout, 75000);
-  assert.deepEqual(progress, [50, 100]);
-  assert.equal(lastRequest.upload.onprogress, null);
+  assert.deepEqual(progress, [0, 100]);
   for (const [httpStatus, code] of [
     [413, "too-large"],
     [428, "session"],
@@ -149,20 +141,28 @@ async function main() {
     upload.uploadNewsMedia(file, new AbortController().signal, () => {}),
     (error) => error.code === "response",
   );
-  for (const mode of ["timeout", "network"]) {
+  for (const mode of ["network", "html"]) {
     requestMode = mode;
     await assert.rejects(
       upload.uploadNewsMedia(file, new AbortController().signal, () => {}),
-      (error) => error.code === mode,
+      (error) => error.code === (mode === "html" ? "response" : mode),
     );
   }
   requestMode = "pending";
   const controller = new AbortController();
-  const pendingUpload = upload.uploadNewsMedia(file, controller.signal, () => {});
+  const pendingProgress = [];
+  const pendingUpload = upload.uploadNewsMedia(file, controller.signal, (value) =>
+    pendingProgress.push(value),
+  );
+  assert.deepEqual(pendingProgress, [0], "Do not show 100% before the server confirms storage");
   controller.abort();
   await assert.rejects(pendingUpload, (error) => error.code === "cancelled");
-  assert.equal(lastRequest.aborted, true);
-  assert.equal(lastRequest.onabort, null);
+  assert.equal(lastRequest.signal.aborted, true);
+  await assert.rejects(
+    upload.uploadNewsMedia(file, new AbortController().signal, () => {}, 10),
+    (error) => error.code === "timeout",
+  );
+  assert.equal(lastRequest.signal.aborted, true);
   requestMode = "success";
   response = { url: "/api/media/retry.mp4" };
   assert.equal(

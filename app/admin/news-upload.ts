@@ -103,72 +103,61 @@ export function readPreviewImage(
   });
 }
 
-export function uploadNewsMedia(
+export async function uploadNewsMedia(
   file: File,
   signal: AbortSignal,
   onProgress: (percent: number) => void,
   timeoutMs = 75000,
 ): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (signal.aborted) {
-      reject(new NewsUploadError("cancelled"));
-      return;
-    }
-    const xhr = new XMLHttpRequest();
-    const cleanup = () => {
-      signal.removeEventListener("abort", abort);
-      xhr.onload = null;
-      xhr.onerror = null;
-      xhr.ontimeout = null;
-      xhr.onabort = null;
-      xhr.upload.onprogress = null;
-    };
-    const fail = (code: NewsUploadError["code"], message?: string) => {
-      cleanup();
-      reject(new NewsUploadError(code, message));
-    };
-    const abort = () => xhr.abort();
-    xhr.open("POST", "/api/admin/media");
-    xhr.responseType = "json";
-    xhr.timeout = timeoutMs;
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable)
-        onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
-    };
-    xhr.onload = () => {
-      const result = xhr.response;
-      if (xhr.status < 200 || xhr.status >= 300) {
-        const code =
-          xhr.status === 413
-            ? "too-large"
-            : [401, 403, 428].includes(xhr.status)
-              ? "session"
-              : xhr.status === 429
-                ? "rate"
-                : [408, 504].includes(xhr.status)
-                  ? "timeout"
-                  : "response";
-        fail(code, typeof result?.error === "string" ? result.error : undefined);
-      } else if (typeof result?.url !== "string" || !result.url.startsWith("/api/media/"))
-        fail("response");
-      else {
-        const url = result.url;
-        cleanup();
-        onProgress(100);
-        resolve(url);
-      }
-    };
-    xhr.onerror = () => fail("network");
-    xhr.ontimeout = () => fail("timeout");
-    xhr.onabort = () => fail("cancelled");
-    signal.addEventListener("abort", abort, { once: true });
+  if (signal.aborted) throw new NewsUploadError("cancelled");
+  const controller = new AbortController();
+  let timedOut = false;
+  const abort = () => controller.abort();
+  signal.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  try {
     const body = new FormData();
     body.set("file", file);
     body.set("purpose", "news-block");
+    onProgress(0);
+    const response = await fetch("/api/admin/media", {
+      method: "POST",
+      body,
+      signal: controller.signal,
+    });
+    let result;
     try {
-      xhr.send(body);
+      result = await response.json();
     } catch {
-      fail("network");
+      if (controller.signal.aborted) throw new NewsUploadError(timedOut ? "timeout" : "cancelled");
+      if (response.ok) throw new NewsUploadError("response");
     }
-  });
+    if (!response.ok) {
+      const code =
+        response.status === 413
+          ? "too-large"
+          : [401, 403, 428].includes(response.status)
+            ? "session"
+            : response.status === 429
+              ? "rate"
+              : [408, 504].includes(response.status)
+                ? "timeout"
+                : "response";
+      throw new NewsUploadError(code, typeof result?.error === "string" ? result.error : undefined);
+    }
+    if (typeof result?.url !== "string" || !result.url.startsWith("/api/media/"))
+      throw new NewsUploadError("response");
+    onProgress(100);
+    return result.url;
+  } catch (error) {
+    if (controller.signal.aborted) throw new NewsUploadError(timedOut ? "timeout" : "cancelled");
+    if (error instanceof NewsUploadError) throw error;
+    throw new NewsUploadError("network");
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", abort);
+  }
 }
