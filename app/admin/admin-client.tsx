@@ -211,9 +211,13 @@ export default function AdminClient({
     text: string;
     signature: string;
   } | null>(null);
+  const [mediaUploads, setMediaUploads] = useState<Record<string, boolean>>({});
   const isPage = section.startsWith("page-");
   const kind = isPage ? section + "-" + language : section;
   const draftKey = `${kind}:${route.mode === "edit" ? route.id : "new"}`;
+  const mediaBusy = Object.entries(mediaUploads).some(
+    ([key, active]) => active && key.startsWith(`${draftKey}:`),
+  );
   const editing = route.mode !== "list";
   const label = isPage ? pageLabels[section.slice(5)] : collections[section].label;
   const sessionRecords = preview ? workspace.savedRecords || [] : [];
@@ -491,8 +495,8 @@ export default function AdminClient({
         <button
           className="cms-primary"
           type="submit"
-          disabled={busy}
-          aria-disabled={busy}
+          disabled={busy || mediaBusy}
+          aria-disabled={busy || mediaBusy}
           aria-describedby={saveAttempted && issues.length ? "cms-validation" : undefined}
         >
           {busy ? t("Збереження…") : isPage ? t("Зберегти обидві мови") : t("Зберегти")}
@@ -502,7 +506,7 @@ export default function AdminClient({
             type="button"
             className="cms-primary cms-publication-toggle"
             data-published={record.visible}
-            disabled={busy}
+            disabled={busy || mediaBusy}
             onClick={() => void save(!record.visible)}
           >
             {t(record.visible ? "Приховати" : "Опублікувати")}
@@ -537,7 +541,7 @@ export default function AdminClient({
               : baseRecord.data,
         }
       : undefined;
-    if (!targetRecord || busy || operation.current) return;
+    if (!targetRecord || busy || mediaBusy || operation.current) return;
     setSaveAttempted(true);
     if (recordIssues(targetRecord, preview).length) return;
     const destination =
@@ -1062,7 +1066,7 @@ export default function AdminClient({
         for (const row of socialRows) delete next[`settings:${row.id}`];
         return next;
       }),
-    busy: busy || !loaded || !ready,
+    busy: busy || mediaBusy || !loaded || !ready,
   }));
 
   function renderSocialLinks() {
@@ -1448,7 +1452,7 @@ export default function AdminClient({
                               .filter((field) => field.key.startsWith("body"))
                               .map((field) => (
                                 <NewsBlockEditor
-                                  key={field.key}
+                                  key={`${draftKey}:${field.key}`}
                                   value={String(record.data[field.key] || "")}
                                   onChange={(value) =>
                                     updateRecord({
@@ -1458,7 +1462,14 @@ export default function AdminClient({
                                   }
                                   preview={preview}
                                   disabled={busy}
-                                  onBusy={setBusy}
+                                  onBusy={(uploading) =>
+                                    setMediaUploads((previous) => {
+                                      const next = { ...previous };
+                                      if (uploading) next[`${draftKey}:${field.key}`] = true;
+                                      else delete next[`${draftKey}:${field.key}`];
+                                      return next;
+                                    })
+                                  }
                                 />
                               ))}
                           </div>

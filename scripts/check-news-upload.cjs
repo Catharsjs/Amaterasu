@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Exercise media and HTTP events without external services. */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
 let mediaMode = "ready",
@@ -8,6 +9,7 @@ let mediaMode = "ready",
   status = 200,
   response = { url: "/api/media/video.mp4" };
 let lastVideo, lastRequest;
+const requestTimeouts = [];
 class FakeVideo {
   constructor() {
     this.videoWidth = 1280;
@@ -70,8 +72,12 @@ function load(file) {
   vm.runInNewContext(code, {
     module: testModule,
     exports: testModule.exports,
-    require,
-    setTimeout,
+    require: (name) =>
+      name.startsWith(".") ? load(path.resolve(path.dirname(file), name + ".ts")) : require(name),
+    setTimeout: (callback, delay) => {
+      requestTimeouts.push(delay);
+      return setTimeout(callback, delay);
+    },
     clearTimeout,
     FormData,
     fetch: fakeFetch,
@@ -121,11 +127,25 @@ async function main() {
   );
   assert.equal(lastRequest.body.get("file").size, file.size);
   assert.deepEqual(progress, [0, 100]);
+  const policy = load("app/lib/upload-policy.ts");
+  const caddyTimeout = /read_body\s+(\d+)m/.exec(fs.readFileSync("Caddyfile", "utf8"));
+  assert.ok(caddyTimeout);
+  assert.equal(Number(caddyTimeout[1]) * 60000, policy.mediaUploadBodyTimeoutMs);
+  assert.ok(
+    policy.mediaUploadBodyTimeoutMs > 65000,
+    "Uploads must be able to pass the former 65-second cutoff",
+  );
+  assert.ok(
+    policy.mediaUploadRequestTimeoutMs > policy.mediaUploadBodyTimeoutMs,
+    "The client must wait for the server response after sending the body",
+  );
+  assert.ok(requestTimeouts.includes(policy.mediaUploadRequestTimeoutMs));
   for (const [httpStatus, code] of [
     [413, "too-large"],
     [428, "session"],
     [429, "rate"],
     [504, "timeout"],
+    [524, "timeout"],
     [500, "response"],
   ]) {
     status = httpStatus;

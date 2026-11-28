@@ -75,10 +75,10 @@ export async function readJsonBody(
   }
 }
 
-export async function readMultipartBody(request: Request, maxBytes: number) {
+export async function readMultipartBody(request: Request, maxBytes: number, timeoutMs = 60000) {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data;"))
     throw new RequestBodyError(415);
-  const bytes = await readRequestBytes(request, maxBytes, 60000);
+  const bytes = await readRequestBytes(request, maxBytes, timeoutMs);
   const boundary = /boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(
     request.headers.get("content-type") || "",
   );

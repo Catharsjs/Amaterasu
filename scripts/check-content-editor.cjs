@@ -4456,6 +4456,43 @@ assert.equal(config.collections.news.fields.length, 8);
         blocks(),
         (node) => node.type === load("app/admin/news-block-editor.tsx").NewsBlockEditor,
       )[0];
+      blockEditor.props.onBusy(true);
+      cursor = 0;
+      singleTabTree = Admin(singleTabProps);
+      assert.ok(
+        all(singleTabTree, (node) => node.type === "button" && node.props.type === "submit").every(
+          (node) => node.props.disabled,
+        ),
+        "Wait for background uploads before saving",
+      );
+      assert.ok(
+        all(
+          singleTabTree,
+          (node) => node.props.className === "cms-primary cms-publication-toggle",
+        ).every((node) => node.props.disabled),
+        "Do not publish while media is transferring",
+      );
+      assert.ok(
+        all(singleTabTree, (node) => node.type === "fieldset").every(
+          (node) => !node.props.disabled,
+        ),
+        "The editor remains usable while uploading media",
+      );
+      assert.equal(
+        all(
+          blocks(),
+          (node) => node.type === load("app/admin/news-block-editor.tsx").NewsBlockEditor,
+        )[0].props.disabled,
+        false,
+      );
+      blockEditor.props.onBusy(false);
+      cursor = 0;
+      singleTabTree = Admin(singleTabProps);
+      assert.ok(
+        all(singleTabTree, (node) => node.type === "button" && node.props.type === "submit").every(
+          (node) => !node.props.disabled,
+        ),
+      );
       const newsDocument = load("app/lib/cms/news-blocks.ts");
       const document = newsDocument.readNewsDocument(blockEditor.props.value);
       assert.equal(document.intro, "News introduction");

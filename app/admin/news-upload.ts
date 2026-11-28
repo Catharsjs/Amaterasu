@@ -1,3 +1,5 @@
+import { mediaUploadRequestTimeoutMs } from "../lib/upload-policy";
+
 export class NewsUploadError extends Error {
   constructor(
     public code:
@@ -107,7 +109,7 @@ export async function uploadNewsMedia(
   file: File,
   signal: AbortSignal,
   onProgress: (percent: number) => void,
-  timeoutMs = 75000,
+  timeoutMs = mediaUploadRequestTimeoutMs,
 ): Promise<string> {
   if (signal.aborted) throw new NewsUploadError("cancelled");
   const controller = new AbortController();
@@ -143,7 +145,7 @@ export async function uploadNewsMedia(
             ? "session"
             : response.status === 429
               ? "rate"
-              : [408, 504].includes(response.status)
+              : [408, 504, 524].includes(response.status)
                 ? "timeout"
                 : "response";
       throw new NewsUploadError(code, typeof result?.error === "string" ? result.error : undefined);

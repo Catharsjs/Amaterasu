@@ -205,6 +205,38 @@ async function main() {
       duplex: "half",
     });
     await assert.rejects(readRequestBytes(slow, 100, 20), (e) => e.status === 408);
+    const multipart = new FormData();
+    multipart.set("purpose", "news-block");
+    const encoded = new Response(multipart);
+    const encodedBytes = new Uint8Array(await encoded.arrayBuffer());
+    const delayedMultipart = () =>
+      new Request("https://test", {
+        method: "POST",
+        headers: { "Content-Type": encoded.headers.get("content-type") },
+        duplex: "half",
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(encodedBytes.slice(0, 10));
+            const timer = setTimeout(() => {
+              controller.enqueue(encodedBytes.slice(10));
+              controller.close();
+            }, 60);
+            this.timer = timer;
+          },
+          cancel() {
+            clearTimeout(this.timer);
+          },
+        }),
+      });
+    await assert.rejects(
+      readMultipartBody(delayedMultipart(), 65536, 20),
+      (error) => error.status === 408,
+    );
+    assert.equal(
+      (await readMultipartBody(delayedMultipart(), 65536, 300)).get("purpose"),
+      "news-block",
+      "A media-specific time budget allows a slower multipart request to finish",
+    );
     await assert.rejects(
       readJsonBody(
         new Request("https://test", {

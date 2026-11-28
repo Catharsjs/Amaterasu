@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   NewsUploadError,
   readUploadDimensions,
@@ -63,27 +62,43 @@ export function NewsBlockEditor({
       window.document.body.style.overflow = previousOverflow;
     };
   }, [linkTarget]);
-  const [uploading, setUploading] = useState(false);
-  const [progress, setProgress] = useState<number | null>(null);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const [localPreviews, setLocalPreviews] = useState<
+    Record<string, { url: string; mediaType: "image" | "video" }>
+  >({});
+  const previewUrls = useRef(new Set<string>());
   const uploadController = useRef<AbortController | null>(null);
   const latestValue = useRef(value);
+  const latestOnChange = useRef(onChange);
   useEffect(() => {
     latestValue.current = value;
-  }, [value]);
+    latestOnChange.current = onChange;
+  }, [value, onChange]);
+  useEffect(() => {
+    const active = new Set(Object.values(localPreviews).map((item) => item.url));
+    previewUrls.current.forEach((url) => {
+      if (!active.has(url)) {
+        URL.revokeObjectURL(url);
+        previewUrls.current.delete(url);
+      }
+    });
+  }, [localPreviews]);
   useEffect(
     () => () => {
       uploadController.current?.abort();
+      previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+      previewUrls.current.clear();
     },
     [],
   );
   useEffect(() => {
-    if (!uploading) return;
+    if (!uploadingId) return;
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") uploadController.current?.abort();
     };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [uploading]);
+  }, [uploadingId]);
   const fileInput = useRef<HTMLInputElement>(null);
   const target = useRef("");
   const document = readNewsDocument(value);
@@ -98,6 +113,12 @@ export function NewsBlockEditor({
   const save = (blocks: NewsBlock[]) => onChange(writeNewsDocument({ ...document, blocks }));
   const change = (id: string, patch: Partial<NewsBlock>) =>
     save(document.blocks.map((block) => (block.id === id ? { ...block, ...patch } : block)));
+  const clearLocalPreview = (id: string) =>
+    setLocalPreviews((previous) => {
+      const next = { ...previous };
+      delete next[id];
+      return next;
+    });
   const addMediaLink = () => {
     if (!linkTarget || disabled) return;
     const link = newsExternalMediaLink(linkUrl);
@@ -116,6 +137,7 @@ export function NewsBlockEditor({
       height: link.mediaType === "video" ? 720 : 0,
       allowSeeking: link.mediaType === "video",
     });
+    clearLocalPreview(linkTarget);
     setError("");
     setLinkTarget(null);
   };
@@ -149,13 +171,17 @@ export function NewsBlockEditor({
       return;
     }
     onBusy(true);
-    setUploading(true);
-    setProgress(null);
+    setUploadingId(blockId);
     const controller = new AbortController();
     uploadController.current = controller;
     let url = "";
     try {
       url = URL.createObjectURL(file);
+      previewUrls.current.add(url);
+      setLocalPreviews((previous) => ({
+        ...previous,
+        [blockId]: { url, mediaType: video ? "video" : "image" },
+      }));
       const size = await readUploadDimensions(url, video, controller.signal);
       if (!validNewsMediaSize(size.width, size.height, video))
         throw new Error(
@@ -169,10 +195,11 @@ export function NewsBlockEditor({
         );
       let imageUrl: string;
       if (preview) imageUrl = video ? url : await readPreviewImage(file, controller.signal);
-      else imageUrl = await uploadNewsMedia(file, controller.signal, setProgress);
+      else imageUrl = await uploadNewsMedia(file, controller.signal, () => {});
       if (controller.signal.aborted) throw new NewsUploadError("cancelled");
       const current = readNewsDocument(latestValue.current);
-      onChange(
+      if (!current.blocks.some((block) => block.id === blockId)) return;
+      latestOnChange.current(
         writeNewsDocument({
           ...current,
           blocks: current.blocks.map((block) =>
@@ -189,8 +216,9 @@ export function NewsBlockEditor({
         }),
       );
       // Keep large preview videos as object URLs instead of serializing 65+ MB into drafts.
-      if (preview && video) url = "";
+      if (preview && video) previewUrls.current.delete(url);
     } catch (reason) {
+      clearLocalPreview(blockId);
       if (reason instanceof NewsUploadError) {
         const messages = {
           cancelled: uk
@@ -235,9 +263,8 @@ export function NewsBlockEditor({
               : "Upload failed.",
         );
     } finally {
-      if (url) URL.revokeObjectURL(url);
       uploadController.current = null;
-      setUploading(false);
+      setUploadingId(null);
       onBusy(false);
     }
   };
@@ -308,289 +335,283 @@ export function NewsBlockEditor({
           </div>
         </dialog>
       )}
-      {uploading &&
-        createPortal(
-          <div
-            className="cms-upload-progress"
-            role="region"
-            aria-label={uk ? "Завантаження медіа" : "Media upload"}
-          >
-            <p role="status">
-              {progress === null
-                ? uk
-                  ? "Читання параметрів файлу…"
-                  : "Reading file metadata…"
-                : uk
-                  ? "Завантаження файлу…"
-                  : "Uploading the file…"}
-            </p>
-            <progress
-              max={100}
-              value={progress === 100 ? 100 : undefined}
-              aria-label={uk ? "Прогрес завантаження" : "Upload progress"}
-            />
-            <button type="button" onClick={() => uploadController.current?.abort()}>
-              {uk ? "Скасувати завантаження" : "Cancel upload"}
-            </button>
-          </div>,
-          window.document.body,
-        )}
+
       <input
         ref={fileInput}
         type="file"
         hidden
         accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
-        disabled={disabled}
+        disabled={disabled || Boolean(uploadingId)}
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
           if (file) void upload(file);
         }}
       />
-      {document.blocks.map((block, index) => (
-        <section className="cms-news-block" key={block.id}>
-          <header>
-            <span>
-              {index + 1}. {labels[block.type]}
-            </span>
-            <div>
-              <button
-                type="button"
-                disabled={disabled || index === 0}
-                aria-label={uk ? "Перемістити вище" : "Move up"}
-                onClick={() => move(index, -1)}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                disabled={disabled || index === document.blocks.length - 1}
-                aria-label={uk ? "Перемістити нижче" : "Move down"}
-                onClick={() => move(index, 1)}
-              >
-                ↓
-              </button>
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => save(document.blocks.filter((item) => item.id !== block.id))}
-              >
-                {uk ? "Прибрати блок" : "Remove block"}
-              </button>
-            </div>
-          </header>
-          <div className={`cms-news-block-content cms-news-block-${block.type}`}>
-            {block.type !== "text" && (
-              <div className="cms-news-block-image">
-                <div className="cms-news-block-upload">
-                  <div className="cms-news-media-fields">
-                    <label className="cms-field">
-                      <span>{uk ? "Заголовок зображення/відео" : "Image/video title"}</span>
-                      <input
-                        type="text"
-                        value={block.mediaTitle || ""}
-                        maxLength={200}
-                        disabled={disabled}
-                        onChange={(event) => change(block.id, { mediaTitle: event.target.value })}
-                      />
-                    </label>
-                    <label className="cms-field">
-                      <span>{uk ? "Підпис зображення/відео" : "Image/video caption"}</span>
-                      <input
-                        type="text"
-                        value={block.mediaCaption || ""}
-                        maxLength={500}
-                        disabled={disabled}
-                        onChange={(event) => change(block.id, { mediaCaption: event.target.value })}
-                      />
-                    </label>
-                  </div>
-                  <div className="cms-image-frame-stage">
-                    <div className="cms-selected-image cms-image-frame cms-news-block-image-frame">
-                      {newsMediaSource(block.imageUrl, block.mediaType === "video", true) ? (
-                        block.mediaType === "video" && newsVideoLink(block.imageUrl)?.embed ? (
-                          <NewsEmbeddedVideo
-                            src={block.imageUrl}
-                            title={block.mediaTitle || block.alt || "YouTube"}
-                            width={block.width || 1280}
-                            height={block.height || 720}
-                            allowSeeking={block.allowSeeking !== false}
-                          />
-                        ) : block.mediaType === "video" ? (
-                          <video
-                            src={block.imageUrl}
-                            width={block.width || 800}
-                            height={block.height || 450}
-                            controls
-                            playsInline
-                            preload="metadata"
-                            onLoadedMetadata={(event) => {
-                              const video = event.currentTarget;
-                              if (
-                                validNewsVideoSize(video.videoWidth, video.videoHeight) &&
-                                (block.width !== video.videoWidth ||
-                                  block.height !== video.videoHeight)
-                              )
-                                change(block.id, {
-                                  width: video.videoWidth,
-                                  height: video.videoHeight,
-                                });
-                              if (!validNewsVideoSize(video.videoWidth, video.videoHeight)) {
-                                setError(
-                                  uk
-                                    ? "Відео: від 1280×720 до 3840×2160 px або вертикальний відповідник. Пропорції — від 1:3 до 3:1."
-                                    : "Video: 1280×720 to 3840×2160 px, or portrait equivalent. Aspect ratio: 1:3 to 3:1.",
-                                );
-                                if (block.width || block.height)
-                                  change(block.id, { width: 0, height: 0 });
-                              }
-                            }}
-                            onError={() =>
-                              setError(
-                                uk ? "Не вдалося завантажити відео." : "Cannot load this video.",
-                              )
-                            }
-                          />
-                        ) : (
-                          <Image
-                            src={block.imageUrl}
-                            alt={block.alt}
-                            width={block.width || 800}
-                            height={block.height || 600}
-                            unoptimized
-                            onLoad={(event) => {
-                              const image = event.currentTarget;
-                              if (validNewsImageSize(image.naturalWidth, image.naturalHeight)) {
+      {document.blocks.map((storedBlock, index) => {
+        const local = localPreviews[storedBlock.id];
+        const block = local
+          ? {
+              ...storedBlock,
+              imageUrl: local.url,
+              mediaType: local.mediaType,
+              allowSeeking: storedBlock.allowSeeking ?? true,
+            }
+          : storedBlock;
+        return (
+          <section className="cms-news-block" key={block.id}>
+            <header>
+              <span>
+                {index + 1}. {labels[block.type]}
+              </span>
+              <div>
+                <button
+                  type="button"
+                  disabled={disabled || index === 0}
+                  aria-label={uk ? "Перемістити вище" : "Move up"}
+                  onClick={() => move(index, -1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  disabled={disabled || index === document.blocks.length - 1}
+                  aria-label={uk ? "Перемістити нижче" : "Move down"}
+                  onClick={() => move(index, 1)}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => {
+                    if (uploadingId === block.id) uploadController.current?.abort();
+                    clearLocalPreview(block.id);
+                    save(document.blocks.filter((item) => item.id !== block.id));
+                  }}
+                >
+                  {uk ? "Прибрати блок" : "Remove block"}
+                </button>
+              </div>
+            </header>
+            <div className={`cms-news-block-content cms-news-block-${block.type}`}>
+              {block.type !== "text" && (
+                <div className="cms-news-block-image">
+                  <div className="cms-news-block-upload">
+                    <div className="cms-news-media-fields">
+                      <label className="cms-field">
+                        <span>{uk ? "Заголовок зображення/відео" : "Image/video title"}</span>
+                        <input
+                          type="text"
+                          value={block.mediaTitle || ""}
+                          maxLength={200}
+                          disabled={disabled}
+                          onChange={(event) => change(block.id, { mediaTitle: event.target.value })}
+                        />
+                      </label>
+                      <label className="cms-field">
+                        <span>{uk ? "Підпис зображення/відео" : "Image/video caption"}</span>
+                        <input
+                          type="text"
+                          value={block.mediaCaption || ""}
+                          maxLength={500}
+                          disabled={disabled}
+                          onChange={(event) =>
+                            change(block.id, { mediaCaption: event.target.value })
+                          }
+                        />
+                      </label>
+                    </div>
+                    <div className="cms-image-frame-stage">
+                      <div className="cms-selected-image cms-image-frame cms-news-block-image-frame">
+                        {newsMediaSource(block.imageUrl, block.mediaType === "video", true) ? (
+                          block.mediaType === "video" && newsVideoLink(block.imageUrl)?.embed ? (
+                            <NewsEmbeddedVideo
+                              src={block.imageUrl}
+                              title={block.mediaTitle || block.alt || "YouTube"}
+                              width={block.width || 1280}
+                              height={block.height || 720}
+                              allowSeeking={block.allowSeeking !== false}
+                            />
+                          ) : block.mediaType === "video" ? (
+                            <video
+                              src={block.imageUrl}
+                              width={block.width || 800}
+                              height={block.height || 450}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              onLoadedMetadata={(event) => {
+                                const video = event.currentTarget;
                                 if (
-                                  block.width !== image.naturalWidth ||
-                                  block.height !== image.naturalHeight
+                                  validNewsVideoSize(video.videoWidth, video.videoHeight) &&
+                                  (block.width !== video.videoWidth ||
+                                    block.height !== video.videoHeight)
                                 )
                                   change(block.id, {
-                                    width: image.naturalWidth,
-                                    height: image.naturalHeight,
+                                    width: video.videoWidth,
+                                    height: video.videoHeight,
                                   });
-                                setError("");
-                              } else {
+                                if (!validNewsVideoSize(video.videoWidth, video.videoHeight)) {
+                                  setError(
+                                    uk
+                                      ? "Відео: від 1280×720 до 3840×2160 px або вертикальний відповідник. Пропорції — від 1:3 до 3:1."
+                                      : "Video: 1280×720 to 3840×2160 px, or portrait equivalent. Aspect ratio: 1:3 to 3:1.",
+                                  );
+                                  if (block.width || block.height)
+                                    change(block.id, { width: 0, height: 0 });
+                                }
+                              }}
+                              onError={() =>
+                                setError(
+                                  uk ? "Не вдалося завантажити відео." : "Cannot load this video.",
+                                )
+                              }
+                            />
+                          ) : (
+                            <Image
+                              src={block.imageUrl}
+                              alt={block.alt}
+                              width={block.width || 800}
+                              height={block.height || 600}
+                              unoptimized
+                              onLoad={(event) => {
+                                const image = event.currentTarget;
+                                if (validNewsImageSize(image.naturalWidth, image.naturalHeight)) {
+                                  if (
+                                    block.width !== image.naturalWidth ||
+                                    block.height !== image.naturalHeight
+                                  )
+                                    change(block.id, {
+                                      width: image.naturalWidth,
+                                      height: image.naturalHeight,
+                                    });
+                                  setError("");
+                                } else {
+                                  setError(
+                                    uk
+                                      ? "Фото: від 320 до 3840 px по кожній стороні. Пропорції — від 1:3 до 3:1."
+                                      : "Photo: 320–3840 px per side. Aspect ratio: 1:3 to 3:1.",
+                                  );
+                                  if (block.width || block.height)
+                                    change(block.id, { width: 0, height: 0 });
+                                }
+                              }}
+                              onError={() => {
                                 setError(
                                   uk
-                                    ? "Фото: від 320 до 3840 px по кожній стороні. Пропорції — від 1:3 до 3:1."
-                                    : "Photo: 320–3840 px per side. Aspect ratio: 1:3 to 3:1.",
+                                    ? "Не вдалося завантажити зображення за посиланням."
+                                    : "Cannot load the image from this URL.",
                                 );
                                 if (block.width || block.height)
                                   change(block.id, { width: 0, height: 0 });
-                              }
-                            }}
-                            onError={() => {
-                              setError(
-                                uk
-                                  ? "Не вдалося завантажити зображення за посиланням."
-                                  : "Cannot load the image from this URL.",
-                              );
-                              if (block.width || block.height)
-                                change(block.id, { width: 0, height: 0 });
-                            }}
-                          />
-                        )
-                      ) : (
-                        <span className="cms-image-frame-ratio" aria-hidden="true">
-                          <span className="cms-image-frame-label">
-                            {uk ? "Зображення / відео" : "Image / video"}
+                              }}
+                            />
+                          )
+                        ) : (
+                          <span className="cms-image-frame-ratio" aria-hidden="true">
+                            <span className="cms-image-frame-label">
+                              {uk ? "Зображення / відео" : "Image / video"}
+                            </span>
+                            <small>Фото від 320px</small>
+                            <small>Відео від 720p</small>
                           </span>
-                          <small>Фото від 320px</small>
-                          <small>Відео від 720p</small>
-                        </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="cms-news-block-image-source">
+                      <button
+                        type="button"
+                        disabled={disabled || Boolean(uploadingId)}
+                        onClick={() => {
+                          target.current = block.id;
+                          fileInput.current?.click();
+                        }}
+                      >
+                        {uk ? "Завантажити зображення / відео" : "Upload image / video"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={disabled || Boolean(uploadingId)}
+                        onClick={() => {
+                          setLinkUrl(/^https:\/\//.test(block.imageUrl) ? block.imageUrl : "");
+                          setLinkError("");
+                          setLinkTarget(block.id);
+                        }}
+                      >
+                        {uk ? "Додати фото/відео за посиланням" : "Use photo/video URL"}
+                      </button>
+                      {block.mediaType === "video" && (
+                        <div className="cms-news-video-mode">
+                          <button
+                            type="button"
+                            role="switch"
+                            className="cms-video-switch"
+                            aria-label={
+                              uk ? "Автовідтворення без звуку в циклі" : "Muted autoplay loop"
+                            }
+                            disabled={disabled}
+                            aria-checked={
+                              block.allowSeeking === false ||
+                              (block.allowSeeking !== true && !newsVideoLink(block.imageUrl)?.embed)
+                            }
+                            onClick={() =>
+                              change(block.id, {
+                                allowSeeking:
+                                  block.allowSeeking === false ||
+                                  (block.allowSeeking !== true &&
+                                    !newsVideoLink(block.imageUrl)?.embed),
+                              })
+                            }
+                          >
+                            <span className="cms-video-switch-track" aria-hidden="true">
+                              <span />
+                            </span>
+                            <span className="cms-video-switch-copy">
+                              <span>{uk ? "Автовідтворення в циклі" : "Autoplay loop"}</span>
+                              <small>
+                                {block.allowSeeking === false ||
+                                (block.allowSeeking !== true &&
+                                  !newsVideoLink(block.imageUrl)?.embed)
+                                  ? uk
+                                    ? "Без звуку, при прокручуванні"
+                                    : "Muted, on scroll"
+                                  : uk
+                                    ? "Керування та перемотування"
+                                    : "Playback controls and seeking"}
+                              </small>
+                            </span>
+                          </button>
+                        </div>
                       )}
                     </div>
+                    {preview &&
+                      block.mediaType === "video" &&
+                      block.imageUrl.startsWith("blob:") && (
+                        <small className="cms-field-hint">
+                          {uk
+                            ? "У тестовому режимі після перезавантаження сторінки відео потрібно вибрати повторно."
+                            : "In preview mode, select the video again after reloading the page."}
+                        </small>
+                      )}
                   </div>
-                  <div className="cms-news-block-image-source">
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => {
-                        target.current = block.id;
-                        fileInput.current?.click();
-                      }}
-                    >
-                      {uk ? "Завантажити зображення / відео" : "Upload image / video"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => {
-                        setLinkUrl(/^https:\/\//.test(block.imageUrl) ? block.imageUrl : "");
-                        setLinkError("");
-                        setLinkTarget(block.id);
-                      }}
-                    >
-                      {uk ? "Додати фото/відео за посиланням" : "Use photo/video URL"}
-                    </button>
-                    {block.mediaType === "video" && (
-                      <div className="cms-news-video-mode">
-                        <button
-                          type="button"
-                          role="switch"
-                          className="cms-video-switch"
-                          aria-label={
-                            uk ? "Автовідтворення без звуку в циклі" : "Muted autoplay loop"
-                          }
-                          disabled={disabled}
-                          aria-checked={
-                            block.allowSeeking === false ||
-                            (block.allowSeeking !== true && !newsVideoLink(block.imageUrl)?.embed)
-                          }
-                          onClick={() =>
-                            change(block.id, {
-                              allowSeeking:
-                                block.allowSeeking === false ||
-                                (block.allowSeeking !== true &&
-                                  !newsVideoLink(block.imageUrl)?.embed),
-                            })
-                          }
-                        >
-                          <span className="cms-video-switch-track" aria-hidden="true">
-                            <span />
-                          </span>
-                          <span className="cms-video-switch-copy">
-                            <span>{uk ? "Автовідтворення в циклі" : "Autoplay loop"}</span>
-                            <small>
-                              {block.allowSeeking === false ||
-                              (block.allowSeeking !== true && !newsVideoLink(block.imageUrl)?.embed)
-                                ? uk
-                                  ? "Без звуку, при прокручуванні"
-                                  : "Muted, on scroll"
-                                : uk
-                                  ? "Керування та перемотування"
-                                  : "Playback controls and seeking"}
-                            </small>
-                          </span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  {preview && block.mediaType === "video" && block.imageUrl.startsWith("blob:") && (
-                    <small className="cms-field-hint">
-                      {uk
-                        ? "У тестовому режимі після перезавантаження сторінки відео потрібно вибрати повторно."
-                        : "In preview mode, select the video again after reloading the page."}
-                    </small>
-                  )}
                 </div>
-              </div>
-            )}
-            {block.type !== "image" && (
-              <div className="cms-news-block-text">
-                <NewsDescriptionEditor
-                  label={uk ? "Текст блоку" : "Block text"}
-                  value={block.text}
-                  required
-                  disabled={disabled}
-                  onChange={(text) => change(block.id, { text })}
-                />
-              </div>
-            )}
-          </div>
-        </section>
-      ))}
+              )}
+              {block.type !== "image" && (
+                <div className="cms-news-block-text">
+                  <NewsDescriptionEditor
+                    label={uk ? "Текст блоку" : "Block text"}
+                    value={block.text}
+                    required
+                    disabled={disabled}
+                    onChange={(text) => change(block.id, { text })}
+                  />
+                </div>
+              )}
+            </div>
+          </section>
+        );
+      })}
       {error && (
         <p className="field-error" role="alert">
           {error}

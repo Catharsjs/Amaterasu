@@ -11,6 +11,7 @@ import { validateSocialSvg } from "../../../lib/cms/social-svg";
 import { validNewsImageSize } from "../../../lib/cms/news-blocks";
 import { imageDimensions } from "../../../lib/cms/image-dimensions";
 import { newsVideoTypes, newsVideoLimit } from "../../../lib/cms/news-media";
+import { mediaUploadBodyTimeoutMs } from "../../../lib/upload-policy";
 export async function POST(request: Request) {
   const security = await requireAdminSecurity();
   if (security) return security;
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
   if (!user || !canManageContent(user, isOwner(user.email)))
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });
   try {
-    const form = await readMultipartBody(request, 53477376),
+    const form = await readMultipartBody(request, 53477376, mediaUploadBodyTimeoutMs),
       file = form.get("file"),
       social = form.get("purpose") === "social",
       newsBlock = form.get("purpose") === "news-block",

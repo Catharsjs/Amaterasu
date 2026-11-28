@@ -758,47 +758,6 @@
 .cms-event-date-mode + .cms-event-dates {
   margin-top: 24px;
 }
-.cms-upload-progress {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 10000;
-  display: grid;
-  gap: 12px;
-  width: min(400px, calc(100vw - 32px));
-  padding: 20px;
-  border: 1px solid #713333;
-  background: #160b0b;
-  color: #fff;
-  box-shadow: 0 8px 32px #0008;
-  font-size: 13px;
-}
-.cms-upload-progress p {
-  margin: 0;
-  line-height: 1.5;
-}
-.cms-upload-progress progress {
-  width: 100%;
-  accent-color: #cc2222;
-}
-.cms-upload-progress button {
-  padding: 10px 14px;
-  border: 1px solid #a33;
-  background: #580e0e;
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
-}
-.cms-upload-progress button:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 3px;
-}
-@media (max-width: 600px) {
-  .cms-upload-progress {
-    right: 16px;
-    bottom: 16px;
-  }
-}
 .cms-news-block-builder {
   margin-top: 24px;
   min-width: 0;
