@@ -1,4 +1,5 @@
 .event-registration-page .cms-crop-dialog {
+  text-align: left;
   position: fixed;
   inset: 0;
   margin: auto;

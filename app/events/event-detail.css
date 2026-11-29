@@ -620,6 +620,18 @@
   font-weight: 900;
   overflow-wrap: anywhere;
 }
+.registration-event-name {
+  display: block;
+}
+@media (min-width: 1200px) {
+  .event-registration-page > .event-registration-back {
+    position: fixed;
+    left: max(24px, calc((100vw - 1400px) / 2));
+    top: calc(var(--site-chrome-height) + 32px);
+    max-width: 160px;
+    z-index: 5;
+  }
+}
 .event-teams-grid img {
   object-fit: contain;
   flex-shrink: 0;
@@ -671,6 +683,8 @@
 }
 .registration-image-field {
   display: grid;
+  justify-items: center;
+  text-align: center;
   gap: 12px;
   font-size: 13px;
   margin-block: 0 20px;
@@ -811,13 +825,35 @@
 }
 .event-registration-form .event-rules-consent {
   flex-direction: row;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   line-height: 1.6;
-  margin-top: 24px;
+  margin: 0;
+  flex: 1;
+  min-width: 0;
 }
 .event-registration-form .event-rules-consent input {
-  margin-top: 3px;
+  margin: 0;
+}
+.registration-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 24px;
+}
+.registration-form-actions > .primary-btn {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  .registration-form-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .registration-form-actions > .primary-btn {
+    align-self: flex-end;
+  }
 }
 .event-registration-form button:disabled {
   opacity: 0.5;

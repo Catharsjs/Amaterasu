@@ -5214,7 +5214,7 @@ assert.equal(
       [],
       undefined,
       "Team Alpha",
-      "",
+      "/api/media/11111111-1111-4111-8111-111111111111.png",
       [
         ...roster,
         ...Array.from({ length: 2 }, () => ({
@@ -5241,6 +5241,15 @@ assert.equal(
     let registrationTree = renderRegistration();
     assert.equal(all(registrationTree, (node) => node.type === RegistrationFields).length, 7);
     assert.ok(text(registrationTree).includes("Реєстрація на Cup"));
+    assert.equal(
+      all(registrationTree, (node) => node.props.className === "registration-event-name").length,
+      1,
+    );
+    assert.ok(
+      all(registrationTree, (node) => node.type === "button" && node.props.type === "submit").some(
+        (node) => text(node).includes("Зареєструватись"),
+      ),
+    );
     assert.ok(text(registrationTree).includes("2. Капітан"));
     assert.equal(
       all(
@@ -5281,6 +5290,14 @@ assert.equal(
     registrationTree = renderRegistration();
     assert.equal(all(registrationTree, (node) => node.type === RegistrationFields).length, 7);
     const submissions = [];
+    state[4] = "";
+    registrationTree = renderRegistration();
+    await all(registrationTree, (node) => node.type === "form")[0].props.onSubmit({
+      preventDefault() {},
+    });
+    assert.ok(text(renderRegistration()).includes("Додайте лого команди."));
+    state[4] = "/api/media/11111111-1111-4111-8111-111111111111.png";
+    registrationTree = renderRegistration();
     testFetch = async (_url, options) => {
       submissions.push(JSON.parse(options.body));
       return { ok: true, json: async () => ({ ok: true, status: "pending" }) };

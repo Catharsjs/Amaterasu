@@ -13,6 +13,7 @@ export function RegistrationImage({
   en,
   onBusy,
   preset = "portrait",
+  required = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -20,6 +21,7 @@ export function RegistrationImage({
   en: boolean;
   onBusy: (delta: number) => void;
   preset?: "logo" | "portrait";
+  required?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -82,7 +84,10 @@ export function RegistrationImage({
   return (
     <div className="registration-image-field">
       <span>
-        {label} <small>{en ? "optional" : "необов’язково"}</small>
+        {label}{" "}
+        <small>
+          {required ? (en ? "required" : "обов’язково") : en ? "optional" : "необов’язково"}
+        </small>
       </span>
       <div className={`registration-image-picker registration-image-picker-${preset}`}>
         <div

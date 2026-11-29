@@ -103,6 +103,8 @@ export function teamRegistrationInput(value: unknown): TeamRegistrationInput {
   )
     throw new RegistrationError("invalid");
   const teamName = typeof body.teamName === "string" ? body.teamName.trim() : "";
+  const logoUrl = registrationImageUrl(body.logoUrl);
+  if (action === "team" && !logoUrl) throw new RegistrationError("logo");
   if (
     action === "team" &&
     (teamName.length < 2 || teamName.length > 60 || /[\u0000-\u001f\u007f]/.test(teamName))
@@ -116,7 +118,7 @@ export function teamRegistrationInput(value: unknown): TeamRegistrationInput {
   return {
     action,
     teamName,
-    logoUrl: registrationImageUrl(body.logoUrl),
+    logoUrl,
     players,
     acceptedRules: true,
     ...(body.sourceTeamId ? { sourceTeamId: Number(body.sourceTeamId) } : {}),

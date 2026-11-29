@@ -108,6 +108,10 @@ export default function EventRegistrationClient({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (operation.current || uploads || !open || !settings) return;
+    if (team && !logo) {
+      setError(registrationMessages.logo[en ? 1 : 0]);
+      return;
+    }
     const body = {
       action: settings.mode,
       teamName: name,
@@ -162,16 +166,18 @@ export default function EventRegistrationClient({
   return (
     <>
       <main className="event-detail-page event-registration-page">
-        <BackLink className="event-back" fallback={`/events/${id}`} />
+        <BackLink className="event-back event-registration-back" fallback={`/events/${id}`} />
         <header className="event-detail-heading">
           <p className="kicker">AMATERASU / REGISTRATION</p>
           <h1>
             {en ? "Registration for " : "Реєстрація на "}
-            {String(
-              initialRecord?.data[en ? "nameEn" : "name"] ||
-                initialRecord?.data.name ||
-                (en ? "the event" : "подію"),
-            )}
+            <span className="registration-event-name">
+              {String(
+                initialRecord?.data[en ? "nameEn" : "name"] ||
+                  initialRecord?.data.name ||
+                  (en ? "the event" : "подію"),
+              )}
+            </span>
           </h1>
         </header>
         {error && (
@@ -278,6 +284,7 @@ export default function EventRegistrationClient({
                   </label>
                   <RegistrationImage
                     preset="logo"
+                    required
                     label={en ? "Team logo" : "Лого команди"}
                     value={logo}
                     onChange={setLogo}
@@ -357,51 +364,49 @@ export default function EventRegistrationClient({
                   )}
                 </ParticipationRequirements>
               )}
-              <label className="event-rules-consent">
-                <input
-                  type="checkbox"
-                  required
-                  checked={accepted}
-                  onChange={(event) => setAccepted(event.target.checked)}
-                />
-                <span>
-                  {en
-                    ? "I confirm my details and agree to the participation requirements"
-                    : "Підтверджую свої дані та погоджуюся з умовами участі"}
-                  {team && (
-                    <>
-                      {" "}
-                      {en ? "and " : "та "}
-                      <Link href={`/events/${id}/regulations`} target="_blank">
-                        {en ? "tournament regulations" : "регламентом турніру"}
-                      </Link>
-                    </>
-                  )}
-                  .
-                </span>
-              </label>
-              <button
-                className="primary-btn"
-                type="submit"
-                disabled={busy || uploads > 0 || !accepted}
-              >
-                {uploads > 0
-                  ? en
-                    ? "Uploading images…"
-                    : "Завантаження зображень…"
-                  : busy
+              <div className="registration-form-actions">
+                <label className="event-rules-consent">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={accepted}
+                    onChange={(event) => setAccepted(event.target.checked)}
+                  />
+                  <span>
+                    {en
+                      ? "I confirm my details and agree to the participation requirements"
+                      : "Підтверджую свої дані та погоджуюся з умовами участі"}
+                    {team && (
+                      <>
+                        {" "}
+                        {en ? "and " : "та "}
+                        <Link href={`/events/${id}/regulations`} target="_blank">
+                          {en ? "tournament regulations" : "регламентом турніру"}
+                        </Link>
+                      </>
+                    )}
+                    .
+                  </span>
+                </label>
+                <button
+                  className="primary-btn"
+                  type="submit"
+                  disabled={busy || uploads > 0 || !accepted}
+                >
+                  {uploads > 0
                     ? en
-                      ? "Submitting…"
-                      : "Надсилання…"
-                    : team
+                      ? "Uploading images…"
+                      : "Завантаження зображень…"
+                    : busy
                       ? en
-                        ? "Submit team and invite players"
-                        : "Подати команду й запросити гравців"
+                        ? "Submitting…"
+                        : "Надсилання…"
                       : en
                         ? "Register"
-                        : "Зареєструватися"}{" "}
-                ↗
-              </button>
+                        : "Зареєструватись"}{" "}
+                  ↗
+                </button>
+              </div>
             </fieldset>
           </form>
         )}

@@ -151,7 +151,7 @@ async function main() {
     const body = (start = 0, length = 5, name = "Team Alpha") => ({
       action: "team",
       teamName: name,
-      logoUrl: "",
+      logoUrl: "/api/media/11111111-1111-4111-8111-111111111111.png",
       players: people.slice(start, start + length).map(player),
       acceptedRules: true,
     });
@@ -215,6 +215,7 @@ async function main() {
     assert.throws(() => model.registrationImageUrl("//foreign.test/photo.png"));
     assert.throws(() => model.registrationImageUrl("https://user:pass@foreign.test/photo.png"));
     const event = await createEvent();
+    assert.equal((await post(event, people[0], { ...body(), logoUrl: "" })).status, 400);
     assert.equal((await post(event, null, body())).status, 401);
     assert.equal((await post(event, people[0], body(), "https://foreign.test")).status, 403);
     assert.equal(

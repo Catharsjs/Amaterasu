@@ -120,6 +120,7 @@ export class RegistrationError extends Error {
   }
 }
 export const registrationMessages = {
+  logo: ["Додайте лого команди.", "Add a team logo."],
   closed: [
     "Реєстрацію закрито або подія вже почалася.",
     "Registration is closed or the event has started.",
