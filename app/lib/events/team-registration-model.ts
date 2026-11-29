@@ -1,0 +1,122 @@
+import type { RegistrationPlayer } from "../../../db/schema";
+import {
+  emailPattern,
+  namePattern,
+  nicknamePattern,
+  normalizeEmail,
+  normalizeName,
+} from "../auth-validation";
+import { RegistrationError } from "./registration-model";
+
+export type TeamRegistrationInput = {
+  action: "team" | "solo";
+  teamName: string;
+  logoUrl: string;
+  sourceTeamId?: number;
+  players: RegistrationPlayer[];
+  acceptedRules: boolean;
+};
+export const emptyRegistrationPlayer = (): RegistrationPlayer => ({
+  firstName: "",
+  nickname: "",
+  lastName: "",
+  email: "",
+  discord: "",
+  telegram: "",
+  photoUrl: "",
+});
+export function registrationImageUrl(value: unknown): string {
+  if (value === "" || value === undefined) return "";
+  if (typeof value !== "string" || value.length > 2048) throw new RegistrationError("invalid");
+  if (/^\/api\/media\/[a-f0-9-]{36}\.(png|jpg|webp)$/.test(value)) return value;
+  // Only display external images; never fetch submitted URLs on the server.
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && !url.username && !url.password) return url.href;
+  } catch {
+    /* Invalid URL. */
+  }
+  throw new RegistrationError("invalid");
+}
+export function registrationPlayer(value: unknown): RegistrationPlayer {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new RegistrationError("invalid");
+  const input = value as Record<string, unknown>;
+  const text = (key: string, max: number) => {
+    const value = input[key];
+    if (
+      typeof value !== "string" ||
+      value.trim().length > max ||
+      /[\u0000-\u001f\u007f]/.test(value)
+    )
+      throw new RegistrationError("invalid");
+    return value.trim();
+  };
+  const firstName = normalizeName(text("firstName", 30));
+  const lastName = normalizeName(text("lastName", 30));
+  const nickname = text("nickname", 24);
+  const email = normalizeEmail(text("email", 254));
+  const discord = text("discord", 100);
+  const telegram = text("telegram", 100);
+  if (
+    !namePattern.test(firstName) ||
+    !namePattern.test(lastName) ||
+    !nicknamePattern.test(nickname) ||
+    !emailPattern.test(email) ||
+    discord.length < 2 ||
+    telegram.length < 2
+  )
+    throw new RegistrationError("invalid");
+  return {
+    firstName,
+    nickname,
+    lastName,
+    email,
+    discord,
+    telegram,
+    photoUrl: registrationImageUrl(input.photoUrl),
+  };
+}
+export function teamRegistrationInput(value: unknown): TeamRegistrationInput {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new RegistrationError("invalid");
+  const body = value as Record<string, unknown>;
+  if (
+    body.acceptedRules !== true ||
+    !["team", "solo"].includes(String(body.action)) ||
+    !Array.isArray(body.players)
+  )
+    throw new RegistrationError("invalid");
+  const action = body.action as "team" | "solo";
+  if (
+    action === "team"
+      ? body.players.length < 5 || body.players.length > 7
+      : body.players.length !== 1
+  )
+    throw new RegistrationError("invalid");
+  const players = body.players.map(registrationPlayer);
+  if (
+    new Set(players.map((p) => p.email)).size !== players.length ||
+    new Set(players.map((p) => p.nickname.toLowerCase())).size !== players.length
+  )
+    throw new RegistrationError("invalid");
+  const teamName = typeof body.teamName === "string" ? body.teamName.trim() : "";
+  if (
+    action === "team" &&
+    (teamName.length < 2 || teamName.length > 60 || /[\u0000-\u001f\u007f]/.test(teamName))
+  )
+    throw new RegistrationError("invalid");
+  if (
+    body.sourceTeamId !== undefined &&
+    (!Number.isSafeInteger(body.sourceTeamId) || Number(body.sourceTeamId) < 1)
+  )
+    throw new RegistrationError("invalid");
+  return {
+    action,
+    teamName,
+    logoUrl: registrationImageUrl(body.logoUrl),
+    players,
+    acceptedRules: true,
+    ...(body.sourceTeamId ? { sourceTeamId: Number(body.sourceTeamId) } : {}),
+  };
+}

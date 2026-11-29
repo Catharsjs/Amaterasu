@@ -261,6 +261,25 @@ export const siteContent = pgTable(
 );
 
 // Event and player snapshots preserve the submitted history after content/profile changes.
+export type RegistrationPlayer = {
+  firstName: string;
+  nickname: string;
+  lastName: string;
+  email: string;
+  discord: string;
+  telegram: string;
+  photoUrl: string;
+};
+
+export const playerTeams = pgTable("player_teams", {
+  id: serial("id").primaryKey(),
+  captainId: integer("captain_id").references(() => users.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  logoUrl: text("logo_url").notNull().default(""),
+  roster: jsonb("roster").$type<RegistrationPlayer[]>().notNull(),
+  ...timestamps,
+});
+
 export const eventTeams = pgTable(
   "event_teams",
   {
@@ -268,6 +287,13 @@ export const eventTeams = pgTable(
     eventKey: integer("event_key").notNull(),
     eventId: integer("event_id").references(() => siteContent.id, { onDelete: "set null" }),
     captainId: integer("captain_id").references(() => users.id, { onDelete: "set null" }),
+    playerTeamId: integer("player_team_id").references(() => playerTeams.id, {
+      onDelete: "set null",
+    }),
+    status: text("status", { enum: ["pending", "confirmed", "declined", "cancelled"] })
+      .notNull()
+      .default("confirmed"),
+    logoUrl: text("logo_url").notNull().default(""),
     name: text("name").notNull(),
     rosterSize: integer("roster_size").notNull(),
     eventSnapshot: jsonb("event_snapshot")
@@ -276,7 +302,9 @@ export const eventTeams = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex("event_teams_name_unique").on(table.eventKey, sql`lower(btrim(${table.name}))`),
+    uniqueIndex("event_teams_name_unique")
+      .on(table.eventKey, sql`lower(btrim(${table.name}))`)
+      .where(sql`${table.status} in ('pending', 'confirmed')`),
     index("event_teams_event_idx").on(table.eventKey),
     check("event_teams_roster_size", sql`${table.rosterSize} between 1 and 10`),
   ],
@@ -293,7 +321,35 @@ export type EventPlayerSnapshot = {
   externalId: string;
   gameNickname: string;
   submittedBy: string;
+  telegram?: string;
+  photoUrl?: string;
+  reserve?: boolean;
 };
+export const eventInvitations = pgTable(
+  "event_invitations",
+  {
+    id: serial("id").primaryKey(),
+    eventKey: integer("event_key").notNull(),
+    teamId: integer("team_id")
+      .notNull()
+      .references(() => eventTeams.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    slot: integer("slot").notNull(),
+    status: text("status", { enum: ["pending", "accepted", "declined", "cancelled"] })
+      .notNull()
+      .default("pending"),
+    player: jsonb("player").$type<RegistrationPlayer>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("event_invitations_team_email_unique").on(table.teamId, table.email),
+    uniqueIndex("event_invitations_team_slot_unique").on(table.teamId, table.slot),
+    index("event_invitations_email_idx").on(table.email),
+    index("event_invitations_event_idx").on(table.eventKey),
+    check("event_invitations_slot", sql`${table.slot} between 0 and 6`),
+  ],
+);
 export const eventRegistrations = pgTable(
   "event_registrations",
   {

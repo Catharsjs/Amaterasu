@@ -308,7 +308,7 @@ export function EventDetailContent({
                       </h2>
                     </div>
                     <FormattedText text={localized(data, "description", lang)} />
-                    {tournament && (
+                    {(tournament || data.status === "registration") && (
                       <EventRegistrationCTA
                         id={record.id}
                         data={data}

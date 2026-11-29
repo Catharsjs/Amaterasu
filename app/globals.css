@@ -5140,6 +5140,113 @@ footer#footer > p {
   gap: 12px;
   margin-top: 24px;
 }
+.profile-content-centered [hidden] {
+  display: none !important;
+}
+.profile-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 24px;
+}
+.profile-tabs button {
+  padding: 16px 18px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 12px;
+}
+.profile-tabs button[aria-current="page"] {
+  border-bottom-color: var(--red);
+  color: var(--white);
+}
+.profile-team-panel {
+  padding: clamp(18px, 3vw, 32px);
+  border: 1px solid var(--line);
+  background: #100909;
+}
+.profile-team-panel h2 {
+  margin: 0 0 24px;
+}
+.profile-team-card {
+  border: 1px solid var(--line);
+  margin-bottom: 20px;
+  padding: clamp(16px, 3vw, 24px);
+  overflow-wrap: anywhere;
+}
+.profile-team-card header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.profile-team-card header img {
+  object-fit: contain;
+}
+.profile-team-card h3 {
+  margin: 0 0 8px;
+  font-family: var(--display);
+}
+.profile-team-card p,
+.profile-tab-empty p {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.7;
+  margin-block: 12px;
+}
+.profile-team-card > section + section {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.profile-team-roster {
+  list-style: none;
+  padding: 0;
+  margin: 20px 0;
+}
+.profile-team-roster li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.profile-team-roster li > span:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.profile-team-roster small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.profile-request-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  margin-top: 20px;
+}
+.profile-request-consent input {
+  margin-top: 5px;
+}
+.profile-request-actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+.profile-request-actions .account-primary {
+  width: auto;
+  margin: 0;
+}
 .profile-details-actions .account-primary {
   width: auto;
   margin: 0;

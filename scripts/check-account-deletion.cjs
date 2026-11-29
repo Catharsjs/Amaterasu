@@ -214,12 +214,49 @@ async function main() {
     await database
       .insert(schema.emailVerificationCodes)
       .values({ userId: user.id, codeHash: "test-only", expiresAt: new Date(Date.now() + 60000) });
+    const [pendingTeam] = await database
+      .insert(schema.eventTeams)
+      .values({
+        eventKey: 12345,
+        captainId: user.id,
+        name: "Pending team",
+        rosterSize: 5,
+        status: "pending",
+        eventSnapshot: {},
+      })
+      .returning();
+    await database.insert(schema.eventInvitations).values({
+      eventKey: 12345,
+      teamId: pendingTeam.id,
+      email: user.email,
+      userId: user.id,
+      slot: 0,
+      status: "accepted",
+      player: {
+        firstName: "Test",
+        lastName: "Player",
+        nickname: "Delete",
+        email: user.email,
+        discord: "discord",
+        telegram: "telegram",
+        photoUrl: "",
+      },
+    });
     assert.equal(
       (await api.DELETE(request({ confirmed: true, code: deliveries.at(-1).code }, "DELETE")))
         .status,
       200,
     );
     assert.equal(cookies.get("amaterasu_session"), "");
+    assert.equal(
+      (
+        await database
+          .select()
+          .from(schema.eventTeams)
+          .where(eq(schema.eventTeams.id, pendingTeam.id))
+      )[0].status,
+      "cancelled",
+    );
     assert.equal(
       (await database.select().from(schema.users).where(eq(schema.users.id, user.id))).length,
       0,

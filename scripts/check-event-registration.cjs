@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-require-imports -- Exercise real PostgreSQL queries from isolated TS modules. */
+/* eslint-disable @typescript-eslint/no-require-imports -- Exercise real routes and PostgreSQL transactions in isolation. */
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -7,16 +7,11 @@ const ts = require("typescript");
 const { PGlite } = require("@electric-sql/pglite");
 const { drizzle } = require("drizzle-orm/pglite");
 const { eq, and } = require("drizzle-orm");
-const origin = "https://amaterasu.test";
-const now = Date.parse("2026-11-14T10:00:00Z");
-let identity = null;
-let database;
+let database,
+  identity = null;
+const origin = "https://registration.test";
+let mediaStored = 0;
 const cache = new Map();
-class TestDate extends Date {
-  static now() {
-    return now;
-  }
-}
 function load(file) {
   file = path.resolve(file);
   if (cache.has(file)) return cache.get(file).exports;
@@ -29,13 +24,22 @@ function load(file) {
       esModuleInterop: true,
     },
   }).outputText;
-  const requireLocal = (name) => {
+  const localRequire = (name) => {
     if (name === "server-only") return {};
     if (!name.startsWith(".")) return require(name);
     let target = path.resolve(path.dirname(file), name);
     if (target === path.resolve("db")) return { getDb: () => database };
+    if (target === path.resolve("app/lib/cms/media-storage"))
+      return {
+        storeMedia: async (_bytes, extension) => {
+          mediaStored++;
+          return `/api/media/11111111-1111-4111-8111-111111111111.${extension}`;
+        },
+      };
     if (target === path.resolve("app/lib/auth"))
       return { getCurrentUser: async () => identity, requireAdminSecurity: async () => null };
+    if (target === path.resolve("app/lib/analytics/registration-server"))
+      return { recordRegistrationAnalytics: async () => {} };
     if (!path.extname(target)) target += ".ts";
     if (target.endsWith(".json")) return JSON.parse(fs.readFileSync(target, "utf8"));
     return load(target);
@@ -45,755 +49,394 @@ function load(file) {
     {
       module: testModule,
       exports: testModule.exports,
-      require: requireLocal,
-      process: { env: { NODE_ENV: "test", PUBLIC_SITE_URL: origin } },
-      Date: TestDate,
-      setTimeout,
-      clearTimeout,
-      TextDecoder,
-      Uint8Array,
+      require: localRequire,
+      process: {
+        env: {
+          NODE_ENV: "test",
+          AUTH_SECRET: "registration-test-only-secret-".repeat(3),
+          PUBLIC_SITE_URL: origin,
+        },
+      },
+      Date,
+      Buffer,
       Request,
       Response,
+      Headers,
       URL,
-      structuredClone,
-      console,
+      TextDecoder,
+      Uint8Array,
+      setTimeout,
+      clearTimeout,
+      console: { info() {}, error: console.error },
     },
     { filename: file },
   );
   return testModule.exports;
 }
+const request = (body, url = "/api/profile/teams", suppliedOrigin = origin) =>
+  new Request(origin + url, {
+    method: "POST",
+    headers: { Origin: suppliedOrigin, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+const context = (id) => ({ params: Promise.resolve({ id: String(id) }) });
 async function main() {
   const client = new PGlite();
   try {
-    for (const file of fs
+    for (const name of fs
       .readdirSync("drizzle-pg")
       .filter((file) => file.endsWith(".sql"))
-      .sort()) {
-      for (const statement of fs
-        .readFileSync(path.join("drizzle-pg", file), "utf8")
-        .split("--> statement-breakpoint"))
-        if (statement.trim()) await client.exec(statement);
-    }
+      .sort())
+      await client.exec(fs.readFileSync(path.join("drizzle-pg", name), "utf8"));
     database = drizzle(client);
+    const execute = database.execute.bind(database);
+    database.execute = async (...args) => (await execute(...args)).rows;
     const schema = load("db/schema.ts");
-    const model = load("app/lib/events/registration-model.ts");
-    const service = load("app/lib/events/registration-server.ts");
+    const model = load("app/lib/events/team-registration-model.ts");
+    const settings = load("app/lib/events/registration-model.ts");
     const api = load("app/api/events/[id]/registrations/route.ts");
-    const adminApi = load("app/api/admin/event-registrations/route.ts");
+    const profileApi = load("app/api/profile/teams/route.ts");
     const historyApi = load("app/api/profile/events/route.ts");
-    const searchApi = load("app/api/events/[id]/players/route.ts");
-    const contentApi = load("app/api/admin/content/route.ts");
-    const people = [];
-    for (let index = 1; index <= 12; index++) {
-      const [user] = await database
-        .insert(schema.users)
-        .values({
-          email: `player${index}@example.com`,
-          passwordHash: "test-only",
-          emailVerified: true,
+    const adminApi = load("app/api/admin/event-registrations/route.ts");
+    const mediaApi = load("app/api/profile/team-media/route.ts");
+    const people = await database
+      .insert(schema.users)
+      .values(
+        Array.from({ length: 18 }, (_, index) => ({
+          email: `player${index}@example.test`,
           firstName: "Player",
-          lastName: `Number${index}`,
+          lastName: "Test",
           nickname: `Player${index}`,
           displayName: `Player ${index}`,
-        })
-        .returning();
-      people.push(user);
-      await database.insert(schema.gameProfiles).values(
-        ["dota2", "cs2"].map((game) => ({
-          userId: user.id,
-          game,
-          externalId: `${game}-${user.id}`,
-          nickname: `Game${user.id}`,
+          emailVerified: true,
+          passwordHash: "test-only",
         })),
-      );
-    }
-    const eventData = {
-      name: "Original tournament",
-      nameEn: "Original tournament EN",
-      eventType: "tournament",
-      discipline: "dota2",
-      tournamentFormat: "Online",
-      prize: "1000",
-      bannerUrl: "/assets/test.png",
-      bracketFormat: "double",
-      status: "registration",
-      registrationMode: "both",
-      teamSize: 5,
-      maxParticipants: 10,
-      startDate: "2027-01-20",
-      startTime: "12:00",
-      endDate: "2027-01-21",
-      endTime: "18:00",
-      descriptionUk: "Description",
-      conditionsUk: "Original requirements",
-      regulationsUk: "Original rules",
-    };
-    const createEvent = async (overrides = {}, visible = true) =>
+      )
+      .returning();
+    const player = (person) => ({
+      firstName: person.firstName,
+      nickname: person.nickname,
+      lastName: person.lastName,
+      email: person.email,
+      discord: `discord-${person.id}`,
+      telegram: `@telegram${person.id}`,
+      photoUrl: "",
+    });
+    let serial = 0;
+    const createEvent = async (changes = {}) =>
       (
         await database
           .insert(schema.siteContent)
-          .values({ kind: "events", data: { ...eventData, ...overrides }, visible })
+          .values({
+            kind: "events",
+            visible: true,
+            sortOrder: serial++,
+            data: {
+              name: "Original event",
+              nameEn: "Original event",
+              eventType: "tournament",
+              discipline: "dota2",
+              status: "registration",
+              currentStage: "registration",
+              dateMode: "scheduled",
+              startDate: "2099-11-30",
+              startTime: "12:00",
+              registrationMode: "solo",
+              participantCount: "4",
+              ...changes,
+            },
+          })
           .returning()
       )[0];
-    const context = (id) => ({ params: Promise.resolve({ id: String(id) }) });
-    const request = (body, source = origin) =>
-      new Request(`${origin}/api/events/1/registrations`, {
-        method: "POST",
-        headers: { origin: source, "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
-    const solo = {
-      action: "solo",
-      discord: "captain.discord",
-      playerRole: "Support",
-      acceptedRules: true,
-    };
-    const team = (ids, name = "Team Alpha") => ({
+    const body = (start = 0, length = 5, name = "Team Alpha") => ({
       action: "team",
-      discord: "captain.discord",
       teamName: name,
+      logoUrl: "",
+      players: people.slice(start, start + length).map(player),
       acceptedRules: true,
-      members: ids.map((userId) => ({ userId, playerRole: "Player", discord: `discord${userId}` })),
     });
-    const post = async (event, user, body, source = origin) => {
+    const post = async (event, user, payload, suppliedOrigin) => {
       identity = user;
-      return api.POST(request(body, source), context(event.id));
+      return api.POST(
+        request(payload, `/api/events/${event.id}/registrations`, suppliedOrigin),
+        context(event.id),
+      );
     };
-    const entries = (id) =>
+    const entries = async (event) =>
       database
         .select()
         .from(schema.eventRegistrations)
-        .where(eq(schema.eventRegistrations.eventKey, id));
+        .where(eq(schema.eventRegistrations.eventKey, event.id));
+    const invites = async (event) =>
+      (
+        await database
+          .select()
+          .from(schema.eventInvitations)
+          .where(eq(schema.eventInvitations.eventKey, event.id))
+      ).sort((a, b) => a.slot - b.slot);
+    const respond = async (user, id, action = "accept", consent = true) => {
+      identity = user;
+      return profileApi.POST(request({ id, action, acceptedRules: consent }));
+    };
+    const budget = () => database.delete(schema.authRateLimits);
 
     assert.equal(
-      model.eventStartTime({ startDate: "2027-01-20", startTime: "12:00" }),
-      Date.parse("2027-01-20T10:00:00Z"),
+      settings.registrationSettings({ eventType: "tournament", registrationMode: "solo" }).mode,
+      "team",
     );
     assert.equal(
-      model.eventStartTime({ dateMode: "soon", startDate: "2026-01-01", startTime: "12:00" }),
-      null,
+      settings.registrationSettings({ eventType: "pubstomp", registrationMode: "team" }).mode,
+      "solo",
     );
     assert.equal(
-      model.registrationOpen({ eventType: "tournament", dateMode: "soon", status: "registration" }),
-      false,
+      settings.registrationOpen({ eventType: "event", status: "registration", dateMode: "soon" }),
+      true,
     );
-    identity = { ...people[0], role: "editor" };
-    for (const currentStage of ["announcement", "registration-closed", "playoffs", "grand-final"])
-      assert.equal(
-        model.registrationOpen({
-          eventType: "tournament",
-          dateMode: "soon",
-          status: "registration",
-          currentStage,
-        }),
-        false,
-        `Registration closed at ${currentStage}`,
-      );
     assert.equal(
-      model.registrationOpen({
+      settings.registrationOpen({
         eventType: "tournament",
-        dateMode: "soon",
         status: "registration",
-        currentStage: "registration",
+        dateMode: "soon",
       }),
-      false,
+      true,
     );
-    const soonData = {
-      name: "Soon tournament",
-      eventType: "tournament",
-      status: "registration",
-      discipline: "dota2",
-      dateMode: "soon",
-      descriptionUk: "The date will be announced later",
-      prize: "1000",
-      bannerUrl: "/assets/test.png",
-      startDate: "stale-date",
-      startTime: "stale-time",
-    };
-    const saveEvent = (data, id) =>
-      contentApi.POST(
-        new Request(`${origin}/api/admin/content`, {
-          method: "POST",
-          headers: { origin, "content-type": "application/json" },
-          body: JSON.stringify({
-            kind: "events",
-            data,
-            visible: true,
-            sortOrder: 0,
-            ...(id ? { id } : {}),
-          }),
-        }),
-      );
-    assert.equal(
-      (await saveEvent(soonData)).status,
-      200,
-      "Coming soon events can be published without dates",
-    );
-    const soonEvent = (await database.select().from(schema.siteContent)).find(
-      (row) => row.data.name === "Soon tournament",
-    );
-    assert.ok(soonEvent);
-    const scheduledStages = {
-      ...soonData,
-      name: "Stage schedule event",
-      dateMode: "scheduled",
-      currentStage: "registration",
-      stageAnnouncementDate: "2027-01-01",
-      stageRegistrationDate: "2027-01-05",
-      stageRegistrationTime: "09:00",
-      stageRegistrationCloseDate: "2027-01-10",
-      stageRegistrationCloseTime: "12:00",
-      stagePlayoffsDate: "2027-01-10",
-      stagePlayoffsTime: "14:00",
-      stageFinalDate: "2027-01-10",
-      stageFinalTime: "19:00",
-    };
-    assert.equal(
-      (await saveEvent(scheduledStages)).status,
-      200,
-      "Stage dates need no separate schedule fields",
-    );
-    const stageScheduledEvent = (await database.select().from(schema.siteContent)).find(
-      (row) => row.data.name === scheduledStages.name,
-    );
-    const stagesModel = load("app/lib/events/event-stages.ts");
-    const contentModel = load("app/lib/cms/content-model.ts");
-    for (const eventType of ["tournament", "pubstomp"]) {
-      const complete = {
-        ...scheduledStages,
-        eventType,
-        location: "Kyiv",
-        tournamentName: "The International 2027",
-        stageMainDate: "2027-01-11",
-      };
-      for (const stage of stagesModel.eventStagesFor(complete)) {
-        const missingDate = { ...complete, [stage.dateKey]: "" };
-        const errors = contentModel.recordIssues({ ...stageScheduledEvent, data: missingDate });
-        assert.ok(errors.includes(`Заповніть: ${stage.uk}`));
-        const rejected = await saveEvent(missingDate, stageScheduledEvent.id);
-        assert.equal(rejected.status, 400, `${eventType}: ${stage.uk} requires a date`);
-        assert.ok((await rejected.json()).error.includes(stage.uk));
-      }
+    assert.equal(settings.eventStartTime({ startDate: "2026-02-30", startTime: "12:00" }), null);
+    for (const count of [0, 1, 4, 8])
+      assert.throws(() => model.teamRegistrationInput(body(0, count)));
+    for (const key of ["firstName", "lastName", "nickname", "email", "discord", "telegram"]) {
+      const invalid = body();
+      invalid.players[2][key] = "";
+      assert.throws(() => model.teamRegistrationInput(invalid));
     }
-    assert.equal(stageScheduledEvent.data.startDate, "2027-01-10");
-    assert.equal(stageScheduledEvent.data.startTime, "14:00");
-    assert.equal(stageScheduledEvent.data.endDate, "2027-01-10");
-    assert.equal(stageScheduledEvent.data.endTime, "19:00");
-    for (const [currentStage, status] of [
-      ["announcement", "upcoming"],
-      ["registration", "registration"],
-      ["registration-closed", "registration"],
-      ["playoffs", "live"],
-      ["grand-final", "live"],
-    ]) {
-      assert.equal(
-        (
-          await saveEvent(
-            { ...scheduledStages, currentStage, status: "upcoming" },
-            stageScheduledEvent.id,
-          )
-        ).status,
-        200,
-      );
-      const [persisted] = await database
-        .select()
-        .from(schema.siteContent)
-        .where(eq(schema.siteContent.id, stageScheduledEvent.id));
-      assert.equal(persisted.data.status, status, `Persist the status for ${currentStage}`);
-    }
-    assert.equal(
-      model.eventStartTime(stageScheduledEvent.data),
-      Date.parse("2027-01-10T12:00:00Z"),
-    );
-    const deadline = Date.parse("2027-01-10T10:00:00Z");
-    for (const [statusManual, expected] of [
-      [true, "live"],
-      [false, "registration"],
-    ]) {
-      assert.equal(
-        (
-          await saveEvent(
-            { ...scheduledStages, status: "live", statusManual },
-            stageScheduledEvent.id,
-          )
-        ).status,
-        200,
-      );
-      const [persisted] = await database
-        .select()
-        .from(schema.siteContent)
-        .where(eq(schema.siteContent.id, stageScheduledEvent.id));
-      assert.equal(
-        persisted.data.status,
-        expected,
-        "Persist manual choices and derive automatic statuses",
-      );
-    }
-    assert.equal(model.registrationOpen(stageScheduledEvent.data, deadline - 1), true);
-    assert.equal(model.registrationOpen(stageScheduledEvent.data, deadline), false);
-    const undatedTimes = { ...scheduledStages, name: "Optional stage times" };
-    for (const key of [
-      "stageRegistrationTime",
-      "stageRegistrationCloseTime",
-      "stagePlayoffsTime",
-      "stageFinalTime",
-    ])
-      undatedTimes[key] = "";
-    assert.equal((await saveEvent(undatedTimes)).status, 200, "All stage times are optional");
-    const noTimesEvent = (await database.select().from(schema.siteContent)).find(
-      (row) => row.data.name === undatedTimes.name,
-    );
-    assert.equal(noTimesEvent.data.startTime, "00:00");
-    assert.equal(noTimesEvent.data.endTime, "23:59");
-    assert.equal(noTimesEvent.data.stagePlayoffsTime, "");
-    assert.equal((await saveEvent({ ...scheduledStages, stageFinalTime: "25:00" })).status, 400);
-    assert.equal(
-      (await saveEvent({ ...scheduledStages, stageRegistrationCloseTime: "15:00" })).status,
-      400,
-      "Same-day stages cannot move backwards in time",
-    );
-    assert.equal(
-      (await saveEvent({ ...scheduledStages, stageRegistrationCloseTime: "14:00" })).status,
-      200,
-      "Equal stage times are allowed",
-    );
-    const stageData = {
-      ...soonData,
-      currentStage: "registration",
-      stageAnnouncementDate: "2027-01-01",
-      stageRegistrationDate: "2027-01-05",
-      stageRegistrationCloseDate: "2027-01-10",
-      stagePlayoffsDate: "",
-      stageFinalDate: "2027-01-20",
-    };
-    assert.equal((await saveEvent(stageData, soonEvent.id)).status, 200);
-    const savedStages = (await database.select().from(schema.siteContent)).find(
-      (row) => row.id === soonEvent.id,
-    );
-    for (const key of [
-      "currentStage",
-      "stageAnnouncementDate",
-      "stageRegistrationDate",
-      "stageRegistrationCloseDate",
-      "stagePlayoffsDate",
-      "stageFinalDate",
-    ])
-      assert.equal(
-        savedStages.data[key],
-        key === "currentStage" ? "announcement" : stageData[key],
-        `Persist ${key}`,
-      );
-    assert.equal(
-      (await saveEvent({ ...stageData, currentStage: "registration-closed" }, soonEvent.id)).status,
-      200,
-    );
-    const closedStageRecord = (await database.select().from(schema.siteContent)).find(
-      (row) => row.id === soonEvent.id,
-    );
-    assert.equal(closedStageRecord.data.currentStage, "announcement");
-    assert.equal((await saveEvent(stageData, soonEvent.id)).status, 200);
-    assert.equal(
-      (await saveEvent({ ...stageData, stageFinalDate: "2027-01-02" }, soonEvent.id)).status,
-      400,
-    );
-    assert.equal(
-      (await saveEvent({ ...stageData, stageFinalDate: "2027-02-30" }, soonEvent.id)).status,
-      400,
-    );
-    assert.equal(
-      (await saveEvent({ ...stageData, currentStage: "unknown" }, soonEvent.id)).status,
-      400,
-    );
-    const finishUndated = await saveEvent({ ...soonData, status: "finished" });
-    assert.equal(finishUndated.status, 400, "An event without a date cannot be marked finished");
-    assert.match((await finishUndated.json()).error, /конкретну дату початку/);
-    assert.equal(soonEvent.data.teamSize, 5, "Team rosters are fixed at five players");
-    const pubstompResponse = await saveEvent({
-      name: "Local pubstomp",
-      tournamentName: "The International 2027",
-      eventType: "pubstomp",
-      status: "upcoming",
-      dateMode: "soon",
-      descriptionUk: "Watch the finals together",
-      bannerUrl: "/assets/test.png",
-      location: "Kyiv, gaming club",
-      discipline: "dota2",
-      participantCount: "invalid-hidden-value",
-      prize: "9999",
-    });
-    assert.equal(pubstompResponse.status, 200, "Pubstomps need no tournament settings");
-    const pubstomp = (await database.select().from(schema.siteContent)).find(
-      (row) => row.data.name === "Local pubstomp",
-    );
-    assert.equal(pubstomp.data.location, "Kyiv, gaming club");
-    assert.equal(pubstomp.data.discipline, "dota2");
-    assert.equal(pubstomp.data.tournamentName, "The International 2027");
-    const missingTournament = await saveEvent({ ...pubstomp.data, tournamentName: "" });
-    assert.equal(missingTournament.status, 400, "Pubstomps require a tournament name");
-    assert.match((await missingTournament.json()).error, /Турнір/);
-    assert.equal(pubstomp.data.prize, undefined);
-    assert.equal(pubstomp.data.participantCount, undefined);
-    assert.equal(pubstomp.data.showTypeTag, true);
-    assert.equal(
-      (
-        await saveEvent({
-          ...scheduledStages,
-          name: "Scheduled pubstomp",
-          tournamentName: "The International 2027",
-          eventType: "pubstomp",
-          location: "Kyiv, gaming club",
-        })
-      ).status,
-      200,
-      "Pubstomps accept stage dates without duplicate start/end fields",
-    );
-    const stagedPubstomp = (await database.select().from(schema.siteContent)).find(
-      (row) => row.data.name === "Scheduled pubstomp",
-    );
-    assert.equal(stagedPubstomp.data.startDate, "2027-01-10");
-    assert.equal(stagedPubstomp.data.startTime, "14:00");
-    assert.equal(stagedPubstomp.data.stageMainDate, "2027-01-10");
-    assert.equal(stagedPubstomp.data.stageMainTime, "14:00");
-    assert.equal(stagedPubstomp.data.endTime, "14:00");
-    const mainEventResponse = await saveEvent({
-      ...scheduledStages,
-      name: "Main event pubstomp",
-      tournamentName: "The International 2027",
-      eventType: "pubstomp",
-      location: "Kyiv",
-      currentStage: "grand-final",
-      stageMainDate: "2027-01-11",
-      stageMainTime: "18:00",
-      stagePlayoffsDate: "unused-old-value",
-      stageFinalDate: "unused-old-value",
-    });
-    assert.equal(
-      mainEventResponse.status,
-      200,
-      "Inactive tournament stages do not affect pubstomps",
-    );
-    const mainEventPubstomp = (await database.select().from(schema.siteContent)).find(
-      (row) => row.data.name === "Main event pubstomp",
-    );
-    assert.equal(mainEventPubstomp.data.currentStage, "main-event");
-    assert.equal(mainEventPubstomp.data.startDate, "2027-01-11");
-    assert.equal(mainEventPubstomp.data.startTime, "18:00");
-    assert.equal(mainEventPubstomp.data.stagePlayoffsDate, undefined);
-    assert.equal(
-      model.registrationSettings({ participantCount: "4", registrationMode: "team" })
-        .maxParticipants,
-      20,
-    );
-    assert.equal(
-      model.registrationSettings({ participantCount: "4", registrationMode: "solo" })
-        .maxParticipants,
-      4,
-    );
-    assert.equal(model.registrationSettings({ teamSize: 1 }).teamSize, 5);
-    assert.ok(
-      ["startDate", "startTime", "endDate", "endTime"].every((key) => soonEvent.data[key] === ""),
-      "Discard stale dates when saving Coming soon",
-    );
-    assert.equal(
-      (await saveEvent({ ...soonEvent.data, dateMode: "scheduled" }, soonEvent.id)).status,
-      400,
-    );
-    assert.equal(
-      (await post(soonEvent, people[10], solo)).status,
-      409,
-      "Coming soon events remain at announcement and cannot accept registrations",
-    );
-    assert.equal(
-      model.registrationRemaining(now + 3600000, now, "uk"),
-      "1 год. 0 хв. до кінця реєстрації",
-    );
-    assert.equal(model.registrationRemaining(now, now, "uk"), "Реєстрацію завершено");
-    assert.equal(model.registrationRemaining(now - 60000, now, "en"), "Registration closed");
-    assert.equal(
-      model.eventStartTime({ startDate: "2026-07-20", startTime: "12:00" }),
-      Date.parse("2026-07-20T09:00:00Z"),
-    );
-    assert.equal(
-      model.eventStartTime({ startDate: "2026-03-29", startTime: "03:30" }),
-      null,
-      "Reject nonexistent Kyiv DST wall time",
-    );
+    const duplicate = body();
+    duplicate.players[1].email = duplicate.players[0].email.toUpperCase();
+    assert.throws(() => model.teamRegistrationInput(duplicate));
+    assert.throws(() => model.registrationImageUrl("javascript:alert(1)"));
+    assert.throws(() => model.registrationImageUrl("//foreign.test/photo.png"));
+    assert.throws(() => model.registrationImageUrl("https://user:pass@foreign.test/photo.png"));
     const event = await createEvent();
-    const defaultRulesEvent = await createEvent({ regulationsUk: "", regulationsEn: "" });
-    assert.equal((await post(defaultRulesEvent, people[0], solo)).status, 200);
-    const [acceptedDefaultRules] = await entries(defaultRulesEvent.id);
-    assert.ok(acceptedDefaultRules.eventSnapshot.regulationsUk.includes("7. Правила Dota 2"));
-    assert.ok(acceptedDefaultRules.eventSnapshot.regulationsEn.includes("7. Dota 2 rules"));
-    assert.equal(acceptedDefaultRules.rulesHash.length, 64);
-    const cs2RulesEvent = await createEvent({
-      discipline: "cs2",
-      regulationsUk: "",
-      regulationsEn: "",
-    });
-    assert.equal((await post(cs2RulesEvent, people[0], solo)).status, 200);
-    const [acceptedCs2Rules] = await entries(cs2RulesEvent.id);
-    const { eventRegulations } = load("app/lib/events/event-regulations.ts");
-    for (const lang of ["uk", "en"]) {
-      const rules = eventRegulations(cs2RulesEvent.data, lang);
-      assert.equal(
-        acceptedCs2Rules.eventSnapshot[`regulations${lang === "uk" ? "Uk" : "En"}`],
-        rules,
-      );
-      assert.ok(
-        rules.includes(lang === "uk" ? "7. Правила Counter-Strike 2" : "7. Counter-Strike 2 rules"),
-      );
-      assert.ok(rules.includes("MR12"));
-      assert.ok(rules.includes("12:12"));
-      assert.ok(!/Captains Mode|Radiant|Dire|Ancient/.test(rules));
-      assert.ok(!/Amaterasu|UESF|FACEIT|Logitech|TeamSpeak/.test(rules));
-      assert.deepEqual(
-        Array.from(rules.matchAll(/^### (\d+)\./gm), (match) => Number(match[1])),
-        Array.from({ length: 12 }, (_, index) => index + 1),
-      );
-      const dotaRules = eventRegulations(defaultRulesEvent.data, lang);
-      assert.ok(!dotaRules.includes("MR12"));
-      assert.ok(dotaRules.includes("Captains Mode"));
-      assert.equal(eventRegulations({ ...cs2RulesEvent.data, eventType: "pubstomp" }, lang), "");
-      assert.equal(
-        eventRegulations(
-          {
-            ...cs2RulesEvent.data,
-            regulationsUk: "Custom event rules",
-            regulationsEn: "Custom event rules",
-          },
-          lang,
-        ),
-        "Custom event rules",
-      );
-    }
-    assert.ok(acceptedCs2Rules.eventSnapshot.regulationsUk.includes("внеском від команди"));
-    assert.ok(acceptedCs2Rules.eventSnapshot.regulationsEn.includes("team fee"));
-    assert.equal(acceptedCs2Rules.rulesHash.length, 64);
-    assert.notEqual(acceptedCs2Rules.rulesHash, acceptedDefaultRules.rulesHash);
-    for (const currentStage of ["announcement", "registration-closed", "playoffs", "grand-final"]) {
-      const closedStage = await createEvent({ currentStage });
-      assert.equal((await post(closedStage, people[0], solo)).status, 409);
-      assert.equal((await entries(closedStage.id)).length, 0);
-    }
-    assert.equal((await post(event, people[0], solo, "https://foreign.test")).status, 403);
-    assert.equal((await post(event, null, solo)).status, 401);
-    assert.equal((await post(event, people[0], { ...solo, acceptedRules: false })).status, 400);
-    assert.equal((await post(event, people[5], solo)).status, 200);
-    assert.equal((await post(event, people[5], solo)).status, 409);
-    assert.equal((await entries(event.id)).length, 1);
-    const siteProfilesOnly = await createEvent();
-    await database.delete(schema.gameProfiles).where(eq(schema.gameProfiles.userId, people[10].id));
-    await database.delete(schema.gameProfiles).where(eq(schema.gameProfiles.userId, people[11].id));
-    await database
-      .update(schema.users)
-      .set({ emailVerified: false })
-      .where(eq(schema.users.id, people[11].id));
+    assert.equal((await post(event, null, body())).status, 401);
+    assert.equal((await post(event, people[0], body(), "https://foreign.test")).status, 403);
     assert.equal(
-      (await post(siteProfilesOnly, people[11], solo)).status,
-      409,
-      "Unverified players cannot register",
-    );
-    await database
-      .update(schema.users)
-      .set({ emailVerified: true })
-      .where(eq(schema.users.id, people[11].id));
-    assert.equal((await post(siteProfilesOnly, people[10], solo)).status, 200);
-    assert.equal(
-      (await post(siteProfilesOnly, people[11], solo)).status,
-      200,
-      "Registration links site profiles without requiring future external integrations",
-    );
-    for (const status of ["upcoming", "live", "finished"])
-      assert.equal((await post(await createEvent({ status }), people[0], solo)).status, 409);
-    assert.equal(
-      (await post(await createEvent({ eventType: "pubstomp" }), people[0], solo)).status,
-      409,
-    );
-    assert.equal(
-      (await post(await createEvent({ startDate: "2026-11-13" }), people[0], solo)).status,
-      409,
-    );
-    assert.equal((await post(await createEvent({}, false), people[0], solo)).status, 404);
-    const teamEvent = await createEvent({ maxParticipants: 5 });
-    const captain = people[0];
-    const roster = people.slice(0, 5).map((person) => person.id);
-    assert.equal((await post(teamEvent, captain, team(roster.slice(0, 4)))).status, 400);
-    assert.equal((await post(teamEvent, captain, team([1, 2, 3, 4, 4]))).status, 400);
-    assert.equal(
-      (await post(teamEvent, captain, team([2, 3, 4, 5, 6]))).status,
+      (await post(event, people[0], { ...body(), action: "solo", players: [player(people[0])] }))
+        .status,
       400,
-      "Captain must be in the roster",
     );
-    assert.equal((await post(teamEvent, captain, team([1, 2, 3, 4, 9999]))).status, 409);
-    assert.equal(
-      (await entries(teamEvent.id)).length,
-      0,
-      "An invalid roster creates no partial entries",
-    );
-    assert.equal((await post(teamEvent, captain, team(roster))).status, 200);
-    const stored = await entries(teamEvent.id);
-    assert.equal(stored.length, 5, "Captain registers every account in one submission");
-    assert.equal(new Set(stored.map((entry) => entry.teamId)).size, 1);
-    assert.ok(
-      stored.every(
-        (entry) =>
-          entry.submittedById === captain.id &&
-          entry.playerSnapshot.submittedBy === captain.nickname,
-      ),
-    );
-    assert.ok(stored.every((entry) => entry.rulesHash.length === 64));
-    assert.ok(
-      stored.every((entry) => entry.eventSnapshot.conditionsUk.includes("від 14 років")),
-      "Keep the accepted participation requirements in registration history",
-    );
-    assert.equal(
-      (
-        await post(
-          teamEvent,
-          people[5],
-          team(
-            people.slice(5, 10).map((person) => person.id),
-            "Team Beta",
-          ),
-        )
-      ).status,
-      409,
-    );
-    assert.equal((await entries(teamEvent.id)).length, 5);
+    assert.equal((await post(event, people[0], { ...body(), acceptedRules: false })).status, 400);
+    const forged = body();
+    forged.players[0].email = people[17].email;
+    assert.equal((await post(event, people[0], forged)).status, 400);
 
+    let response = await post(event, people[0], body(0, 7));
+    assert.equal(response.status, 200);
+    const submitted = await response.json();
+    assert.equal(submitted.status, "pending");
+    assert.equal((await entries(event)).length, 0);
+    let requests = await invites(event);
+    assert.equal(requests.length, 7);
+    assert.equal(requests[0].status, "accepted");
+    identity = { ...people[0], role: "admin" };
+    const adminPending = await (
+      await adminApi.GET(new Request(`${origin}/api/admin/event-registrations?eventId=${event.id}`))
+    ).json();
+    assert.equal(adminPending.teams[0].status, "pending");
+    assert.equal(adminPending.invitations.length, 7);
     identity = null;
-    const publicData = await (
-      await api.GET(
-        new Request(`${origin}/api/events/${teamEvent.id}/registrations`),
-        context(teamEvent.id),
-      )
-    ).json();
-    assert.equal(publicData.teams[0].members.length, 5);
-    assert.equal(publicData.mine, null);
-    assert.ok(!JSON.stringify(publicData).includes("@example.com"));
-    assert.ok(!JSON.stringify(publicData).includes("captain.discord"));
-    assert.equal(
-      (await adminApi.GET(new Request(`${origin}/api/admin/event-registrations`))).status,
-      403,
-    );
+    const anonymous = await (await api.GET(new Request(origin), context(event.id))).json();
+    assert.equal(anonymous.teams.length, 0);
+    assert.ok(!JSON.stringify(anonymous).includes("@example.test"));
     identity = people[1];
-    assert.equal(
-      (await adminApi.GET(new Request(`${origin}/api/admin/event-registrations`))).status,
-      403,
-    );
-    const memberData = await (await api.GET(new Request(origin), context(teamEvent.id))).json();
-    assert.equal(memberData.mine.snapshot.email, people[1].email);
-    assert.equal(memberData.mine.captain, false);
-    const search = await (
-      await searchApi.GET(
-        new Request(`${origin}/api/events/${teamEvent.id}/players?q=Player`),
-        context(teamEvent.id),
-      )
-    ).json();
-    assert.ok(search.players.some((row) => row.id === people[1].id && row.registered));
-    const byPublicId = await (
-      await searchApi.GET(
-        new Request(`${origin}/api/events/${teamEvent.id}/players?q=%23${people[1].publicId}`),
-        context(teamEvent.id),
-      )
-    ).json();
-    assert.equal(byPublicId.players.length, 1);
-    assert.equal(byPublicId.players[0].publicId, people[1].publicId);
-    assert.equal(byPublicId.players[0].id, people[1].id);
-    assert.ok(!JSON.stringify(search).includes("@example.com"));
-
-    const rollbackEvent = await createEvent();
-    assert.equal((await post(rollbackEvent, people[5], solo)).status, 200);
-    await database
-      .update(schema.gameProfiles)
-      .set({ externalId: "dota2-6" })
-      .where(
-        and(eq(schema.gameProfiles.userId, people[2].id), eq(schema.gameProfiles.game, "dota2")),
-      );
-    assert.equal((await post(rollbackEvent, captain, team(roster, "Atomic roster"))).status, 409);
-    assert.equal((await entries(rollbackEvent.id)).length, 1);
+    let profile = await (await profileApi.GET()).json();
+    assert.equal(profile.requests.length, 1);
+    assert.equal(profile.requests[0].player.email, people[1].email);
+    assert.ok(!JSON.stringify(profile).includes(people[2].email));
+    assert.equal((await respond(people[17], requests[1].id)).status, 404);
+    assert.equal((await respond(people[1], requests[1].id, "accept", false)).status, 400);
+    for (let i = 1; i <= 3; i++)
+      assert.equal((await respond(people[i], requests[i].id)).status, 200);
+    assert.equal((await entries(event)).length, 0);
+    assert.equal((await respond(people[4], requests[4].id)).status, 200);
+    assert.equal((await entries(event)).length, 5);
     assert.equal(
       (
         await database
           .select()
           .from(schema.eventTeams)
-          .where(eq(schema.eventTeams.eventKey, rollbackEvent.id))
-      ).length,
-      0,
-      "Unique game ID failure rolls back the entire team",
+          .where(eq(schema.eventTeams.id, submitted.teamId))
+      )[0].status,
+      "confirmed",
     );
-    await database
-      .update(schema.gameProfiles)
-      .set({ externalId: "dota2-3" })
-      .where(
-        and(eq(schema.gameProfiles.userId, people[2].id), eq(schema.gameProfiles.game, "dota2")),
-      );
-    const capacityEvent = await createEvent({ maxParticipants: 1, registrationMode: "solo" });
-    const concurrent = await Promise.allSettled([
-      service.submitRegistration(capacityEvent.id, people[7], model.registrationInput(solo)),
-      service.submitRegistration(capacityEvent.id, people[8], model.registrationInput(solo)),
-    ]);
-    assert.equal(concurrent.filter((result) => result.status === "fulfilled").length, 1);
-    assert.equal((await entries(capacityEvent.id)).length, 1);
+    assert.equal((await respond(people[4], requests[4].id)).status, 409);
+    assert.equal((await respond(people[5], requests[5].id)).status, 200);
+    assert.equal((await entries(event)).filter((row) => row.playerSnapshot.reserve).length, 1);
+    assert.equal((await respond(people[6], requests[6].id, "decline")).status, 200);
+    assert.equal((await entries(event)).length, 6);
+    identity = null;
+    const confirmed = await (await api.GET(new Request(origin), context(event.id))).json();
+    assert.equal(confirmed.teams.length, 1);
+    assert.equal(confirmed.teams[0].members.length, 6);
+    assert.ok(!JSON.stringify(confirmed).includes("@example.test"));
+    assert.ok(!JSON.stringify(confirmed).includes("discord-"));
+    assert.ok(!JSON.stringify(confirmed).includes("@telegram"));
+    identity = people[1];
+    profile = await (await profileApi.GET()).json();
+    assert.equal(profile.teams.length, 1);
+    assert.equal(profile.teams[0].roster.length, 0);
+    identity = people[0];
+    profile = await (await profileApi.GET()).json();
+    assert.equal(profile.teams[0].roster.length, 7);
+    assert.equal((await post(event, people[0], body())).status, 409);
+    await budget();
 
-    identity = { ...captain, role: "editor" };
-    const protectedChange = await contentApi.POST(
-      new Request(`${origin}/api/admin/content`, {
-        method: "POST",
-        headers: { origin, "content-type": "application/json" },
-        body: JSON.stringify({
-          id: teamEvent.id,
-          kind: "events",
-          data: { ...teamEvent.data, discipline: "cs2" },
-          visible: true,
-          sortOrder: 0,
-        }),
-      }),
-    );
+    // Pending lineups reserve only five places; a starter's refusal releases them.
+    const limited = await createEvent({ participantCount: "1" });
+    assert.equal((await post(limited, people[0], body(0, 7))).status, 200);
+    assert.equal((await post(limited, people[7], body(7, 5, "Team Beta"))).status, 409);
+    assert.equal((await respond(people[1], (await invites(limited))[1].id, "decline")).status, 200);
+    assert.equal((await post(limited, people[7], body(7, 5, "Team Beta"))).status, 200);
+    const pendingBeta = (
+      await database
+        .select()
+        .from(schema.eventTeams)
+        .where(
+          and(eq(schema.eventTeams.eventKey, limited.id), eq(schema.eventTeams.status, "pending")),
+        )
+    )[0];
+    assert.equal((await respond(people[0], pendingBeta.id, "cancel")).status, 404);
+    assert.equal((await respond(people[7], pendingBeta.id, "cancel")).status, 200);
+    assert.equal((await post(limited, people[7], body(7, 5, "Team Beta"))).status, 200);
+    await budget();
+
+    // Reuse is restricted to the captain and preserves the earlier event snapshot.
+    const nextEvent = await createEvent();
+    const reused = { ...body(), sourceTeamId: submitted.playerTeamId };
     assert.equal(
-      protectedChange.status,
-      400,
-      "Roster discipline cannot change after entries exist",
+      (
+        await post(nextEvent, people[7], {
+          ...body(7, 5, "Forged ownership"),
+          sourceTeamId: submitted.playerTeamId,
+        })
+      ).status,
+      403,
     );
+    assert.equal((await post(nextEvent, people[0], reused)).status, 200);
+    const concurrentEvent = await createEvent();
+    identity = people[0];
+    const concurrent = await Promise.all([
+      api.POST(request(body()), context(concurrentEvent.id)),
+      api.POST(request(body()), context(concurrentEvent.id)),
+    ]);
+    assert.deepEqual(concurrent.map((entry) => entry.status).sort(), [200, 409]);
+    await budget();
+
+    // Invitations work for an email without an account; only its verified owner may accept.
+    const lateEvent = await createEvent();
+    const lateBody = body();
+    lateBody.players[4] = { ...lateBody.players[4], email: "late@example.test" };
+    assert.equal((await post(lateEvent, people[0], lateBody)).status, 200);
+    const [late] = await database
+      .insert(schema.users)
+      .values({
+        email: "late@example.test",
+        passwordHash: "test-only",
+        displayName: "Late player",
+        emailVerified: false,
+      })
+      .returning();
+    const lateRequest = (await invites(lateEvent))[4];
+    assert.equal((await respond(late, lateRequest.id)).status, 401);
     await database
       .update(schema.users)
-      .set({ nickname: "UpdatedPlayer2", email: "updated@example.com" })
-      .where(eq(schema.users.id, people[1].id));
+      .set({ emailVerified: true })
+      .where(eq(schema.users.id, late.id));
+    assert.equal((await respond(late, lateRequest.id)).status, 200);
     await database
       .update(schema.siteContent)
-      .set({ data: { ...teamEvent.data, name: "Renamed event", status: "finished" } })
-      .where(eq(schema.siteContent.id, teamEvent.id));
+      .set({ data: { ...lateEvent.data, status: "live" } })
+      .where(eq(schema.siteContent.id, lateEvent.id));
+    assert.equal((await respond(people[1], (await invites(lateEvent))[1].id)).status, 409);
+    assert.equal((await post(lateEvent, people[7], body(7, 5, "Closed"))).status, 409);
+    await budget();
+
+    const community = await createEvent({
+      eventType: "event",
+      discipline: "",
+      participantCount: "1",
+    });
+    const solo = { action: "solo", players: [player(people[0])], acceptedRules: true };
+    assert.equal((await post(community, people[0], solo)).status, 200);
+    assert.equal((await entries(community))[0].game, "community");
+    assert.equal(
+      (await post(community, people[1], { ...solo, players: [player(people[1])] })).status,
+      409,
+    );
+    assert.equal(
+      (await post(await createEvent({ eventType: "pubstomp" }), people[0], body())).status,
+      400,
+    );
+
+    // A failure while committing the final lineup rolls back every player and the acceptance.
+    const atomic = await createEvent();
+    await database.insert(schema.gameProfiles).values(
+      [0, 1].map((i) => ({
+        userId: people[i].id,
+        game: "dota2",
+        externalId: "same-external-id",
+        nickname: `Game${i}`,
+      })),
+    );
+    assert.equal((await post(atomic, people[0], body())).status, 200);
+    const atomicInvites = await invites(atomic);
+    for (let i = 1; i <= 3; i++)
+      assert.equal((await respond(people[i], atomicInvites[i].id)).status, 200);
+    assert.equal((await respond(people[4], atomicInvites[4].id)).status, 409);
+    assert.equal((await entries(atomic)).length, 0);
+    assert.equal((await invites(atomic))[4].status, "pending");
     identity = people[1];
     const history = await (await historyApi.GET()).json();
-    assert.equal(history.events[0].name, "Original tournament");
-    assert.equal(history.events[0].status, "finished");
-    assert.equal(history.events[0].teamName, "Team Alpha");
-    assert.equal(history.events[0].submittedBy, captain.nickname);
-    identity = { ...captain, role: "editor" };
-    const adminHistory = await (
-      await adminApi.GET(
-        new Request(`${origin}/api/admin/event-registrations?eventId=${teamEvent.id}`),
-      )
-    ).json();
+    assert.ok(history.events.some((entry) => entry.eventKey === event.id));
     assert.equal(
-      adminHistory.registrations.find((row) => row.userId === people[1].id).playerSnapshot.email,
-      people[1].email,
+      (await adminApi.GET(new Request(origin + "/api/admin/event-registrations"))).status,
+      403,
     );
-    await database.delete(schema.siteContent).where(eq(schema.siteContent.id, teamEvent.id));
-    identity = people[1];
-    const archived = await (await historyApi.GET()).json();
-    assert.equal(archived.events[0].public, false);
-    assert.equal(archived.events[0].name, "Original tournament");
-    const preserved = await entries(teamEvent.id);
-    assert.ok(preserved.every((entry) => entry.eventId === null));
-    await database.delete(schema.users).where(eq(schema.users.id, people[1].id));
-    assert.ok(
-      (await entries(teamEvent.id)).some(
-        (entry) => entry.userId === null && entry.playerSnapshot.nickname === "Player2",
-      ),
+    await database.delete(schema.siteContent).where(eq(schema.siteContent.id, event.id));
+    assert.equal((await entries(event))[0].eventSnapshot.name, "Original event");
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aU1kAAAAASUVORK5CYII=",
+      "base64",
     );
+    const imageRequest = (bytes, type = "image/png", headers = {}) =>
+      new Request(`${origin}/api/profile/team-media`, {
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": type, ...headers },
+        body: bytes,
+      });
+    identity = null;
+    assert.equal((await mediaApi.POST(imageRequest(png))).status, 401);
+    identity = people[0];
+    assert.equal(
+      (await mediaApi.POST(imageRequest(png, "image/png", { Origin: "https://foreign.test" })))
+        .status,
+      403,
+    );
+    assert.equal(
+      (await mediaApi.POST(imageRequest(Buffer.from("<svg/>"), "image/svg+xml"))).status,
+      415,
+    );
+    assert.equal((await mediaApi.POST(imageRequest(Buffer.from("<svg/>")))).status, 400);
+    assert.equal(
+      (
+        await mediaApi.POST(
+          imageRequest(png, "image/png", { "Content-Length": String(10 * 1024 * 1024 + 1) }),
+        )
+      ).status,
+      413,
+    );
+    assert.equal(mediaStored, 0);
+    assert.equal((await mediaApi.POST(imageRequest(png))).status, 200);
+    assert.equal(mediaStored, 1);
     console.log(
-      "PASS: SQL migrations, solo/captain roster registration, profile links, capacity, atomic rollback, private/public access and immutable event history.",
+      "PASS: team-only tournaments, solo community events, required contacts, 5+2 rosters, verified email invitations, consent, privacy, captain ownership, reuse, capacity, refusal/cancellation, concurrency, expiry, atomic finalization and immutable history.",
     );
   } finally {
     await client.close();

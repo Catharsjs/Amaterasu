@@ -1,6 +1,6 @@
-import { and, eq, gt, lt } from "drizzle-orm";
+import { and, eq, gt, lt, inArray } from "drizzle-orm";
 import { getDb } from "../../../../db";
-import { accountDeletionCodes, users } from "../../../../db/schema";
+import { accountDeletionCodes, eventInvitations, eventTeams, users } from "../../../../db/schema";
 import { clearSessionCookie, getCurrentUser } from "../../../lib/auth";
 import { consume, limitApiRequest } from "../../../lib/auth-request";
 import { emailDevMode, sendAccountDeletionEmail } from "../../../lib/email";
@@ -100,6 +100,46 @@ async function handle(request: Request, confirm: boolean) {
       }
       // Foreign keys revoke all sessions and remove linked authentication records.
       // The permanent public-ID registry deliberately survives deletion.
+      const affected = await tx
+        .select({ teamId: eventInvitations.teamId })
+        .from(eventInvitations)
+        .innerJoin(eventTeams, eq(eventTeams.id, eventInvitations.teamId))
+        .where(
+          and(
+            eq(eventInvitations.email, user.email.toLowerCase()),
+            lt(eventInvitations.slot, 5),
+            inArray(eventInvitations.status, ["pending", "accepted"]),
+            eq(eventTeams.status, "pending"),
+          ),
+        );
+      if (affected.length) {
+        const cancelled = await tx
+          .update(eventTeams)
+          .set({ status: "cancelled" })
+          .where(
+            and(
+              inArray(
+                eventTeams.id,
+                affected.map((entry) => entry.teamId),
+              ),
+              eq(eventTeams.status, "pending"),
+            ),
+          )
+          .returning({ id: eventTeams.id });
+        if (cancelled.length)
+          await tx
+            .update(eventInvitations)
+            .set({ status: "cancelled" })
+            .where(
+              and(
+                inArray(
+                  eventInvitations.teamId,
+                  cancelled.map((entry) => entry.id),
+                ),
+                eq(eventInvitations.status, "pending"),
+              ),
+            );
+      }
       await tx.delete(users).where(eq(users.id, user.id));
       return true;
     });

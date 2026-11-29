@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "../use-language";
-import type { EventPlayerSnapshot } from "../../db/schema";
+import type { EventPlayerSnapshot, RegistrationPlayer } from "../../db/schema";
 type Entry = {
   id: number;
   eventKey: number;
@@ -22,6 +22,8 @@ type Team = {
   captainId: number | null;
   rosterSize: number;
   createdAt: string;
+  status: string;
+  eventSnapshot: Record<string, string | number | boolean>;
 };
 export function EventRegistrationsAdmin({
   eventId,
@@ -32,7 +34,17 @@ export function EventRegistrationsAdmin({
 }) {
   const { lang } = useLanguage();
   const uk = lang === "uk";
-  const [rows, setRows] = useState<{ registrations: Entry[]; teams: Team[] } | null>(null);
+  const [rows, setRows] = useState<{
+    registrations: Entry[];
+    teams: Team[];
+    invitations?: {
+      id: number;
+      teamId: number;
+      slot: number;
+      status: string;
+      player: RegistrationPlayer;
+    }[];
+  } | null>(null);
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -70,6 +82,7 @@ export function EventRegistrationsAdmin({
           ],
           ["Email", entry.playerSnapshot.email],
           ["Discord", entry.playerSnapshot.discord],
+          ["Telegram", entry.playerSnapshot.telegram || "—"],
           [uk ? "Заявку подав" : "Submitted by", entry.playerSnapshot.submittedBy || "—"],
           [uk ? "Роль" : "Role", entry.playerSnapshot.playerRole || "—"],
           [uk ? "Дисципліна" : "Game", entry.playerSnapshot.game],
@@ -102,7 +115,12 @@ export function EventRegistrationsAdmin({
   );
   const eventKeys = eventId
     ? [eventId]
-    : [...new Set(rows?.registrations.map((entry) => entry.eventKey) || [])].reverse();
+    : [
+        ...new Set([
+          ...(rows?.registrations.map((entry) => entry.eventKey) || []),
+          ...(rows?.teams.map((entry) => entry.eventKey) || []),
+        ]),
+      ].reverse();
   return (
     <section className="cms-event-registrations">
       <header>
@@ -144,7 +162,7 @@ export function EventRegistrationsAdmin({
         </p>
       ) : !rows ? (
         <p role="status">{uk ? "Завантаження…" : "Loading…"}</p>
-      ) : !rows.registrations.length ? (
+      ) : !rows.registrations.length && !rows.teams.length ? (
         <div className="cms-registration-empty">
           {uk ? "Заявок на участь поки немає." : "No registrations yet."}
         </div>
@@ -157,7 +175,9 @@ export function EventRegistrationsAdmin({
             <section key={key} className="cms-registration-event">
               {!eventId && (
                 <h2>
-                  {String(entries[0]?.eventSnapshot.name || `#${key}`)}{" "}
+                  {String(
+                    entries[0]?.eventSnapshot.name || teams[0]?.eventSnapshot.name || `#${key}`,
+                  )}{" "}
                   <small>
                     #{key}
                     {entries[0]?.eventId === null
@@ -187,17 +207,58 @@ export function EventRegistrationsAdmin({
                       <header>
                         <strong>{team.name}</strong>
                         <span>
-                          {members.length}/{team.rosterSize} ·{" "}
-                          {members.length === team.rosterSize
+                          {members.filter((entry) => !entry.playerSnapshot.reserve).length}/
+                          {team.rosterSize} ·{" "}
+                          {team.status === "pending"
                             ? uk
-                              ? "Повний склад"
-                              : "Complete roster"
-                            : uk
-                              ? "Набирає склад"
-                              : "Forming roster"}
+                              ? "Очікує підтверджень"
+                              : "Awaiting confirmations"
+                            : team.status === "declined" || team.status === "cancelled"
+                              ? uk
+                                ? "Заявку скасовано"
+                                : "Application cancelled"
+                              : members.filter((entry) => !entry.playerSnapshot.reserve).length ===
+                                  team.rosterSize
+                                ? uk
+                                  ? "Повний склад"
+                                  : "Complete roster"
+                                : uk
+                                  ? "Набирає склад"
+                                  : "Forming roster"}
                         </span>
                       </header>
                       {members.map(renderPlayer)}
+                      {team.status !== "confirmed" &&
+                        (rows.invitations || [])
+                          .filter((invitation) => invitation.teamId === team.id)
+                          .sort((a, b) => a.slot - b.slot)
+                          .map((invitation) => (
+                            <details className="cms-registration-player" key={invitation.id}>
+                              <summary>
+                                <strong>{invitation.player.nickname}</strong>
+                                <span>
+                                  {invitation.slot >= 5
+                                    ? uk
+                                      ? "Запасний"
+                                      : "Reserve"
+                                    : uk
+                                      ? "Основний"
+                                      : "Starter"}{" "}
+                                  · {invitation.status}
+                                </span>
+                              </summary>
+                              <dl>
+                                {Object.entries(invitation.player)
+                                  .filter(([key]) => key !== "photoUrl")
+                                  .map(([key, value]) => (
+                                    <div key={key}>
+                                      <dt>{key}</dt>
+                                      <dd>{value}</dd>
+                                    </div>
+                                  ))}
+                              </dl>
+                            </details>
+                          ))}
                     </article>
                   );
                 })

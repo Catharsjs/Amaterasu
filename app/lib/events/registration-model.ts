@@ -57,9 +57,10 @@ export function eventRegistrationDeadline(data: ContentData): number | null {
 export function registrationOpen(data: ContentData, now = Date.now()) {
   const start = eventRegistrationDeadline(data);
   return (
-    isTournament(data) &&
     data.status === "registration" &&
-    currentEventStage(data) === "registration" &&
+    (data.dateMode === "soon" ||
+      !isTournament(data) ||
+      currentEventStage(data) === "registration") &&
     (data.dateMode === "soon" || (start !== null && start > now))
   );
 }
@@ -84,13 +85,10 @@ export function registrationSettings(data: ContentData) {
       data.discipline === "dota2" || data.discipline === "cs2"
         ? (data.discipline as "dota2" | "cs2")
         : null,
-    mode:
-      data.registrationMode === "solo" || data.registrationMode === "team"
-        ? data.registrationMode
-        : "both",
+    mode: isTournament(data) ? "team" : "solo",
     teamSize: 5,
     maxParticipants: data.participantCount
-      ? Number(data.participantCount) * (data.registrationMode === "solo" ? 1 : 5)
+      ? Number(data.participantCount) * (isTournament(data) ? 5 : 1)
       : Number(data.maxParticipants || 320),
   };
 }
@@ -128,8 +126,8 @@ export const registrationMessages = {
   ],
   invalid: ["Перевірте введені дані.", "Check the submitted information."],
   profile: [
-    "Кожен гравець має підтвердити email і заповнити ім’я, прізвище та нікнейм у профілі сайту.",
-    "Every player needs a verified email and a completed name and nickname in their site profile.",
+    "Для підтвердження участі кожен гравець має увійти в акаунт із підтвердженою поштою, вказаною у заявці.",
+    "Each player must sign in to an account with the verified email listed in the application.",
   ],
   settings: [
     "Організатор ще не завершив налаштування реєстрації.",
@@ -147,75 +145,3 @@ export const registrationMessages = {
     "The action could not be completed. Please try again.",
   ],
 } as const;
-
-export type RegistrationInput = {
-  action: "solo" | "team";
-  discord: string;
-  playerRole: string;
-  teamName: string;
-  members: { userId: number; playerRole: string; discord: string }[];
-  acceptedRules: boolean;
-};
-export function registrationInput(value: unknown): RegistrationInput {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new RegistrationError("invalid");
-  const body = value as Record<string, unknown>;
-  if (!["solo", "team"].includes(String(body.action))) throw new RegistrationError("invalid");
-  const text = (key: string, max: number) => {
-    if (body[key] === undefined) return "";
-    if (
-      typeof body[key] !== "string" ||
-      body[key].length > max ||
-      /[\u0000-\u001f\u007f]/.test(body[key])
-    )
-      throw new RegistrationError("invalid");
-    return body[key].trim();
-  };
-  const result = {
-    action: body.action as RegistrationInput["action"],
-    discord: text("discord", 100),
-    playerRole: text("playerRole", 60),
-    teamName: text("teamName", 60),
-    members: [] as RegistrationInput["members"],
-    acceptedRules: body.acceptedRules === true,
-  };
-  if (!result.acceptedRules || result.discord.length < 2) throw new RegistrationError("invalid");
-  if (result.action === "team") {
-    if (
-      result.teamName.length < 2 ||
-      !Array.isArray(body.members) ||
-      body.members.length < 1 ||
-      body.members.length > 10
-    )
-      throw new RegistrationError("invalid");
-    const ids = new Set<number>();
-    for (const value of body.members) {
-      if (!value || typeof value !== "object" || Array.isArray(value))
-        throw new RegistrationError("invalid");
-      const member = value as Record<string, unknown>;
-      if (
-        !Number.isSafeInteger(member.userId) ||
-        Number(member.userId) < 1 ||
-        ids.has(Number(member.userId))
-      )
-        throw new RegistrationError("invalid");
-      const playerRole = member.playerRole ?? "";
-      const discord = member.discord ?? "";
-      if (
-        typeof playerRole !== "string" ||
-        playerRole.length > 60 ||
-        typeof discord !== "string" ||
-        discord.length > 100 ||
-        /[\u0000-\u001f\u007f]/.test(playerRole + discord)
-      )
-        throw new RegistrationError("invalid");
-      ids.add(Number(member.userId));
-      result.members.push({
-        userId: Number(member.userId),
-        playerRole: playerRole.trim(),
-        discord: discord.trim(),
-      });
-    }
-  }
-  return result;
-}

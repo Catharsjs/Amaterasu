@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import type { PublicEventRegistrations } from "../lib/events/registration-types";
 export function EventParticipants({ id, lang }: { id: number; lang: "uk" | "en" }) {
   const [data, setData] = useState<PublicEventRegistrations | null>(null);
@@ -64,10 +65,13 @@ export function EventParticipants({ id, lang }: { id: number; lang: "uk" | "en" 
             {data.teams.map((team) => (
               <article key={team.id}>
                 <header>
+                  {team.logoUrl && (
+                    <Image src={team.logoUrl} alt="" width={48} height={48} unoptimized />
+                  )}
                   <h3>{team.name}</h3>
                   <span>
-                    {team.members.length}/{team.rosterSize} ·{" "}
-                    {team.members.length === team.rosterSize
+                    {team.members.filter((member) => !member.reserve).length}/{team.rosterSize} ·{" "}
+                    {team.members.filter((member) => !member.reserve).length === team.rosterSize
                       ? uk
                         ? "Склад зібрано"
                         : "Roster complete"
@@ -79,8 +83,17 @@ export function EventParticipants({ id, lang }: { id: number; lang: "uk" | "en" 
                 <ul>
                   {team.members.map((player) => (
                     <li key={player.id}>
+                      {player.photoUrl && (
+                        <Image src={player.photoUrl} alt="" width={32} height={32} unoptimized />
+                      )}
                       <strong>{player.nickname}</strong>
-                      <span>{player.playerRole || player.gameNickname}</span>
+                      <span>
+                        {player.reserve
+                          ? uk
+                            ? "Запасний"
+                            : "Reserve"
+                          : player.playerRole || player.gameNickname}
+                      </span>
                     </li>
                   ))}
                 </ul>

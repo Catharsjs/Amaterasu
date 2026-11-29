@@ -1,4 +1,4 @@
-import { readRequestBytes, RequestBodyError } from "../../../../lib/request-body";
+import { readJsonBody, RequestBodyError } from "../../../../lib/request-body";
 import { getCurrentUser } from "../../../../lib/auth";
 import { publishedRecord } from "../../../../lib/cms/published-record";
 import { hasValidRequestOrigin } from "../../../../lib/request-origin";
@@ -6,9 +6,14 @@ import {
   eventRegistrationRows,
   publicRegistrationRows,
   registrationResponseError,
-  submitRegistration,
 } from "../../../../lib/events/registration-server";
-import { RegistrationError, registrationInput } from "../../../../lib/events/registration-model";
+import { RegistrationError } from "../../../../lib/events/registration-model";
+import { teamRegistrationInput } from "../../../../lib/events/team-registration-model";
+import { submitTeamRegistration } from "../../../../lib/events/team-registration-server";
+import { consume, limitApiRequest } from "../../../../lib/auth-request";
+import { eventInvitations, eventTeams } from "../../../../../db/schema";
+import { getDb } from "../../../../../db";
+import { and, eq, inArray } from "drizzle-orm";
 import { recordRegistrationAnalytics } from "../../../../lib/analytics/registration-server";
 
 export const dynamic = "force-dynamic";
@@ -25,14 +30,34 @@ export async function GET(_request: Request, context: Context) {
     const event = await publishedRecord("events", String(id));
     if (!event) throw new RegistrationError("notFound", 404);
     const user = await getCurrentUser();
+    const invitations = user
+      ? await getDb()
+          .select({ team: eventTeams, invitation: eventInvitations })
+          .from(eventInvitations)
+          .innerJoin(eventTeams, eq(eventTeams.id, eventInvitations.teamId))
+          .where(
+            and(
+              eq(eventInvitations.eventKey, id),
+              eq(eventInvitations.email, user.email.toLowerCase()),
+              inArray(eventTeams.status, ["pending", "confirmed"]),
+            ),
+          )
+      : [];
+    const ownEntry = invitations[0]?.team;
     return Response.json(
       {
         ...publicRegistrationRows(await eventRegistrationRows(id), user?.id),
+        application: ownEntry
+          ? { id: ownEntry.id, name: ownEntry.name, status: ownEntry.status }
+          : null,
         viewer: user
           ? {
               id: user.id,
               publicId: user.publicId,
               nickname: user.nickname,
+              firstName: user.firstName,
+              lastName: user.lastName,
+              email: user.email,
               profileReady: Boolean(user.firstName && user.lastName && user.nickname),
             }
           : null,
@@ -51,15 +76,10 @@ export async function POST(request: Request, context: Context) {
     const id = await eventId(context);
     const user = await getCurrentUser();
     if (!user) throw new RegistrationError("login", 401);
-    const raw = new TextDecoder().decode(await readRequestBytes(request, 8192));
-    if (raw.length > 8192) throw new RegistrationError("invalid", 413);
-    let body: unknown;
-    try {
-      body = JSON.parse(raw);
-    } catch {
-      throw new RegistrationError("invalid");
-    }
-    const result = await submitRegistration(id, user, registrationInput(body));
+    const blocked = (await limitApiRequest(request)) || (await consume("api", "email", user.email));
+    if (blocked) return blocked;
+    const body = await readJsonBody(request, 32768);
+    const result = await submitTeamRegistration(id, user, teamRegistrationInput(body));
     await recordRegistrationAnalytics(request, id);
     return Response.json(result, {
       headers: { "Cache-Control": "no-store" },

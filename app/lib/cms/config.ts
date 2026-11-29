@@ -136,9 +136,9 @@ export const collections: Record<string, { label: string; fields: Field[] }> = {
         key: "registrationMode",
         required: true,
         label: "Формат реєстрації",
-        options: ["both", "solo", "team"],
-        optionLabels: { both: "Соло та команди", solo: "Лише соло", team: "Лише команди" },
-        defaultValue: "both",
+        options: ["team"],
+        optionLabels: { team: "Команда: 5 основних + до 2 запасних" },
+        defaultValue: "team",
       },
       {
         key: "participantCount",

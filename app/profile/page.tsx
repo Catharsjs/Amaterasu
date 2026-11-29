@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export default async function ProfilePage({
   searchParams,
 }: {
-  searchParams: Promise<{ preview?: string }>;
+  searchParams: Promise<{ preview?: string; tab?: string }>;
 }) {
   const query = await searchParams;
   if (
@@ -17,6 +17,7 @@ export default async function ProfilePage({
     return (
       <ProfileClient
         preview
+        initialTab={query.tab}
         identity={{
           id: 0,
           publicId: "",
@@ -35,6 +36,7 @@ export default async function ProfilePage({
   const { id, publicId, email, displayName, firstName, lastName, nickname, avatarKey, role } = user;
   return (
     <ProfileClient
+      initialTab={query.tab}
       identity={{
         id,
         publicId,

@@ -368,6 +368,7 @@ function load(file) {
       require: localRequire,
       structuredClone,
       crypto: { randomUUID },
+      navigator: { doNotTrack: "1" },
       window: {
         addEventListener: (name, listener) => eventListeners.set(name, listener),
         removeEventListener: (name, listener) => {
@@ -3311,6 +3312,25 @@ assert.equal(
   )[0].props.onChange({ target: { value: "Edited" } });
   profileTree = renderProfile();
   assert.equal(profileSubmit(profileTree).props.disabled, false);
+  const profileTabButtons = all(
+    all(profileTree, (node) => node.props.className === "profile-tabs")[0],
+    (node) => node.type === "button",
+  );
+  assert.equal(profileTabButtons.length, 5);
+  profileTabButtons[1].props.onClick();
+  profileTree = renderProfile();
+  assert.equal(
+    all(profileTree, (node) => node.props.className === "profile-fields-four")[0].props.hidden,
+    true,
+  );
+  assert.equal(
+    all(profileTree, (node) =>
+      String(node.props.className || "").includes("profile-integrations-section"),
+    )[0].props.hidden,
+    false,
+  );
+  profileTabButtons[0].props.onClick();
+  profileTree = renderProfile();
   interfaceLanguage = "en";
   profileTree = renderProfile();
   assert.equal(profileReads, 1);
@@ -5159,6 +5179,158 @@ assert.equal(
     "Failed storage removes the temporary file",
   );
   console.log("PASS: full 49 MiB video reaches media storage without truncation.");
+  {
+    const Registration = load("app/events/event-registration-client.tsx").default;
+    const { RegistrationFields } = load("app/events/registration-fields.tsx");
+    const { TeamPanels } = load("app/profile/team-panels.tsx");
+    interfaceLanguage = "uk";
+    const roster = Array.from({ length: 5 }, (_, index) => ({
+      firstName: "Anna",
+      nickname: `Player${index}`,
+      lastName: "Maria",
+      email: `player${index}@example.test`,
+      discord: `player${index}`,
+      telegram: `@player${index}`,
+      photoUrl: "",
+    }));
+    const record = {
+      id: 23,
+      kind: "events",
+      data: {
+        name: "Cup",
+        eventType: "tournament",
+        discipline: "dota2",
+        status: "registration",
+        dateMode: "soon",
+      },
+    };
+    state = [
+      {
+        solo: [],
+        teams: [],
+        mine: null,
+        viewer: { email: roster[0].email, nickname: roster[0].nickname },
+      },
+      [],
+      undefined,
+      "Team Alpha",
+      "",
+      roster,
+      true,
+      false,
+      0,
+      "",
+      false,
+      Date.now(),
+    ];
+    const renderRegistration = () => {
+      cursor = 0;
+      return Registration({ id: 23, initialRecord: record });
+    };
+    let registrationTree = renderRegistration();
+    assert.equal(all(registrationTree, (node) => node.type === RegistrationFields).length, 5);
+    assert.ok(text(registrationTree).includes("2. Капітан"));
+    all(
+      registrationTree,
+      (node) => node.type === "button" && text(node).includes("Додати запасного"),
+    )[0].props.onClick();
+    registrationTree = renderRegistration();
+    assert.equal(all(registrationTree, (node) => node.type === RegistrationFields).length, 6);
+    all(
+      registrationTree,
+      (node) => node.type === "button" && text(node).includes("Додати запасного"),
+    )[0].props.onClick();
+    registrationTree = renderRegistration();
+    assert.equal(all(registrationTree, (node) => node.type === RegistrationFields).length, 7);
+    assert.equal(
+      all(
+        registrationTree,
+        (node) => node.type === "button" && text(node).includes("Додати запасного"),
+      ).length,
+      0,
+    );
+    const playerFields = all(registrationTree, (node) => node.type === RegistrationFields);
+    assert.equal(playerFields[0].props.emailLocked, true);
+    playerFields[1].props.onChange({ discord: "changed-contact" });
+    assert.equal(
+      state[5][1].firstName,
+      "Anna",
+      "Partial contact/photo changes preserve other fields",
+    );
+    all(
+      registrationTree,
+      (node) => node.type === "button" && text(node).includes("Прибрати запасного"),
+    )[1].props.onClick();
+    registrationTree = renderRegistration();
+    all(
+      registrationTree,
+      (node) => node.type === "button" && text(node).includes("Прибрати запасного"),
+    )[0].props.onClick();
+    registrationTree = renderRegistration();
+    const submissions = [];
+    testFetch = async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ ok: true, status: "pending" }) };
+    };
+    const submitRegistration = all(registrationTree, (node) => node.type === "form")[0].props
+      .onSubmit;
+    await Promise.all([
+      submitRegistration({ preventDefault() {} }),
+      submitRegistration({ preventDefault() {} }),
+    ]);
+    assert.equal(submissions.length, 1);
+    assert.equal(submissions[0].action, "team");
+    assert.equal(submissions[0].players.length, 5);
+    assert.ok(text(renderRegistration()).includes("Команда очікує підтвердження"));
+    state = [];
+    cursor = 0;
+    const fields = RegistrationFields({
+      player: roster[0],
+      onChange() {},
+      emailLocked: true,
+      en: false,
+      onBusy() {},
+    });
+    assert.deepEqual(
+      all(fields, (node) => node.type === "input").map((node) => node.props.value),
+      ["Anna", "Player0", "Maria", "player0@example.test", "player0", "@player0"],
+    );
+    assert.ok(all(fields, (node) => node.type === "input").every((node) => node.props.required));
+    const invitation = {
+      id: 123,
+      teamName: "Team Alpha",
+      eventKey: 23,
+      eventName: "Cup",
+      player: roster[1],
+      status: "pending",
+      teamStatus: "pending",
+      open: true,
+    };
+    state = [{ teams: [], requests: [invitation] }, "", false, {}, 0];
+    const renderRequests = () => {
+      cursor = 0;
+      return TeamPanels({ tab: "requests", en: false, onPending() {} });
+    };
+    let requestTree = renderRequests();
+    assert.equal(
+      all(requestTree, (node) => node.type === "button" && text(node) === "Прийняти запрошення")[0]
+        .props.disabled,
+      true,
+    );
+    all(
+      requestTree,
+      (node) => node.type === "input" && node.props.type === "checkbox",
+    )[0].props.onChange({ target: { checked: true } });
+    requestTree = renderRequests();
+    assert.equal(
+      all(requestTree, (node) => node.type === "button" && text(node) === "Прийняти запрошення")[0]
+        .props.disabled,
+      false,
+    );
+    console.log(
+      "PASS: registration field order, captain email lock, 5+2 lineup controls, stable edits, duplicate-submit guard, pending status and invitation consent.",
+    );
+  }
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

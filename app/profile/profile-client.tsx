@@ -6,6 +6,7 @@ import type { AuthUser } from "../lib/auth";
 import { useLanguage } from "../use-language";
 import { SiteFooter, SiteHeaderPreview } from "../site-chrome";
 import { DeleteAccount } from "./delete-account";
+import { TeamPanels } from "./team-panels";
 
 type Profile = {
   firstName: string;
@@ -56,9 +57,11 @@ function IntegrationIcon({ path }: { path: string }) {
 export default function ProfileClient({
   identity,
   preview = false,
+  initialTab = "profile",
 }: {
   identity: AuthUser;
   preview?: boolean;
+  initialTab?: string;
 }) {
   const { lang } = useLanguage();
   const en = lang === "en";
@@ -70,6 +73,12 @@ export default function ProfileClient({
   const [loadFailed, setLoadFailed] = useState(false);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(!preview);
+  const [tab, setTab] = useState(
+    ["profile", "integrations", "teams", "requests", "matches"].includes(initialTab)
+      ? initialTab
+      : "profile",
+  );
+  const [pendingRequests, setPendingRequests] = useState(0);
 
   useEffect(() => {
     if (preview) {
@@ -224,152 +233,198 @@ export default function ProfileClient({
       />
       <main className="account-shell profile-shell profile-shell-centered">
         <div className="profile-content-centered">
-          <form
-            id="profile-details-form"
-            className="profile-details-form"
-            onSubmit={saveProfile}
-            noValidate
-            aria-busy={busy}
-          >
-            <div className="profile-panel profile-details-panel">
-              <div className="panel-heading">
-                <div>
-                  <p className="profile-kicker">{en ? "PROFILE" : "ПРОФІЛЬ"}</p>
-                </div>
-              </div>
-              <section className="profile-hero profile-hero-centered">
-                <svg
-                  className="profile-person-icon"
-                  viewBox="0 0 32 32"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1"
-                  aria-hidden="true"
-                >
-                  <circle cx="16" cy="10" r="5" />
-                  <path d="M6 28v-3a10 10 0 0 1 20 0v3" />
-                </svg>
-                <div className="profile-title">
-                  <h1 title={fullName}>{fullName}</h1>
-                  <p className="profile-user-id">ID: {preview ? "N/A" : `#${identity.publicId}`}</p>
-                </div>
-              </section>
-              <div className="profile-fields-four">
-                <label>
-                  {en ? "First name" : "Ім’я"}
-                  <input
-                    maxLength={profileLimits.firstName}
-                    minLength={2}
-                    value={profile.firstName}
-                    onChange={(e) => editField("firstName", e.target.value)}
-                    aria-invalid={Boolean(fieldError("firstName"))}
-                    aria-describedby={
-                      fieldError("firstName") ? "profile-firstName-error" : undefined
-                    }
-                    disabled={busy || loadFailed}
-                    autoComplete="given-name"
-                  />
-                  {fieldError("firstName") && (
-                    <small className="field-error" id="profile-firstName-error">
-                      {fieldError("firstName")}
-                    </small>
-                  )}
-                </label>
-                <label>
-                  {en ? "Last name" : "Прізвище"}
-                  <input
-                    maxLength={profileLimits.lastName}
-                    minLength={2}
-                    value={profile.lastName}
-                    onChange={(e) => editField("lastName", e.target.value)}
-                    aria-invalid={Boolean(fieldError("lastName"))}
-                    aria-describedby={fieldError("lastName") ? "profile-lastName-error" : undefined}
-                    disabled={busy || loadFailed}
-                    autoComplete="family-name"
-                  />
-                  {fieldError("lastName") && (
-                    <small className="field-error" id="profile-lastName-error">
-                      {fieldError("lastName")}
-                    </small>
-                  )}
-                </label>
-                <label>
-                  {en ? "Nickname" : "Нікнейм"}
-                  <input
-                    maxLength={profileLimits.nickname}
-                    minLength={3}
-                    value={profile.nickname}
-                    onChange={(e) => editField("nickname", e.target.value)}
-                    aria-invalid={Boolean(fieldError("nickname"))}
-                    aria-describedby={fieldError("nickname") ? "profile-nickname-error" : undefined}
-                    disabled={busy || loadFailed}
-                    placeholder="Catharsis"
-                  />
-                  {fieldError("nickname") && (
-                    <small className="field-error" id="profile-nickname-error">
-                      {fieldError("nickname")}
-                    </small>
-                  )}
-                </label>
-                <label>
-                  {en ? "Email" : "Електронна пошта"}
-                  <input value={identity.email} readOnly aria-readonly="true" />
-                </label>
-              </div>
-              <section className="integrations-panel profile-integrations-section">
+          <nav className="profile-tabs" aria-label={en ? "Profile sections" : "Розділи профілю"}>
+            {[
+              ["profile", en ? "Profile" : "Профіль"],
+              ["integrations", en ? "Integrations" : "Інтеграції"],
+              ["teams", en ? "Teams" : "Команди"],
+              ["requests", en ? "Requests" : "Запити"],
+              ["matches", en ? "Match history" : "Історія матчів"],
+            ].map(([key, label]) => (
+              <button
+                type="button"
+                key={key}
+                aria-current={tab === key ? "page" : undefined}
+                onClick={() => setTab(key)}
+              >
+                {label}
+                {key === "requests" && pendingRequests > 0 ? ` (${pendingRequests})` : ""}
+              </button>
+            ))}
+          </nav>
+          <div hidden={tab !== "profile" && tab !== "integrations"}>
+            <form
+              id="profile-details-form"
+              className="profile-details-form"
+              onSubmit={saveProfile}
+              noValidate
+              aria-busy={busy}
+            >
+              <div className="profile-panel profile-details-panel">
                 <div className="panel-heading">
                   <div>
-                    <p className="profile-kicker">{en ? "ACCOUNTS" : "АКАУНТИ"}</p>
-                    <h2>{en ? "Integrations" : "Інтеграції"}</h2>
+                    <p className="profile-kicker">{en ? "PROFILE" : "ПРОФІЛЬ"}</p>
                   </div>
                 </div>
-                <div className="integration-list">
-                  {integrations.map((item) => (
-                    <article className={`integration-row integration-${item.id}`} key={item.id}>
-                      <div className="integration-icon">
-                        <IntegrationIcon path={item.iconPath} />
-                      </div>
-                      <div className="integration-copy">
-                        <h3>{item.name}</h3>
-                      </div>
-                      <button type="button" onClick={() => integrationNotice(item.name)}>
-                        {en ? "Connect" : "Підключити"}
-                        <span>↗</span>
-                      </button>
-                    </article>
-                  ))}
+                <section className="profile-hero profile-hero-centered">
+                  <svg
+                    className="profile-person-icon"
+                    viewBox="0 0 32 32"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1"
+                    aria-hidden="true"
+                  >
+                    <circle cx="16" cy="10" r="5" />
+                    <path d="M6 28v-3a10 10 0 0 1 20 0v3" />
+                  </svg>
+                  <div className="profile-title">
+                    <h1 title={fullName}>{fullName}</h1>
+                    <p className="profile-user-id">
+                      ID: {preview ? "N/A" : `#${identity.publicId}`}
+                    </p>
+                  </div>
+                </section>
+                <div className="profile-fields-four" hidden={tab !== "profile"}>
+                  <label>
+                    {en ? "First name" : "Ім’я"}
+                    <input
+                      maxLength={profileLimits.firstName}
+                      minLength={2}
+                      value={profile.firstName}
+                      onChange={(e) => editField("firstName", e.target.value)}
+                      aria-invalid={Boolean(fieldError("firstName"))}
+                      aria-describedby={
+                        fieldError("firstName") ? "profile-firstName-error" : undefined
+                      }
+                      disabled={busy || loadFailed}
+                      autoComplete="given-name"
+                    />
+                    {fieldError("firstName") && (
+                      <small className="field-error" id="profile-firstName-error">
+                        {fieldError("firstName")}
+                      </small>
+                    )}
+                  </label>
+                  <label>
+                    {en ? "Last name" : "Прізвище"}
+                    <input
+                      maxLength={profileLimits.lastName}
+                      minLength={2}
+                      value={profile.lastName}
+                      onChange={(e) => editField("lastName", e.target.value)}
+                      aria-invalid={Boolean(fieldError("lastName"))}
+                      aria-describedby={
+                        fieldError("lastName") ? "profile-lastName-error" : undefined
+                      }
+                      disabled={busy || loadFailed}
+                      autoComplete="family-name"
+                    />
+                    {fieldError("lastName") && (
+                      <small className="field-error" id="profile-lastName-error">
+                        {fieldError("lastName")}
+                      </small>
+                    )}
+                  </label>
+                  <label>
+                    {en ? "Nickname" : "Нікнейм"}
+                    <input
+                      maxLength={profileLimits.nickname}
+                      minLength={3}
+                      value={profile.nickname}
+                      onChange={(e) => editField("nickname", e.target.value)}
+                      aria-invalid={Boolean(fieldError("nickname"))}
+                      aria-describedby={
+                        fieldError("nickname") ? "profile-nickname-error" : undefined
+                      }
+                      disabled={busy || loadFailed}
+                      placeholder="Catharsis"
+                    />
+                    {fieldError("nickname") && (
+                      <small className="field-error" id="profile-nickname-error">
+                        {fieldError("nickname")}
+                      </small>
+                    )}
+                  </label>
+                  <label>
+                    {en ? "Email" : "Електронна пошта"}
+                    <input value={identity.email} readOnly aria-readonly="true" />
+                  </label>
                 </div>
-              </section>
+                <section
+                  className="integrations-panel profile-integrations-section"
+                  hidden={tab !== "integrations"}
+                >
+                  <div className="panel-heading">
+                    <div>
+                      <p className="profile-kicker">{en ? "ACCOUNTS" : "АКАУНТИ"}</p>
+                      <h2>{en ? "Integrations" : "Інтеграції"}</h2>
+                    </div>
+                  </div>
+                  <div className="integration-list">
+                    {integrations.map((item) => (
+                      <article className={`integration-row integration-${item.id}`} key={item.id}>
+                        <div className="integration-icon">
+                          <IntegrationIcon path={item.iconPath} />
+                        </div>
+                        <div className="integration-copy">
+                          <h3>{item.name}</h3>
+                        </div>
+                        <button type="button" onClick={() => integrationNotice(item.name)}>
+                          {en ? "Connect" : "Підключити"}
+                          <span>↗</span>
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              </div>
+            </form>
+            <div className="profile-details-actions" hidden={tab !== "profile"}>
+              <DeleteAccount
+                email={identity.email}
+                en={en}
+                disabled={preview || busy || loadFailed}
+              />
+              <button
+                className="account-primary"
+                type="submit"
+                form="profile-details-form"
+                disabled={busy || loadFailed || !changed}
+              >
+                {busy ? (en ? "Saving…" : "Збереження…") : en ? "Save changes" : "Зберегти зміни"}
+                <span>↗</span>
+              </button>
             </div>
-          </form>
-          <div className="profile-details-actions">
-            <DeleteAccount
-              email={identity.email}
-              en={en}
-              disabled={preview || busy || loadFailed}
-            />
-            <button
-              className="account-primary"
-              type="submit"
-              form="profile-details-form"
-              disabled={busy || loadFailed || !changed}
-            >
-              {busy ? (en ? "Saving…" : "Збереження…") : en ? "Save changes" : "Зберегти зміни"}
-              <span>↗</span>
-            </button>
-          </div>
 
-          {loadFailed && (
-            <p className="form-notice profile-notice" role="alert">
-              {en
-                ? "Could not load the profile. Reload the page to try again."
-                : "Не вдалося завантажити профіль. Оновіть сторінку, щоб спробувати ще раз."}
-            </p>
-          )}
-          {notice && (
-            <p className="form-notice profile-notice" role="status">
-              {notice}
-            </p>
+            {loadFailed && (
+              <p className="form-notice profile-notice" role="alert">
+                {en
+                  ? "Could not load the profile. Reload the page to try again."
+                  : "Не вдалося завантажити профіль. Оновіть сторінку, щоб спробувати ще раз."}
+              </p>
+            )}
+            {notice && (
+              <p className="form-notice profile-notice" role="status">
+                {notice}
+              </p>
+            )}
+          </div>
+          <div hidden={tab !== "teams" && tab !== "requests"}>
+            <TeamPanels
+              tab={tab === "requests" ? "requests" : "teams"}
+              en={en}
+              preview={preview}
+              onPending={setPendingRequests}
+            />
+          </div>
+          {tab === "matches" && (
+            <section className="profile-team-panel">
+              <h2>{en ? "Match history" : "Історія матчів"}</h2>
+              <div className="profile-tab-empty">
+                <p>{en ? "No matches yet." : "Матчів поки немає."}</p>
+              </div>
+            </section>
           )}
         </div>
       </main>

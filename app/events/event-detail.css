@@ -610,6 +610,123 @@
 .event-registration-page {
   min-height: 80svh;
 }
+.registration-intro {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.8;
+  margin-bottom: 28px;
+}
+.event-teams-grid img {
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.registration-team-heading {
+  padding: 24px;
+  border: 1px solid var(--line);
+  margin-bottom: 24px;
+}
+.registration-team-heading h2 {
+  margin-bottom: 24px;
+  font-size: 22px;
+}
+.registration-roster {
+  display: grid;
+  gap: 16px;
+}
+.registration-player-card {
+  border: 1px solid var(--line);
+  background: #100909;
+}
+.registration-player-card summary {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 20px 24px;
+  cursor: pointer;
+}
+.registration-player-card summary::after {
+  content: "+";
+  color: var(--red);
+}
+.registration-player-card[open] summary::after {
+  content: "−";
+}
+.registration-player-card summary small {
+  margin-left: auto;
+}
+.registration-player-body {
+  padding: 24px;
+  border-top: 1px solid var(--line);
+}
+.registration-player-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
+}
+.registration-image-field {
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+  margin-block: 0 20px;
+}
+.registration-image-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.registration-image-row img {
+  object-fit: contain;
+}
+.event-registration-form .registration-file-button {
+  display: inline-flex;
+  padding: 12px 16px;
+  margin: 0;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.registration-file-button input {
+  position: absolute;
+  width: 1px !important;
+  height: 1px;
+  padding: 0 !important;
+  opacity: 0;
+}
+.registration-file-button:focus-within {
+  outline: 1px solid var(--red);
+}
+.registration-image-row button {
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--white);
+}
+.registration-add-reserve {
+  margin-top: 20px;
+}
+.event-registration-form .primary-btn {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.6;
+  text-align: center;
+}
+.event-registration-form select {
+  width: 100%;
+  padding: 14px;
+  background: #100909;
+  color: var(--white);
+  border: 1px solid var(--line);
+}
+@media (max-width: 600px) {
+  .registration-player-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .registration-player-body,
+  .registration-team-heading {
+    padding: 16px;
+  }
+}
 .event-registration-form,
 .event-registration-success {
   max-width: 760px;
