@@ -224,7 +224,13 @@ export default function ProfileClient({
       />
       <main className="account-shell profile-shell profile-shell-centered">
         <div className="profile-content-centered">
-          <form className="profile-details-form" onSubmit={saveProfile} noValidate aria-busy={busy}>
+          <form
+            id="profile-details-form"
+            className="profile-details-form"
+            onSubmit={saveProfile}
+            noValidate
+            aria-busy={busy}
+          >
             <div className="profile-panel profile-details-panel">
               <div className="panel-heading">
                 <div>
@@ -335,18 +341,23 @@ export default function ProfileClient({
                 </div>
               </section>
             </div>
-            <div className="profile-details-actions">
-              <button
-                className="account-primary"
-                type="submit"
-                disabled={busy || loadFailed || !changed}
-              >
-                {busy ? (en ? "Saving…" : "Збереження…") : en ? "Save changes" : "Зберегти зміни"}
-                <span>↗</span>
-              </button>
-            </div>
           </form>
-          <DeleteAccount email={identity.email} en={en} disabled={preview || busy || loadFailed} />
+          <div className="profile-details-actions">
+            <DeleteAccount
+              email={identity.email}
+              en={en}
+              disabled={preview || busy || loadFailed}
+            />
+            <button
+              className="account-primary"
+              type="submit"
+              form="profile-details-form"
+              disabled={busy || loadFailed || !changed}
+            >
+              {busy ? (en ? "Saving…" : "Збереження…") : en ? "Save changes" : "Зберегти зміни"}
+              <span>↗</span>
+            </button>
+          </div>
 
           {loadFailed && (
             <p className="form-notice profile-notice" role="alert">

@@ -5135,7 +5135,9 @@ footer#footer > p {
 }
 .profile-details-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 12px;
   margin-top: 24px;
 }
 .profile-details-actions .account-primary {
@@ -5146,7 +5148,6 @@ footer#footer > p {
 .profile-delete-actions {
   display: flex;
   justify-content: flex-end;
-  margin-top: 12px;
 }
 .profile-delete-button,
 .profile-delete-dialog button {
@@ -5211,7 +5212,7 @@ footer#footer > p {
 .profile-delete-dialog-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 12px;
   margin-top: 24px;
 }
