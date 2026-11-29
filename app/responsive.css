@@ -945,6 +945,20 @@ main:not(.cms) :where(.primary-btn, .text-btn, .account-primary, .article-back, 
   letter-spacing: 0.13em;
   text-transform: uppercase;
 }
+.account-shell .auth-field input {
+  color-scheme: dark;
+}
+.account-shell .auth-field input:is(:autofill, :-webkit-autofill) {
+  color: #f3eeee;
+  -webkit-text-fill-color: #f3eeee;
+  caret-color: #f3eeee;
+  box-shadow: inset 0 0 0 1000px #080505;
+}
+.account-shell .auth-field input:is(:autofill, :-webkit-autofill):focus {
+  box-shadow:
+    inset 0 0 0 1000px #080505,
+    0 0 0 2px rgba(204, 0, 0, 0.08);
+}
 .auth-input-wrap {
   position: relative;
   min-width: 0;
@@ -1063,8 +1077,11 @@ main:not(.cms) :where(.primary-btn, .text-btn, .account-primary, .article-back, 
   gap: 4px;
 }
 .auth-password-meter i {
-  height: 3px;
+  display: block;
+  min-width: 0;
+  height: 4px;
   background: #302727;
+  transition: background-color 0.15s ease;
 }
 .auth-password-meter i[data-filled="true"] {
   background: #c79139;

@@ -22,7 +22,7 @@ const env = {
 const cookieJar = new Map(),
   cache = new Map(),
   cookieOptions = [];
-const password = "a unique long test passphrase 4938!";
+const password = "A unique long test passphrase 4938!";
 class TestDate extends Date {
   constructor(...args) {
     super(...(args.length ? args : [clock]));
@@ -176,6 +176,8 @@ async function main() {
     assert.throws(() => mfa.decryptMfaSecret(encrypted.slice(0, -4) + "AAAA", 1));
     const policy = load("app/lib/password-policy.ts");
     await policy.assertNewPassword(password);
+    await policy.assertNewPassword("Abc1234!");
+    await assert.rejects(policy.assertNewPassword("Abc123!"), /8–64/);
     breachMode = "breached";
     await assert.rejects(policy.assertNewPassword(password), /витоках/);
     breachMode = "offline";

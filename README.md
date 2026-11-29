@@ -224,7 +224,7 @@ Apply database migrations before testing real registrations (`npm.cmd run db:mig
 
 ## Accounts, migrations and audit retention
 
-`/login` and `/register` are separate routes. Successful login and email verification default to the home page; an explicit safe `returnTo` still takes precedence. New passwords and password changes use versioned scrypt hashes; login also accepts legacy bcrypt hashes. New passwords require 15-64 Unicode code points, reject common/repeated values and pass a k-anonymous Pwned Passwords check. Existing hashes remain usable for login. Spaces and Unicode are supported without trimming or truncating the password.
+`/login` and `/register` are separate routes. Successful login and email verification default to the home page; an explicit safe `returnTo` still takes precedence. New passwords and password changes use versioned scrypt hashes; login also accepts legacy bcrypt hashes. New passwords require 8-64 Unicode code points, at least one uppercase letter and one special character, reject common/repeated values and pass a k-anonymous Pwned Passwords check. Existing hashes remain usable for login. Spaces and Unicode are supported without trimming or truncating the password.
 
 First and last names have a 30-character maximum; nicknames have a 24-character maximum. Nicknames are unique ignoring case and surrounding spaces; legacy empty nicknames remain supported. Migration `0005` stops if duplicate nicknames exist. Resolve those accounts explicitly before retrying the migration.
 

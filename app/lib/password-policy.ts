@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
-import { validPassword } from "./auth-validation";
+import { passwordLimits, validPassword } from "./auth-validation";
 import { readRequestBytes, RequestBodyError } from "./request-body";
 
 export async function assertNewPassword(password: string) {
   if (!validPassword(password))
-    throw new RequestBodyError(400, "Пароль має містити 15–64 символи та не бути поширеним.");
+    throw new RequestBodyError(
+      400,
+      `Пароль має містити ${passwordLimits.min}–${passwordLimits.max} символи, велику літеру та спеціальний символ і не бути поширеним.`,
+    );
   // k-anonymity: send only the first five SHA-1 hex characters, never the password.
   const hash = createHash("sha1").update(password).digest("hex").toUpperCase();
   const response = await fetch(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`, {

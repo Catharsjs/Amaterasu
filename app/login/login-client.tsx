@@ -1,7 +1,8 @@
 "use client";
 import {
   validPassword,
-  passwordTypes,
+  passwordRequirements,
+  passwordStrength,
   passwordLimits,
   profileLimits,
   namePattern,
@@ -61,6 +62,7 @@ export default function LoginClient({
   // A ref blocks duplicate submissions before React commits the busy state.
   const requesting = useRef(false);
   const [serverFields, setServerFields] = useState<Record<string, string>>({});
+  const [registrationAttempted, setRegistrationAttempted] = useState(false);
   const alternatePath = authMode === "login" ? "/register" : "/login";
   const alternateHref =
     returnTo === "/" ? alternatePath : `${alternatePath}?returnTo=${encodeURIComponent(returnTo)}`;
@@ -77,12 +79,26 @@ export default function LoginClient({
     setServerFields((current) => ({ ...current, [field]: "" }));
   }
 
+  const requirements = passwordRequirements(form.password);
+  const compositionError =
+    !requirements.uppercase && !requirements.symbol
+      ? t.passwordComposition
+      : !requirements.uppercase
+        ? t.passwordUppercase
+        : !requirements.symbol
+          ? t.passwordSymbol
+          : "";
   const errors = {
     firstName: namePattern.test(normalizeName(form.firstName)) ? "" : t.errors.firstName,
     lastName: namePattern.test(normalizeName(form.lastName)) ? "" : t.errors.lastName,
     nickname: nicknamePattern.test(form.nickname.trim()) ? "" : t.errors.nickname,
     email: emailPattern.test(form.email.trim()) ? "" : t.errors.email,
-    password: validPassword(form.password) ? "" : t.errors.password,
+    password:
+      Array.from(form.password).length < passwordLimits.min
+        ? t.passwordTooShort
+        : Array.from(form.password).length > passwordLimits.max
+          ? t.passwordLength
+          : compositionError || (validPassword(form.password) ? "" : t.errors.password),
     confirmPassword:
       form.confirmPassword === form.password && form.confirmPassword ? "" : t.errors.confirm,
   };
@@ -141,6 +157,7 @@ export default function LoginClient({
 
   async function submitRegistration(event: FormEvent) {
     event.preventDefault();
+    setRegistrationAttempted(true);
     if (!registrationValid) {
       setNotice(lang === "uk" ? "Перевірте всі поля форми." : "Check every form field.");
       return;
@@ -538,8 +555,17 @@ export default function LoginClient({
                     name="password"
                     label={t.createPassword}
                     type="password"
+                    minLength={passwordLimits.min}
                     value={form.password}
-                    error={serverFields.password || (form.password ? errors.password : "")}
+                    error={
+                      serverFields.password ||
+                      (registrationAttempted ||
+                      (form.password &&
+                        (Array.from(form.password).length < passwordLimits.min ||
+                          Array.from(form.password).length > passwordLimits.max))
+                        ? errors.password
+                        : "")
+                    }
                     autoComplete="new-password"
                     onChange={(value) => updateRegistration("password", value)}
                   />
@@ -558,11 +584,7 @@ export default function LoginClient({
                   />
                 </div>
                 <PasswordFeedback value={form.password} lang={lang} />
-                <button
-                  className="registration-submit"
-                  type="submit"
-                  disabled={busy || !registrationValid}
-                >
+                <button className="registration-submit" type="submit" disabled={busy}>
                   {busy ? t.working : t.create}
                 </button>
               </form>
@@ -586,20 +608,23 @@ export default function LoginClient({
 
 function PasswordFeedback({ value, lang }: { value: string; lang: Lang }) {
   const t = authCopy[lang],
-    types = passwordTypes(value),
     length = Array.from(value).length;
   const lengthValid = length >= passwordLimits.min && length <= passwordLimits.max;
-  const level = value && lengthValid ? types : 0;
-  const message = !lengthValid
-    ? t.passwordLength
-    : !validPassword(value)
-      ? t.passwordLevels[0]
-      : t.passwordLevels[Math.max(1, types - 1)];
+  const level = passwordStrength(value);
+  const message = !lengthValid ? t.passwordLength : t.passwordLevels[level];
   return (
     <div className="auth-password-feedback" data-level={level}>
-      <div className="auth-password-meter" aria-hidden="true">
+      <div
+        className="auth-password-meter"
+        role="meter"
+        aria-label={t.passwordStrengthLabel}
+        aria-valuemin={0}
+        aria-valuemax={4}
+        aria-valuenow={level}
+        aria-valuetext={message}
+      >
         {[1, 2, 3, 4].map((segment) => (
-          <i key={segment} data-filled={segment <= level} />
+          <i key={segment} data-filled={segment <= level} aria-hidden="true" />
         ))}
       </div>
       {value && (

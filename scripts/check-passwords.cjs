@@ -22,16 +22,18 @@ function load(file) {
   return testModule.exports;
 }
 async function main() {
-  const { validPassword, passwordTypes } = load("app/lib/auth-validation.ts");
+  const { validPassword, passwordTypes, passwordStrength } = load("app/lib/auth-validation.ts");
   const { hashPassword, verifyPassword } = load("app/lib/password.ts");
   for (let code = 32; code <= 126; code++)
-    assert.equal(validPassword("Aa1234567890123" + String.fromCharCode(code)), true);
+    assert.equal(validPassword("Aa123456789012!" + String.fromCharCode(code)), true);
   const passwords = [
-    "a".repeat(63) + "1",
-    "\u754c".repeat(63) + "1",
-    "\u{1f600}".repeat(63) + "A",
-    "  a memorable password with spaces  ",
-    "a memorable phrase with spaces",
+    "Abc1234!",
+    "shortPass123!",
+    "a".repeat(62) + "A!",
+    "\u754c".repeat(62) + "A!",
+    "\u{1f600}".repeat(62) + "A!",
+    "  A memorable password with spaces!  ",
+    "A memorable phrase with spaces!",
   ];
   for (const password of passwords) {
     assert.equal(validPassword(password), true);
@@ -45,21 +47,23 @@ async function main() {
       "Every character, including those beyond byte 72, must matter",
     );
   }
-  const password = "\u754c".repeat(59) + "last1";
+  const password = "\u754c".repeat(59) + "Las1!";
   const first = await hashPassword(password),
     second = await hashPassword(password);
   assert.notEqual(first, second, "Each hash needs a fresh salt");
-  assert.equal(await verifyPassword("\u754c".repeat(59) + "last2", first), false);
-  const spaced = await hashPassword("  remember this phrase  ");
-  assert.equal(await verifyPassword("remember this phrase", spaced), false);
+  assert.equal(await verifyPassword("\u754c".repeat(59) + "Las2!", first), false);
+  const spaced = await hashPassword("  Remember this phrase!  ");
+  assert.equal(await verifyPassword("Remember this phrase!", spaced), false);
   for (const invalid of [
     "Password123456789!",
-    "shortPass123!",
     "Aa12345",
-    "a".repeat(64),
-    "12345678",
     "ABCDEFGH",
     "!@#$%^&*",
+    "lowercase!123",
+    "Uppercase123",
+    "Uppercase 123",
+    "a".repeat(64),
+    "12345678",
     "a".repeat(64) + "1",
     "\u{1f600}".repeat(64) + "A",
     "a".repeat(10) + "\ud800",
@@ -79,8 +83,16 @@ async function main() {
     ["Abc1234!", 4],
   ])
     assert.equal(passwordTypes(password), types);
+  for (const [value, level] of [
+    ["", 0],
+    ["abc", 1],
+    ["Abc1234!", 2],
+    ["LongerAbc123!", 3],
+    ["LongerUniquePassphrase123!", 4],
+  ])
+    assert.equal(passwordStrength(value), level);
   console.log(
-    "PASS: 15-64 characters, common-password rejection, strength meter, Unicode, spaces, no truncation, legacy bcrypt.",
+    "PASS: 8-64 characters, common-password rejection, strength meter, Unicode, spaces, no truncation, legacy bcrypt.",
   );
 }
 main().catch((error) => {

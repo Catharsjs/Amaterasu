@@ -3619,6 +3619,58 @@ assert.equal(
   authTree = renderAuth();
   assert.equal(authFields(authTree).length, 6);
   assert.equal(authFields(authTree)[0].props.value, "Anna");
+  authFields(authTree)[4].props.onChange("Abc123!");
+  authTree = renderAuth();
+  assert.equal(authFields(authTree)[4].props.minLength, 8);
+  assert.equal(
+    authFields(authTree)[4].props.error,
+    "Пароль має містити щонайменше 8 символів.",
+    "A short password immediately shows a specific error beneath its field",
+  );
+  authFields(authTree)[4].props.onChange("Abc1234!");
+  authTree = renderAuth();
+  assert.equal(
+    authFields(authTree)[4].props.error,
+    "",
+    "The length error clears immediately at eight characters",
+  );
+  authFields(authTree)[4].props.onChange("lowercase!123");
+  authTree = renderAuth();
+  assert.equal(
+    authFields(authTree)[4].props.error,
+    "",
+    "Composition hints wait for a registration attempt",
+  );
+  assert.equal(
+    all(authTree, (node) => node.type === "button" && node.props.type === "submit")[0].props
+      .disabled,
+    false,
+  );
+  await all(authTree, (node) => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  authTree = renderAuth();
+  assert.equal(authFields(authTree)[4].props.error, "Додайте хоча б одну велику літеру.");
+  authFields(authTree)[4].props.onChange("Uppercase123");
+  authTree = renderAuth();
+  assert.ok(authFields(authTree)[4].props.error.includes("спеціальний символ"));
+  authFields(authTree)[4].props.onChange("lowercase123");
+  authTree = renderAuth();
+  assert.ok(authFields(authTree)[4].props.error.includes("велику літеру та спеціальний символ"));
+  for (const [value, level] of [
+    ["a", 1],
+    ["Abc1234!", 2],
+    ["LongerAbc123!", 3],
+    ["LongerUniquePassphrase123!", 4],
+  ]) {
+    authFields(authTree)[4].props.onChange(value);
+    authTree = renderAuth();
+    const component = all(authTree, (node) => node.type?.name === "PasswordFeedback")[0];
+    const feedback = component.type(component.props);
+    assert.equal(feedback.props["data-level"], level);
+    assert.equal(
+      all(feedback, (node) => node.type === "i" && node.props["data-filled"]).length,
+      level,
+    );
+  }
   [
     "Anna",
     "Maria",
