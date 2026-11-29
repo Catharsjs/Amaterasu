@@ -13,13 +13,14 @@ import {
 } from "../lib/events/registration-model";
 import {
   emptyRegistrationPlayer,
+  registrationPlayerHasData,
   teamRegistrationInput,
 } from "../lib/events/team-registration-model";
 import type { PublicEventRegistrations } from "../lib/events/registration-types";
 import type { ProfileTeamData } from "../profile/team-panels";
 import { RegistrationFields, RegistrationImage } from "./registration-fields";
 import { eventConditions } from "./event-detail-model";
-import { FormattedText } from "../lib/cms/content-views";
+import { ParticipationRequirements } from "./participation-requirements";
 import { analyticsVisitor } from "../lib/analytics/client";
 import "./event-detail.css";
 
@@ -68,7 +69,7 @@ export default function EventRegistrationClient({
           setPlayers((current) =>
             current.length
               ? current
-              : Array.from({ length: team ? 5 : 1 }, (_, index) => ({
+              : Array.from({ length: team ? 7 : 1 }, (_, index) => ({
                   ...emptyRegistrationPlayer(),
                   ...(index === 0
                     ? {
@@ -112,7 +113,7 @@ export default function EventRegistrationClient({
       teamName: name,
       logoUrl: logo,
       sourceTeamId,
-      players,
+      players: players.filter((player, index) => index < 5 || registrationPlayerHasData(player)),
       acceptedRules: accepted,
     };
     try {
@@ -164,10 +165,14 @@ export default function EventRegistrationClient({
         <BackLink className="event-back" fallback={`/events/${id}`} />
         <header className="event-detail-heading">
           <p className="kicker">AMATERASU / REGISTRATION</p>
-          <h1>{en ? "Registration" : "Реєстрація"}</h1>
-          <p>
-            {String(initialRecord?.data[en ? "nameEn" : "name"] || initialRecord?.data.name || "")}
-          </p>
+          <h1>
+            {en ? "Registration for " : "Реєстрація на "}
+            {String(
+              initialRecord?.data[en ? "nameEn" : "name"] ||
+                initialRecord?.data.name ||
+                (en ? "the event" : "подію"),
+            )}
+          </h1>
         </header>
         {error && (
           <p className="event-form-notice" role="alert">
@@ -224,15 +229,6 @@ export default function EventRegistrationClient({
               if (details) details.open = true;
             }}
           >
-            <p className="registration-intro">
-              {team
-                ? en
-                  ? "5 starters, including you as captain. Add up to 2 reserves. Other players confirm their invitations in their profiles."
-                  : "5 основних гравців, включно з вами як капітаном. Можна додати до 2 запасних. Інші гравці підтверджують запрошення у своїх профілях."
-                : en
-                  ? "Register individually. Contact details are visible only to the organisers."
-                  : "Індивідуальна реєстрація. Контактні дані доступні лише організаторам."}
-            </p>
             <fieldset disabled={busy}>
               {team && (
                 <section className="registration-team-heading">
@@ -252,9 +248,12 @@ export default function EventRegistrationClient({
                           setLogo(selected?.logoUrl || "");
                           if (selected)
                             setPlayers(
-                              selected.roster.map((player, index) =>
-                                index === 0 ? { ...player, email: data.viewer!.email } : player,
-                              ),
+                              Array.from({ length: 7 }, (_, index) => {
+                                const player = selected.roster[index] || emptyRegistrationPlayer();
+                                return index === 0
+                                  ? { ...player, email: data.viewer!.email }
+                                  : player;
+                              }),
                             );
                         }}
                       >
@@ -278,6 +277,7 @@ export default function EventRegistrationClient({
                     />
                   </label>
                   <RegistrationImage
+                    preset="logo"
                     label={en ? "Team logo" : "Лого команди"}
                     value={logo}
                     onChange={setLogo}
@@ -313,6 +313,7 @@ export default function EventRegistrationClient({
                     </summary>
                     <div className="registration-player-body">
                       <RegistrationFields
+                        required={index < 5 || registrationPlayerHasData(player)}
                         player={player}
                         emailLocked={index === 0}
                         en={en}
@@ -329,31 +330,32 @@ export default function EventRegistrationClient({
                           className="text-btn"
                           disabled={uploads > 0}
                           onClick={() =>
-                            setPlayers((current) => current.filter((_, i) => i !== index))
+                            setPlayers((current) =>
+                              current.map((row, i) =>
+                                i === index ? emptyRegistrationPlayer() : row,
+                              ),
+                            )
                           }
                         >
-                          {en ? "Remove reserve" : "Прибрати запасного"}
+                          {en ? "Clear details" : "Очистити дані"}
                         </button>
                       )}
                     </div>
                   </details>
                 ))}
               </div>
-              {team && players.length < 7 && (
-                <button
-                  className="text-btn registration-add-reserve"
-                  type="button"
-                  disabled={uploads > 0}
-                  onClick={() => setPlayers((current) => [...current, emptyRegistrationPlayer()])}
-                >
-                  + {en ? "Add reserve" : "Додати запасного"} ({players.length - 5}/2)
-                </button>
-              )}
-              {initialRecord && eventConditions(initialRecord.data, lang) && (
-                <details className="event-form-conditions">
-                  <summary>{en ? "Participation requirements" : "Умови участі"}</summary>
-                  <FormattedText text={eventConditions(initialRecord.data, lang)} />
-                </details>
+              {initialRecord && (
+                <ParticipationRequirements text={eventConditions(initialRecord.data, lang)} en={en}>
+                  {team && (
+                    <Link
+                      className="primary-btn"
+                      href={`/events/${id}/regulations`}
+                      target="_blank"
+                    >
+                      {en ? "REGULATIONS" : "РЕГЛАМЕНТ"} ↗
+                    </Link>
+                  )}
+                </ParticipationRequirements>
               )}
               <label className="event-rules-consent">
                 <input

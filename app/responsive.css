@@ -1662,23 +1662,23 @@ footer#footer > p {
     margin-bottom: 20px;
   }
   .profile-details-panel .profile-integrations-section {
-    margin-top: 24px;
-    padding-top: 24px;
+    margin-top: 0;
+    padding-top: 0;
   }
   .profile-integrations-section .integration-row {
-    grid-template-columns: 36px minmax(0, 1fr);
-    gap: 12px;
-    padding: 16px 0;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 10px 0;
   }
   .integration-row .integration-icon {
     width: 36px;
     height: 36px;
   }
   .profile-integrations-section .integration-row > button {
-    grid-column: 1/-1;
-    width: 100%;
+    grid-column: auto;
+    width: auto;
     min-height: 44px;
-    min-width: 0;
+    min-width: 104px;
   }
   .profile-details-actions .account-primary {
     max-width: 100%;

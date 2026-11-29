@@ -608,13 +608,17 @@
   border-bottom: 1px solid var(--line);
 }
 .event-registration-page {
+  max-width: 760px;
   min-height: 80svh;
 }
-.registration-intro {
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.8;
-  margin-bottom: 28px;
+.event-registration-page .event-detail-heading h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(28px, 4vw, 52px);
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  font-weight: 900;
+  overflow-wrap: anywhere;
 }
 .event-teams-grid img {
   object-fit: contain;
@@ -639,6 +643,7 @@
 }
 .registration-player-card summary {
   display: flex;
+  align-items: center;
   gap: 12px;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -670,40 +675,58 @@
   font-size: 13px;
   margin-block: 0 20px;
 }
-.registration-image-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.registration-image-row img {
-  object-fit: contain;
-}
-.event-registration-form .registration-file-button {
-  display: inline-flex;
-  padding: 12px 16px;
-  margin: 0;
+.registration-image-picker {
+  width: min(280px, 100%);
   border: 1px solid var(--line);
+}
+.registration-image-frame {
+  position: relative;
+  background-color: #100909;
+  background-image:
+    linear-gradient(#62404055 1px, transparent 1px),
+    linear-gradient(90deg, #62404055 1px, transparent 1px),
+    linear-gradient(#62404022 1px, transparent 1px),
+    linear-gradient(90deg, #62404022 1px, transparent 1px);
+  background-size:
+    80px 80px,
+    80px 80px,
+    16px 16px,
+    16px 16px;
+  background-position: center;
+}
+.registration-image-frame > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.registration-image-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  padding: 12px;
+}
+.event-registration-form .registration-image-placeholder small {
+  color: var(--red);
+}
+.registration-image-picker .registration-pick-image {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: #100909;
+  color: var(--white);
+  font-size: 11px;
   cursor: pointer;
 }
-.registration-file-button input {
-  position: absolute;
-  width: 1px !important;
-  height: 1px;
-  padding: 0 !important;
-  opacity: 0;
-}
-.registration-file-button:focus-within {
-  outline: 1px solid var(--red);
-}
-.registration-image-row button {
-  padding: 12px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--white);
-}
-.registration-add-reserve {
-  margin-top: 20px;
+.registration-image-picker .registration-pick-image:hover {
+  background: #271010;
 }
 .event-registration-form .primary-btn {
   max-width: 100%;
@@ -791,6 +814,7 @@
   align-items: flex-start;
   gap: 12px;
   line-height: 1.6;
+  margin-top: 24px;
 }
 .event-registration-form .event-rules-consent input {
   margin-top: 3px;

@@ -5487,10 +5487,38 @@ footer#footer > p {
 }
 
 .profile-details-panel .profile-integrations-section {
-  margin-top: 28px;
-  padding: 28px 0 0;
-  border-top: 1px solid var(--line);
+  margin-top: 0;
+  padding: 0;
+  border-top: 0;
   background: transparent;
+}
+.profile-integrations-section .panel-heading {
+  margin-bottom: 12px;
+}
+.profile-integrations-section .integration-row {
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  min-height: 64px;
+  gap: 14px;
+  padding: 10px 0;
+}
+.profile-integrations-section .integration-icon {
+  width: 36px;
+  height: 36px;
+}
+.profile-integrations-section .integration-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.profile-integrations-section .integration-copy h3 {
+  font-size: 14px;
+}
+.profile-integrations-section .integration-row > button {
+  grid-column: auto;
+  width: auto;
+  min-width: 120px;
+  min-height: 44px;
+  gap: 14px;
+  padding: 10px 12px;
 }
 .profile-integrations-section .integration-list {
   border-top: 0;

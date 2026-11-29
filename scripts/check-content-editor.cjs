@@ -254,7 +254,7 @@ function load(file) {
     },
   }).outputText;
   const localRequire = (name) => {
-    if (name === "./crop-source")
+    if (name.endsWith("/crop-source"))
       return {
         loadCropImage: async (source, signal) => {
           if (signal.aborted) throw new Error("Cancelled");
@@ -5215,7 +5215,18 @@ assert.equal(
       undefined,
       "Team Alpha",
       "",
-      roster,
+      [
+        ...roster,
+        ...Array.from({ length: 2 }, () => ({
+          firstName: "",
+          nickname: "",
+          lastName: "",
+          email: "",
+          discord: "",
+          telegram: "",
+          photoUrl: "",
+        })),
+      ],
       true,
       false,
       0,
@@ -5228,20 +5239,9 @@ assert.equal(
       return Registration({ id: 23, initialRecord: record });
     };
     let registrationTree = renderRegistration();
-    assert.equal(all(registrationTree, (node) => node.type === RegistrationFields).length, 5);
-    assert.ok(text(registrationTree).includes("2. Капітан"));
-    all(
-      registrationTree,
-      (node) => node.type === "button" && text(node).includes("Додати запасного"),
-    )[0].props.onClick();
-    registrationTree = renderRegistration();
-    assert.equal(all(registrationTree, (node) => node.type === RegistrationFields).length, 6);
-    all(
-      registrationTree,
-      (node) => node.type === "button" && text(node).includes("Додати запасного"),
-    )[0].props.onClick();
-    registrationTree = renderRegistration();
     assert.equal(all(registrationTree, (node) => node.type === RegistrationFields).length, 7);
+    assert.ok(text(registrationTree).includes("Реєстрація на Cup"));
+    assert.ok(text(registrationTree).includes("2. Капітан"));
     assert.equal(
       all(
         registrationTree,
@@ -5251,6 +5251,18 @@ assert.equal(
     );
     const playerFields = all(registrationTree, (node) => node.type === RegistrationFields);
     assert.equal(playerFields[0].props.emailLocked, true);
+    assert.equal(playerFields[5].props.required, false);
+    assert.ok(playerFields.slice(0, 5).every((node) => node.props.required));
+    playerFields[5].props.onChange({
+      ...roster[0],
+      nickname: "Reserve1",
+      email: "reserve1@example.test",
+    });
+    registrationTree = renderRegistration();
+    assert.equal(
+      all(registrationTree, (node) => node.type === RegistrationFields)[5].props.required,
+      true,
+    );
     playerFields[1].props.onChange({ discord: "changed-contact" });
     assert.equal(
       state[5][1].firstName,
@@ -5259,14 +5271,15 @@ assert.equal(
     );
     all(
       registrationTree,
-      (node) => node.type === "button" && text(node).includes("Прибрати запасного"),
+      (node) => node.type === "button" && text(node).includes("Очистити дані"),
     )[1].props.onClick();
     registrationTree = renderRegistration();
     all(
       registrationTree,
-      (node) => node.type === "button" && text(node).includes("Прибрати запасного"),
+      (node) => node.type === "button" && text(node).includes("Очистити дані"),
     )[0].props.onClick();
     registrationTree = renderRegistration();
+    assert.equal(all(registrationTree, (node) => node.type === RegistrationFields).length, 7);
     const submissions = [];
     testFetch = async (_url, options) => {
       submissions.push(JSON.parse(options.body));
@@ -5296,6 +5309,76 @@ assert.equal(
       ["Anna", "Player0", "Maria", "player0@example.test", "player0", "@player0"],
     );
     assert.ok(all(fields, (node) => node.type === "input").every((node) => node.props.required));
+    assert.ok(!text(fields).includes("Підтверджена пошта вашого акаунта."));
+    const { RegistrationImage } = load("app/events/registration-fields.tsx");
+    const { ImageCropper } = load("app/admin/image-crop.tsx");
+    state = [];
+    const imageChanges = [],
+      imageBusy = [],
+      imageUploads = [];
+    const renderRegistrationImage = () => {
+      cursor = 0;
+      return RegistrationImage({
+        label: "Лого команди",
+        value: "",
+        preset: "logo",
+        en: false,
+        onChange: (value) => imageChanges.push(value),
+        onBusy: (value) => imageBusy.push(value),
+      });
+    };
+    let imageTree = renderRegistrationImage();
+    assert.equal(
+      all(imageTree, (node) => node.props.className === "registration-image-frame")[0].props.style
+        .aspectRatio,
+      "600/600",
+    );
+    const chooseImage = all(
+      imageTree,
+      (node) => node.type === "input" && node.props.type === "file",
+    )[0].props.onChange;
+    chooseImage({ target: { files: [{ size: 10 * 1024 * 1024 + 1 }], value: "" } });
+    assert.ok(text(renderRegistrationImage()).includes("Максимальний розмір"));
+    testFetch = async (url, options) => {
+      imageUploads.push({ url, options });
+      return { ok: true, json: async () => ({ url: "/api/media/cropped-logo.png" }) };
+    };
+    chooseImage({
+      target: { files: [new File(["test"], "logo.png", { type: "image/png" })], value: "" },
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    imageTree = renderRegistrationImage();
+    const cropDialog = all(imageTree, (node) => node.type === ImageCropper)[0];
+    assert.ok(cropDialog, "The same cropper as the admin editor opens before upload");
+    assert.equal(imageUploads.length, 0);
+    await cropDialog.props.onApply(new File(["cropped"], "logo.png", { type: "image/png" }));
+    cropDialog.props.onClose();
+    assert.equal(imageUploads[0].url, "/api/profile/team-media");
+    assert.deepEqual(imageChanges, ["/api/media/cropped-logo.png"]);
+    assert.equal(
+      imageBusy.reduce((sum, value) => sum + value, 0),
+      0,
+    );
+    state = [];
+    cursor = 0;
+    const optionalFields = RegistrationFields({
+      player: {
+        firstName: "",
+        nickname: "",
+        lastName: "",
+        email: "",
+        discord: "",
+        telegram: "",
+        photoUrl: "",
+      },
+      required: false,
+      en: false,
+      onChange() {},
+      onBusy() {},
+    });
+    assert.ok(
+      all(optionalFields, (node) => node.type === "input").every((node) => !node.props.required),
+    );
     const invitation = {
       id: 123,
       teamName: "Team Alpha",

@@ -23,6 +23,7 @@ import {
 } from "../lib/events/registration-model";
 import { EventRegistrationCTA, EventRegistrationDate } from "./event-countdown";
 import { EventParticipants } from "./event-participants";
+import { ParticipationRequirements } from "./participation-requirements";
 
 export function EventDetailContent({
   record,
@@ -319,16 +320,7 @@ export function EventDetailContent({
                   </div>
                 </section>
                 {tournament && conditions && (
-                  <section
-                    className="event-participation-block"
-                    aria-labelledby="event-participation-title"
-                  >
-                    <div className="event-detail-section-label">
-                      <h2 id="event-participation-title">
-                        {uk ? "Умови участі" : "Participation requirements"}
-                      </h2>
-                    </div>
-                    <FormattedText text={conditions} />
+                  <ParticipationRequirements text={conditions} en={!uk}>
                     <button
                       className="primary-btn"
                       type="button"
@@ -342,7 +334,7 @@ export function EventDetailContent({
                     >
                       {uk ? "РЕГЛАМЕНТ" : "REGULATIONS"} ↗
                     </button>
-                  </section>
+                  </ParticipationRequirements>
                 )}
               </>
             )}

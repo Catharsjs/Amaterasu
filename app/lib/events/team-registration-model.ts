@@ -25,6 +25,8 @@ export const emptyRegistrationPlayer = (): RegistrationPlayer => ({
   telegram: "",
   photoUrl: "",
 });
+export const registrationPlayerHasData = (player: RegistrationPlayer) =>
+  Object.values(player).some((value) => value.trim() !== "");
 export function registrationImageUrl(value: unknown): string {
   if (value === "" || value === undefined) return "";
   if (typeof value !== "string" || value.length > 2048) throw new RegistrationError("invalid");
