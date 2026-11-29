@@ -31,6 +31,7 @@ export async function GET(_request: Request, context: Context) {
         viewer: user
           ? {
               id: user.id,
+              publicId: user.publicId,
               nickname: user.nickname,
               profileReady: Boolean(user.firstName && user.lastName && user.nickname),
             }

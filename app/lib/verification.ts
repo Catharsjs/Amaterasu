@@ -30,3 +30,20 @@ export function passwordResetCodeMatches(userId: number, code: string, expectedH
   const expected = Buffer.from(expectedHash, "hex");
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
+
+export function hashAccountDeletionCode(userId: number, sessionId: string, code: string) {
+  return createHmac("sha256", secret())
+    .update(`delete-account:${userId}:${sessionId}:${code}`)
+    .digest("hex");
+}
+
+export function accountDeletionCodeMatches(
+  userId: number,
+  sessionId: string,
+  code: string,
+  expectedHash: string,
+) {
+  const actual = Buffer.from(hashAccountDeletionCode(userId, sessionId, code), "hex");
+  const expected = Buffer.from(expectedHash, "hex");
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}

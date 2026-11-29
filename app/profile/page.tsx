@@ -19,6 +19,7 @@ export default async function ProfilePage({
         preview
         identity={{
           id: 0,
+          publicId: "",
           email: "player@example.com",
           displayName: "Тестовий учасник",
           firstName: "Олександр",
@@ -31,10 +32,20 @@ export default async function ProfilePage({
     );
   }
   const user = await requireUser("/profile");
-  const { id, email, displayName, firstName, lastName, nickname, avatarKey, role } = user;
+  const { id, publicId, email, displayName, firstName, lastName, nickname, avatarKey, role } = user;
   return (
     <ProfileClient
-      identity={{ id, email, displayName, firstName, lastName, nickname, avatarKey, role }}
+      identity={{
+        id,
+        publicId,
+        email,
+        displayName,
+        firstName,
+        lastName,
+        nickname,
+        avatarKey,
+        role,
+      }}
     />
   );
 }

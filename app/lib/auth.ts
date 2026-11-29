@@ -11,6 +11,7 @@ const SESSION_DAYS = 30;
 
 export type AuthUser = {
   id: number;
+  publicId: string;
   email: string;
   displayName: string;
   firstName: string;
@@ -62,6 +63,11 @@ export async function deleteCurrentSession() {
     await getDb()
       .delete(sessions)
       .where(eq(sessions.id, hashToken(token)));
+  await clearSessionCookie();
+}
+
+export async function clearSessionCookie() {
+  const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, "", { ...cookieOptions(new Date(0)), maxAge: 0 });
 }
 
@@ -74,6 +80,7 @@ export async function getCurrentUser(
   const [row] = await getDb()
     .select({
       id: users.id,
+      publicId: users.publicId,
       email: users.email,
       displayName: users.displayName,
       firstName: users.firstName,

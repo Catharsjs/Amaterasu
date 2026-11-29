@@ -92,10 +92,12 @@ async function main() {
     environment.EMAIL_DEV_MODE = "false";
     await email.sendVerificationEmail("verify@example.test", "123456");
     await email.sendPasswordResetEmail("reset@example.test", "654321");
-    assert.equal(deliveries.length, 2);
+    await email.sendAccountDeletionEmail("delete@example.test", "345678");
+    assert.equal(deliveries.length, 3);
     assert.deepEqual(deliveries[0].recipients, ["<verify@example.test>"]);
     assert.deepEqual(deliveries[1].recipients, ["<reset@example.test>"]);
-    for (const [index, code] of ["123456", "654321"].entries()) {
+    assert.deepEqual(deliveries[2].recipients, ["<delete@example.test>"]);
+    for (const [index, code] of ["123456", "654321", "345678"].entries()) {
       const message = deliveries[index].message;
       // Unicode messages can use base64 or quoted-printable MIME bodies.
       const decodedParts = message.split(/\r\n--[^\r\n]+\r\n/).map((part) => {
@@ -117,7 +119,8 @@ async function main() {
     assert.equal(email.emailDevMode(), true);
     await email.sendVerificationEmail("preview@example.test", "111111");
     await email.sendPasswordResetEmail("preview@example.test", "222222");
-    assert.equal(deliveries.length, 2, "Development codes must skip SMTP");
+    await email.sendAccountDeletionEmail("preview@example.test", "333333");
+    assert.equal(deliveries.length, 3, "Development codes must skip SMTP");
     assert.equal(loggedCodes.length, 2);
     console.log(
       "PASS: verification/reset email through real Nodemailer and local SMTP, recipient envelopes, text/HTML bodies, production development-code guard.",

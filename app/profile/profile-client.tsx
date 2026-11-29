@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import type { AuthUser } from "../lib/auth";
 import { useLanguage } from "../use-language";
 import { SiteFooter, SiteHeaderPreview } from "../site-chrome";
+import { DeleteAccount } from "./delete-account";
 
 type Profile = {
   firstName: string;
@@ -244,7 +245,7 @@ export default function ProfileClient({
                 </svg>
                 <div className="profile-title">
                   <h1 title={fullName}>{fullName}</h1>
-                  <p className="profile-user-id">ID: {preview ? "N/A" : identity.id}</p>
+                  <p className="profile-user-id">ID: {preview ? "N/A" : `#${identity.publicId}`}</p>
                 </div>
               </section>
               <div className="profile-fields-four">
@@ -324,9 +325,6 @@ export default function ProfileClient({
                       </div>
                       <div className="integration-copy">
                         <h3>{item.name}</h3>
-                        {item.required && (
-                          <p>{en ? "Game profile statistics" : "Статистика ігрового профілю"}</p>
-                        )}
                       </div>
                       <button type="button" onClick={() => integrationNotice(item.name)}>
                         {en ? "Connect" : "Підключити"}
@@ -348,6 +346,7 @@ export default function ProfileClient({
               </button>
             </div>
           </form>
+          <DeleteAccount email={identity.email} en={en} disabled={preview || busy || loadFailed} />
 
           {loadFailed && (
             <p className="form-notice profile-notice" role="alert">

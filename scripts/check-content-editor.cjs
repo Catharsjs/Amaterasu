@@ -51,6 +51,7 @@ const fakeUsers = {
 };
 const memberFixtures = Array.from({ length: 27 }, (_, index) => ({
   id: index + 1,
+  publicId: String(87654321 - index),
   email: `member${index + 1}@example.com`,
   displayName: "",
   firstName: `Test ${index + 1}`,
@@ -3378,6 +3379,76 @@ assert.equal(
   profileCleanup?.();
   reactMock.useEffect = oldEffect;
   interfaceLanguage = "uk";
+  const { DeleteAccount } = load("app/profile/delete-account.tsx");
+  const savedDeletionState = state;
+  const savedDeletionFetch = testFetch;
+  const deletionRequests = [];
+  let rejectDeletion = true;
+  const deletionNavigationCount = navigations.length;
+  state = [];
+  const renderDeletion = () => {
+    cursor = 0;
+    return DeleteAccount({ email: "delete@example.test", en: false });
+  };
+  testFetch = async (url, options) => {
+    assert.equal(url, "/api/profile/delete");
+    deletionRequests.push(options);
+    return options.method === "DELETE" && rejectDeletion
+      ? { ok: false, json: async () => ({ error: "Код недійсний" }) }
+      : { ok: true, json: async () => ({ ok: true }) };
+  };
+  let deletionTree = renderDeletion();
+  all(deletionTree, (node) => node.props.className === "profile-delete-button")[0].props.onClick();
+  deletionTree = renderDeletion();
+  assert.ok(text(deletionTree).includes("Ви дійсно хочете видалити акаунт?"));
+  assert.equal(deletionRequests.length, 0);
+  all(
+    deletionTree,
+    (node) => node.type === "button" && text(node) === "Скасувати",
+  )[0].props.onClick();
+  assert.equal(state[0], null);
+  all(deletionTree, (node) => node.props.className === "profile-delete-button")[0].props.onClick();
+  deletionTree = renderDeletion();
+  const sendDeletionCode = all(deletionTree, (node) => node.type === "form")[0].props.onSubmit;
+  await Promise.all([
+    sendDeletionCode({ preventDefault() {} }),
+    sendDeletionCode({ preventDefault() {} }),
+  ]);
+  assert.equal(deletionRequests.length, 1);
+  assert.equal(deletionRequests[0].method, "POST");
+  deletionTree = renderDeletion();
+  assert.ok(text(deletionTree).includes("Код надіслано на delete@example.test"));
+  all(deletionTree, (node) => node.type === "input")[0].props.onChange({
+    target: { value: "123" },
+  });
+  deletionTree = renderDeletion();
+  await all(deletionTree, (node) => node.type === "form")[0].props.onSubmit({
+    preventDefault() {},
+  });
+  assert.equal(deletionRequests.length, 1);
+  deletionTree = renderDeletion();
+  all(deletionTree, (node) => node.type === "input")[0].props.onChange({
+    target: { value: "123456" },
+  });
+  deletionTree = renderDeletion();
+  await all(deletionTree, (node) => node.type === "form")[0].props.onSubmit({
+    preventDefault() {},
+  });
+  deletionTree = renderDeletion();
+  assert.ok(text(deletionTree).includes("Код недійсний"));
+  assert.equal(navigations.length, deletionNavigationCount);
+  rejectDeletion = false;
+  await all(deletionTree, (node) => node.type === "form")[0].props.onSubmit({
+    preventDefault() {},
+  });
+  assert.equal(deletionRequests.at(-1).method, "DELETE");
+  assert.equal(JSON.parse(deletionRequests.at(-1).body).code, "123456");
+  assert.equal(navigations.at(-1), "/");
+  state = savedDeletionState;
+  testFetch = savedDeletionFetch;
+  console.log(
+    "PASS: account deletion confirmation, cancellation, email-code step, duplicate submission guard, errors and homepage redirect.",
+  );
   // Per-field feedback contains no errors belonging to unrelated fields.
   const invalidNews = {
     id: 0,
@@ -4230,6 +4301,7 @@ assert.equal(
   membersTree = MembersClient({ role: "owner", preview: false });
   assert.equal(all(membersTree, (node) => node.props.role === "table").length, 1);
   assert.equal(all(membersTree, (node) => node.props.className === "cms-member-row").length, 1);
+  assert.ok(text(membersTree).includes("ID: #87654321"));
   interfaceLanguage = previousMemberLanguage;
   const { NewsBlockEditor } = load("app/admin/news-block-editor.tsx");
   const { readNewsDocument } = load("app/lib/cms/news-blocks.ts");

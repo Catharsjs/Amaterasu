@@ -80,6 +80,7 @@ export default function EventRegistrationClient({
                     index === 0
                       ? {
                           id: result.viewer!.id,
+                          publicId: result.viewer!.publicId,
                           nickname: result.viewer!.nickname,
                           playerRole: "",
                           discord: "",

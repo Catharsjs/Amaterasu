@@ -11,6 +11,8 @@ export const authLimits = {
   login: { ip: 30, email: 10 },
   register: { ip: 10, email: 3 },
   "request-password-reset": { ip: 10, email: 3 },
+  "request-account-deletion": { ip: 10, email: 3 },
+  "delete-account": { ip: 30, email: 10 },
   "verify-email": { ip: 30, email: 10 },
   "reset-password": { ip: 30, email: 10 },
   mfa: { ip: 15, email: 10 },

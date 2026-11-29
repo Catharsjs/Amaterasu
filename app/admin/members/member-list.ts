@@ -1,6 +1,7 @@
 import type { EffectiveRole } from "../../lib/access";
 export type MemberRow = {
   id: number;
+  publicId: string;
   email: string;
   displayName: string;
   firstName: string;

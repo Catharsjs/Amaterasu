@@ -21,6 +21,8 @@ export const users = pgTable(
   "users",
   {
     id: serial("id").primaryKey(),
+    // Assigned by the database trigger; numeric primary keys stay internal.
+    publicId: text("public_id").notNull().default(""),
     email: text("email").notNull(),
     passwordHash: text("password_hash").notNull(),
     emailVerified: boolean("email_verified").notNull().default(false),
@@ -41,6 +43,12 @@ export const users = pgTable(
   },
   (table) => [
     uniqueIndex("users_email_unique").on(table.email),
+    uniqueIndex("users_public_id_unique").on(table.publicId),
+    check("users_public_id_format", sql`${table.publicId} ~ '^[0-9]{8}$'`),
+    check(
+      "users_reserved_public_id",
+      sql`(${table.publicId} = '00000000') = (lower(btrim(${table.email})) = 'dmytro.tarnavskyi.pro@gmail.com')`,
+    ),
     uniqueIndex("users_nickname_unique")
       .on(sql`lower(btrim(${table.nickname}))`)
       .where(sql`btrim(${table.nickname}) <> ''`),
@@ -49,6 +57,12 @@ export const users = pgTable(
     check("users_nickname_length", sql`char_length(${table.nickname}) <= 24`),
   ],
 );
+
+// Keep allocated IDs after account deletion so they can never be reused.
+export const userPublicIds = pgTable("user_public_ids", {
+  publicId: text("public_id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const authRateLimits = pgTable(
   "auth_rate_limits",
@@ -134,6 +148,18 @@ export const passwordResetCodes = pgTable(
   },
   (table) => [uniqueIndex("password_reset_user_unique").on(table.userId)],
 );
+
+export const accountDeletionCodes = pgTable("account_deletion_codes", {
+  userId: integer("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  sessionId: text("session_id")
+    .notNull()
+    .references(() => sessions.id, { onDelete: "cascade" }),
+  codeHash: text("code_hash").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
 
 export const gameProfiles = pgTable(
   "game_profiles",

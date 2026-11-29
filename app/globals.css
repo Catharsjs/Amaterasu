@@ -1055,7 +1055,7 @@ footer#footer > p {
 
 /* Amaterasu custom composition */
 :root {
-  --display: "The Last Shuriken", "Arial Black", Impact, sans-serif;
+  --display: "Arial Black", Arial, Helvetica, sans-serif;
 }
 .hero h1,
 .section-head h2,
@@ -5143,6 +5143,84 @@ footer#footer > p {
   margin: 0;
   gap: 24px;
 }
+.profile-delete-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.profile-delete-button,
+.profile-delete-dialog button {
+  min-height: 44px;
+  padding: 12px 18px;
+  border: 1px solid #713333;
+  background: transparent;
+  color: var(--white);
+  cursor: pointer;
+}
+.profile-delete-button:hover,
+.profile-delete-dialog button:hover {
+  background: #301212;
+}
+.profile-delete-dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  margin: auto;
+  padding: 28px;
+  border: 1px solid #713333;
+  background: #120b0b;
+  color: var(--white);
+  box-shadow: 0 24px 100px #0008;
+}
+.profile-delete-dialog::backdrop {
+  background: #08050599;
+  backdrop-filter: blur(7px);
+}
+.profile-delete-dialog h2 {
+  margin: 0 0 20px;
+  font-family: var(--display);
+  font-size: 24px;
+  line-height: 1.3;
+}
+.profile-delete-dialog p {
+  margin-bottom: 20px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.profile-delete-dialog label {
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+}
+.profile-delete-dialog input {
+  width: 100%;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #713333;
+  background: #080505;
+  color: var(--white);
+  font-size: 20px;
+  letter-spacing: 6px;
+}
+.profile-delete-dialog [role="alert"] {
+  margin-top: 14px;
+  color: #ff6666;
+}
+.profile-delete-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+.profile-delete-dialog .profile-delete-confirm {
+  background: var(--red);
+}
+.profile-delete-dialog .profile-delete-confirm:hover {
+  background: #a00000;
+}
 @media (max-width: 700px) {
   .profile-hero-centered {
     grid-template-columns: 48px minmax(0, 1fr);
@@ -5348,6 +5426,11 @@ button:disabled {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.profile-shell :is(.profile-title h1, .integration-copy h3, .panel-heading h2) {
+  font-family: var(--display);
+  font-weight: 900;
+  font-style: normal;
 }
 .team-card,
 .cms-list button > div {

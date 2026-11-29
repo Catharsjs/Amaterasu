@@ -19,6 +19,8 @@ try {
     await tx`revoke create on schema public from public`;
     await tx`grant usage on schema public to ${tx(role)}`;
     await tx`grant select, insert, update, delete on all tables in schema public to ${tx(role)}`;
+    // Only the allocation trigger may write this permanent registry.
+    await tx`revoke all on public.user_public_ids from ${tx(role)}`;
     await tx`grant usage, select on all sequences in schema public to ${tx(role)}`;
     // Migration tracking is in the drizzle schema; runtime gets no access to it.
     await tx`alter role ${tx(role)} set statement_timeout = '15s'`;

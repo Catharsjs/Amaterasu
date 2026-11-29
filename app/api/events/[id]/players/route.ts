@@ -14,17 +14,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (!event) return Response.json({ error: "Подію не знайдено." }, { status: 404 });
     const game = registrationSettings(event.data).discipline;
     const query = (new URL(request.url).searchParams.get("q") || "").trim();
-    const numeric = /^#?[1-9]\d*$/.test(query) ? Number(query.replace("#", "")) : null;
-    if (
-      !game ||
-      query.length > 60 ||
-      (query.length < 2 && !numeric) ||
-      (numeric !== null && !Number.isSafeInteger(numeric))
-    )
-      return Response.json({ players: [] });
+    const publicId = /^#?\d{8}$/.test(query) ? query.replace(/^#/, "") : null;
+    if (!game || query.length > 60 || query.length < 2) return Response.json({ players: [] });
     const db = getDb();
     const rows = await db
-      .select({ id: users.id, nickname: users.nickname, gameNickname: gameProfiles.nickname })
+      .select({
+        id: users.id,
+        publicId: users.publicId,
+        nickname: users.nickname,
+        gameNickname: gameProfiles.nickname,
+      })
       .from(users)
       .leftJoin(gameProfiles, and(eq(gameProfiles.userId, users.id), eq(gameProfiles.game, game)))
       .where(
@@ -33,8 +32,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           ne(users.firstName, ""),
           ne(users.lastName, ""),
           ne(users.nickname, ""),
-          numeric
-            ? eq(users.id, numeric)
+          publicId
+            ? eq(users.publicId, publicId)
             : ilike(users.nickname, `%${query.replace(/[\\%_]/g, "\\$&")}%`),
         ),
       )

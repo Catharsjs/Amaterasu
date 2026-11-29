@@ -7,6 +7,7 @@ export type SecurityEvent =
   | "login_failed"
   | "rate_limited"
   | "password_reset"
+  | "account_deleted"
   | "mfa_success"
   | "mfa_failed"
   | "mfa_enrolled"

@@ -309,7 +309,7 @@ export default function MembersClient({
                             <path d="M6 28v-3a10 10 0 0 1 20 0v3" />
                           </svg>
                           <div>
-                            <small>ID: {member.id}</small>
+                            <small>ID: #{member.publicId}</small>
                             <strong title={participantName(member) || member.displayName}>
                               {participantName(member) || member.displayName || labels.user}
                             </strong>

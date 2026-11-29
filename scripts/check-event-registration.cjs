@@ -691,6 +691,15 @@ async function main() {
       )
     ).json();
     assert.ok(search.players.some((row) => row.id === people[1].id && row.registered));
+    const byPublicId = await (
+      await searchApi.GET(
+        new Request(`${origin}/api/events/${teamEvent.id}/players?q=%23${people[1].publicId}`),
+        context(teamEvent.id),
+      )
+    ).json();
+    assert.equal(byPublicId.players.length, 1);
+    assert.equal(byPublicId.players[0].publicId, people[1].publicId);
+    assert.equal(byPublicId.players[0].id, people[1].id);
     assert.ok(!JSON.stringify(search).includes("@example.com"));
 
     const rollbackEvent = await createEvent();

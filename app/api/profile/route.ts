@@ -23,6 +23,7 @@ export async function GET() {
     return Response.json({
       profile: {
         id: identity.id,
+        publicId: identity.publicId,
         email: identity.email,
         displayName: identity.displayName,
         firstName: identity.firstName,

@@ -26,7 +26,7 @@ export async function GET(request: Request) {
             sql`concat_ws(' ', ${users.firstName}, ${users.nickname}, ${users.lastName}, ${users.displayName})`,
             `%${query}%`,
           ),
-          ilike(sql`cast(${users.id} as text)`, `%${query.replace(/^#/, "")}%`),
+          ilike(users.publicId, `%${query.replace(/^#/, "")}%`),
         )
       : undefined;
     const db = getDb();
@@ -40,6 +40,7 @@ export async function GET(request: Request) {
     const rows = await db
       .select({
         id: users.id,
+        publicId: users.publicId,
         email: users.email,
         displayName: users.displayName,
         firstName: users.firstName,

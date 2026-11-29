@@ -21,5 +21,5 @@ export type PublicEventRegistrations = {
     captain: boolean;
     snapshot: EventPlayerSnapshot;
   } | null;
-  viewer: { id: number; nickname: string; profileReady: boolean } | null;
+  viewer: { id: number; publicId: string; nickname: string; profileReady: boolean } | null;
 };

@@ -59,3 +59,15 @@ export async function sendPasswordResetEmail(email: string, code: string) {
     html: `<div style="font-family:Arial,sans-serif;background:#080505;color:#f6f6f6;padding:32px"><h1 style="color:#cc0000">AMATERASU ESPORTS</h1><p>Код відновлення пароля:</p><p style="font-size:32px;letter-spacing:8px;font-weight:700">${code}</p><p style="color:#aaa">Код дійсний 15 хвилин. Якщо ви не робили запит, проігноруйте цей лист.</p></div>`,
   });
 }
+
+export async function sendAccountDeletionEmail(email: string, code: string) {
+  if (emailDevMode()) return;
+  const { transporter, from } = mailer();
+  await transporter.sendMail({
+    from,
+    to: email,
+    subject: "Amaterasu Esports — видалення акаунта",
+    text: `Код для видалення акаунта Amaterasu Esports: ${code}. Код дійсний 15 хвилин. Видалення неможливо скасувати. Якщо ви не робили запит, не передавайте код нікому та проігноруйте цей лист.`,
+    html: `<div style="font-family:Arial,sans-serif;background:#080505;color:#f6f6f6;padding:32px"><h1 style="color:#cc0000">AMATERASU ESPORTS</h1><p>Код для видалення акаунта:</p><p style="font-size:32px;letter-spacing:8px;font-weight:700">${code}</p><p>Код дійсний 15 хвилин. Видалення неможливо скасувати.</p><p style="color:#aaa">Якщо ви не робили запит, не передавайте код нікому та проігноруйте цей лист.</p></div>`,
+  });
+}

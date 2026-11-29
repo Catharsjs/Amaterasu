@@ -1,7 +1,19 @@
 "use client";
 import { useEffect, useState } from "react";
-export type RosterPlayer = { id: number; nickname: string; playerRole: string; discord: string };
-type SearchPlayer = { id: number; nickname: string; gameNickname: string; registered: boolean };
+export type RosterPlayer = {
+  id: number;
+  publicId: string;
+  nickname: string;
+  playerRole: string;
+  discord: string;
+};
+type SearchPlayer = {
+  id: number;
+  publicId: string;
+  nickname: string;
+  gameNickname: string;
+  registered: boolean;
+};
 export function PlayerSelector({
   eventId,
   value,
@@ -54,7 +66,7 @@ export function PlayerSelector({
         <>
           <div className="event-roster-selected">
             <strong>
-              {value.nickname} <small>#{value.id}</small>
+              {value.nickname} <small>#{value.publicId}</small>
             </strong>
             {!locked && (
               <button
@@ -119,12 +131,18 @@ export function PlayerSelector({
                     type="button"
                     disabled={row.registered || excludedIds.includes(row.id)}
                     onClick={() =>
-                      onChange({ id: row.id, nickname: row.nickname, playerRole: "", discord: "" })
+                      onChange({
+                        id: row.id,
+                        publicId: row.publicId,
+                        nickname: row.nickname,
+                        playerRole: "",
+                        discord: "",
+                      })
                     }
                   >
                     <strong>{row.nickname}</strong>
                     <span>
-                      #{row.id} · {row.gameNickname}
+                      #{row.publicId} · {row.gameNickname}
                       {row.registered
                         ? uk
                           ? " · уже зареєстрований"
