@@ -678,6 +678,22 @@ main:not(.cms) :where(.primary-btn, .text-btn, .account-primary, .article-back, 
 .team-grid > * {
   min-width: 0;
 }
+@media (min-width: 1201px) {
+  .home-page .team-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.home-page .team-grid .person-card {
+  text-align: center;
+}
+.home-page .team-grid .person-card h3 {
+  font-size: clamp(14px, 1.1vw, 17px);
+  margin: 18px 12px 8px;
+}
+.home-page .team-grid .person-card p {
+  font-size: 12px;
+  margin-inline: 12px;
+}
 .pantheon-section .pantheon-roster {
   grid-template-columns: none;
   grid-auto-flow: column;

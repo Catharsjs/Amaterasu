@@ -11,7 +11,13 @@ import type { Member } from "./lib/cms/content-model";
 import { NewsCard } from "./news/news-card";
 import { latestTournamentWinners } from "./lib/cms/event-winners";
 
-const singleRowTeamRoles = ["Founder", "Tournament Manager", "Content Manager", "Moderator"];
+const singleRowTeamRoles = [
+  "Founder",
+  "Tournament Manager",
+  "Content Manager",
+  "Moderator",
+  "System Administrator",
+];
 const twoRowTeamRoles = [
   "Founder",
   "Tournament Manager",
@@ -21,6 +27,8 @@ const twoRowTeamRoles = [
   "Project Manager",
   "Community Caster",
   "System Administrator",
+  "Sales & Partnership Manager",
+  "Content Editor",
 ];
 
 const copy = {
@@ -180,7 +188,7 @@ export default function Home() {
   const latestWinners = latestTournamentWinners(content);
   const events = content.filter((r) => r.kind === "events");
   const team = content.filter((r) => r.kind === "team");
-  const teamRoles = team.length <= 4 ? singleRowTeamRoles : twoRowTeamRoles;
+  const teamRoles = team.length <= 5 ? singleRowTeamRoles : twoRowTeamRoles;
   const { news } = useSiteData();
   const posts = news.slice(0, 3);
   const t = usePageCopy("home", copy[lang], lang);
@@ -466,7 +474,7 @@ export default function Home() {
               />
             ))}
             {Array.from(
-              { length: team.length === 0 ? 4 : (4 - (team.length % 4)) % 4 },
+              { length: team.length === 0 ? 5 : (5 - (team.length % 5)) % 5 },
               (_, index) => (
                 <TeamCardPlaceholder
                   key={`team-placeholder-${index}`}
