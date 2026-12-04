@@ -242,12 +242,121 @@ async function main() {
         photoUrl: "",
       },
     });
+    const player = {
+      firstName: "Private",
+      lastName: "Person",
+      nickname: "PrivateName",
+      email: user.email,
+      discord: "private-discord",
+      telegram: "private-telegram",
+      photoUrl: "https://example.test/private-photo.png",
+    };
+    const [ownedTeam] = await database
+      .insert(schema.playerTeams)
+      .values({ captainId: user.id, name: "Private roster", roster: [player] })
+      .returning();
+    const teammate = {
+      ...player,
+      firstName: "Other",
+      lastName: "Member",
+      nickname: "OtherMember",
+      email: other.email,
+      discord: "other-discord",
+      telegram: "other-telegram",
+      photoUrl: "",
+    };
+    await database
+      .update(schema.playerTeams)
+      .set({ roster: [player, teammate] })
+      .where(eq(schema.playerTeams.id, ownedTeam.id));
+    await database
+      .insert(schema.teamMembers)
+      .values({
+        teamId: ownedTeam.id,
+        userId: other.id,
+        email: other.email,
+        slot: 1,
+        status: "accepted",
+        player: teammate,
+      });
+    await database.insert(schema.teamMembers).values({
+      teamId: ownedTeam.id,
+      userId: user.id,
+      email: user.email,
+      slot: 0,
+      status: "accepted",
+      player,
+    });
+    await database.insert(schema.eventRegistrations).values({
+      eventKey: 333,
+      userId: user.id,
+      submittedById: user.id,
+      mode: "solo",
+      game: "community",
+      playerSnapshot: {
+        ...player,
+        game: "community",
+        externalId: "private-external-id",
+        gameNickname: "PrivateName",
+        playerRole: "",
+        submittedBy: "PrivateName",
+      },
+      eventSnapshot: {},
+      rulesHash: "test",
+    });
+    await database.insert(schema.adminAuditLogs).values({
+      actorId: user.id,
+      actorName: "Private Person",
+      actorEmail: user.email,
+      actorRole: "user",
+      action: "update",
+      targetKind: "users",
+      targetId: user.id,
+      targetName: "Private Person",
+      details: { email: user.email },
+    });
     assert.equal(
       (await api.DELETE(request({ confirmed: true, code: deliveries.at(-1).code }, "DELETE")))
         .status,
       200,
     );
     assert.equal(cookies.get("amaterasu_session"), "");
+    const [survivingTeam] = await database
+      .select()
+      .from(schema.playerTeams)
+      .where(eq(schema.playerTeams.id, ownedTeam.id));
+    assert.equal(
+      survivingTeam.captainId,
+      other.id,
+      "Deleting the captain transfers the team without erasing other players",
+    );
+    assert.equal(survivingTeam.roster[0].email, other.email);
+    for (const table of [
+      schema.playerTeams,
+      schema.teamMembers,
+      schema.eventInvitations,
+      schema.eventRegistrations,
+      schema.adminAuditLogs,
+    ]) {
+      const text = JSON.stringify(await database.select().from(table));
+      for (const value of [
+        user.email,
+        "PrivateName",
+        "private-discord",
+        "private-telegram",
+        "private-photo.png",
+        "private-external-id",
+      ])
+        assert.ok(
+          !text.includes(value),
+          "Deletion must remove private identity from rosters, invitations and history",
+        );
+    }
+    assert.equal(
+      (await database.select().from(schema.eventRegistrations)).length,
+      1,
+      "Anonymous participation history is retained",
+    );
     assert.equal(
       (
         await database

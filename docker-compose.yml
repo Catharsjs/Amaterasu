@@ -17,6 +17,8 @@ services:
   app:
     build: .
     restart: unless-stopped
+    mem_limit: 1g
+    pids_limit: 256
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:
@@ -36,7 +38,9 @@ services:
       SMTP_FROM: ${SMTP_FROM}
       EMAIL_DEV_MODE: "false"
       ADMIN_PREVIEW: "false"
-      FACEIT_API_KEY: ${FACEIT_API_KEY:-}
+      MEDIA_USER_QUOTA_MB: ${MEDIA_USER_QUOTA_MB:-250}
+      MEDIA_ADMIN_QUOTA_MB: ${MEDIA_ADMIN_QUOTA_MB:-2048}
+      MEDIA_TOTAL_QUOTA_MB: ${MEDIA_TOTAL_QUOTA_MB:-10240}
       DEEPL_API_KEY: ${DEEPL_API_KEY:-}
     volumes:
       - uploads_data:/app/data/uploads
@@ -117,6 +121,9 @@ services:
     environment:
       DATABASE_URL: postgresql://${APP_DB_USER:-amaterasu_app}:${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
       AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-180}
+      MEDIA_ORPHAN_DAYS: ${MEDIA_ORPHAN_DAYS:-7}
+    volumes:
+      - uploads_data:/app/data/uploads
     depends_on:
       app:
         condition: service_started

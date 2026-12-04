@@ -161,28 +161,6 @@ export const accountDeletionCodes = pgTable("account_deletion_codes", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
-export const gameProfiles = pgTable(
-  "game_profiles",
-  {
-    id: serial("id").primaryKey(),
-    userId: integer("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    game: text("game", { enum: ["dota2", "cs2"] }).notNull(),
-    externalId: text("external_id").notNull().default(""),
-    nickname: text("nickname").notNull().default(""),
-    avatarUrl: text("avatar_url").notNull().default(""),
-    rankLabel: text("rank_label").notNull().default(""),
-    rating: integer("rating"),
-    matches: integer("matches").notNull().default(0),
-    wins: integer("wins").notNull().default(0),
-    losses: integer("losses").notNull().default(0),
-    extraJson: text("extra_json").notNull().default("{}"),
-    syncedAt: timestamp("synced_at", { withTimezone: true }),
-  },
-  (table) => [uniqueIndex("game_profiles_user_game_unique").on(table.userId, table.game)],
-);
-
 export const newsPosts = pgTable(
   "news_posts",
   {
@@ -278,6 +256,52 @@ export const playerTeams = pgTable("player_teams", {
   logoUrl: text("logo_url").notNull().default(""),
   roster: jsonb("roster").$type<RegistrationPlayer[]>().notNull(),
   ...timestamps,
+});
+
+export const mediaStorageLock = pgTable("media_storage_lock", { id: integer("id").primaryKey() });
+export const mediaAssets = pgTable(
+  "media_assets",
+  {
+    file: text("file").primaryKey(),
+    ownerId: integer("owner_id").references(() => users.id, { onDelete: "set null" }),
+    bytes: integer("bytes").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("media_assets_owner_idx").on(table.ownerId)],
+);
+export const mediaDeletionJobs = pgTable("media_deletion_jobs", {
+  path: text("path").primaryKey(),
+});
+
+export const teamMembers = pgTable(
+  "team_members",
+  {
+    id: serial("id").primaryKey(),
+    teamId: integer("team_id")
+      .notNull()
+      .references(() => playerTeams.id, { onDelete: "cascade" }),
+    userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    slot: integer("slot").notNull(),
+    status: text("status")
+      .$type<"pending" | "accepted" | "declined">()
+      .notNull()
+      .default("pending"),
+    player: jsonb("player").$type<RegistrationPlayer>().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("team_members_email_unique").on(table.teamId, table.email),
+    uniqueIndex("team_members_slot_unique").on(table.teamId, table.slot),
+    index("team_members_user_idx").on(table.userId),
+    index("team_members_email_idx").on(table.email),
+    check("team_members_slot_check", sql`${table.slot} between 0 and 6`),
+  ],
+);
+export const teamInvitationLimits = pgTable("team_invitation_limits", {
+  email: text("email").primaryKey(),
+  sentAt: jsonb("sent_at").$type<number[]>().notNull(),
 });
 
 export const eventTeams = pgTable(

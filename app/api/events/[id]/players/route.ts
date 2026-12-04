@@ -1,6 +1,6 @@
 import { and, eq, ilike, inArray, ne } from "drizzle-orm";
 import { getDb } from "../../../../../db";
-import { eventRegistrations, gameProfiles, users } from "../../../../../db/schema";
+import { eventRegistrations, users } from "../../../../../db/schema";
 import { getCurrentUser } from "../../../../lib/auth";
 import { publishedRecord } from "../../../../lib/cms/published-record";
 import { registrationSettings } from "../../../../lib/events/registration-model";
@@ -22,10 +22,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         id: users.id,
         publicId: users.publicId,
         nickname: users.nickname,
-        gameNickname: gameProfiles.nickname,
       })
       .from(users)
-      .leftJoin(gameProfiles, and(eq(gameProfiles.userId, users.id), eq(gameProfiles.game, game)))
       .where(
         and(
           eq(users.emailVerified, true),
@@ -56,7 +54,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       {
         players: rows.map((row) => ({
           ...row,
-          gameNickname: row.gameNickname || "",
+          gameNickname: "",
           registered: registered.some((entry) => entry.userId === row.id),
         })),
       },

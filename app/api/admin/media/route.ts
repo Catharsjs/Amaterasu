@@ -1,7 +1,8 @@
 import { readMultipartBody, readRequestBytes, RequestBodyError } from "../../../lib/request-body";
 import { requireAdminSecurity } from "../../../lib/auth";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
-import { storeMedia } from "../../../lib/cms/media-storage";
+import { storeOwnedMedia } from "../../../lib/cms/owned-media";
+import { safeImage } from "../../../lib/cms/safe-image";
 import { getCurrentUser } from "../../../lib/auth";
 import { isOwner, effectiveRole, canManageSection } from "../../../lib/access";
 import { canManageContent } from "../../../lib/cms/config";
@@ -92,7 +93,7 @@ async function uploadMedia(request: Request) {
           { status: 400 },
         );
       }
-      return Response.json({ url: await storeMedia(svg, "svg") });
+      return Response.json({ url: await storeOwnedMedia(svg, "svg", user) });
     }
     const b = Buffer.from(await file.arrayBuffer());
     if (video) {
@@ -110,7 +111,7 @@ async function uploadMedia(request: Request) {
           { status: 400 },
         );
       if (request.signal.aborted) throw new RequestBodyError(408);
-      const url = await storeMedia(b, mp4 ? "mp4" : "webm");
+      const url = await storeOwnedMedia(b, mp4 ? "mp4" : "webm", user);
       console.info("Media upload stored", { bytes: b.length, elapsedMs: Date.now() - startedAt });
       return Response.json({ url });
     }
@@ -136,7 +137,8 @@ async function uploadMedia(request: Request) {
           { status: 400 },
         );
     }
-    return Response.json({ url: await storeMedia(b, ext) });
+    const raster = await safeImage(b, ext);
+    return Response.json({ url: await storeOwnedMedia(raster.bytes, ext, user) });
   } catch (error) {
     const code =
       error && typeof error === "object" && "code" in error ? String(error.code) : undefined;

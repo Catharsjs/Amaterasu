@@ -300,8 +300,8 @@ async function main() {
       ["admin/event-registrations", ["GET"], 403],
       ["profile", ["GET", "PATCH"], 401],
       ["profile/avatar", ["POST"], 401],
-      ["games/cs2", ["POST"], 401],
-      ["games/dota2", ["POST"], 401],
+      ["profile/teams", ["GET", "POST"], 401],
+      ["profile/team-media", ["POST"], 401],
     ];
     let probes = 0;
     for (const [route, methods, status] of protectedRoutes) {

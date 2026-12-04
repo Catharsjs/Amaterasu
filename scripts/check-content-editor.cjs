@@ -63,6 +63,7 @@ const memberFixtures = Array.from({ length: 27 }, (_, index) => ({
 const reactMock = {
   useSyncExternalStore: (_subscribe, _getSnapshot, getServerSnapshot) => getServerSnapshot(),
   useMemo: (factory) => factory(),
+  useCallback: (callback) => callback,
   useImperativeHandle: (ref, create) => {
     if (ref) ref.current = create();
   },
@@ -254,6 +255,19 @@ function load(file) {
     },
   }).outputText;
   const localRequire = (name) => {
+    // Raster decoding/quota integration is exercised against real files and SQL separately.
+    if (name.endsWith("/cms/safe-image"))
+      return { safeImage: async (bytes) => ({ bytes, width: 320, height: 320 }) };
+    if (name.endsWith("/cms/owned-media"))
+      return {
+        storeOwnedMedia: async (bytes, extension, _user, namespace) => {
+          if (namespace === "avatars") {
+            if (nicknameConflict) throw new Error("Simulated transaction failure");
+            return "avatars/11111111-1111-4111-8111-111111111111.png";
+          }
+          return load("app/lib/cms/media-storage.ts").storeMedia(bytes, extension);
+        },
+      };
     if (name.endsWith("/crop-source"))
       return {
         loadCropImage: async (source, signal) => {
@@ -342,6 +356,7 @@ function load(file) {
       return {
         prepareAuthRequest: (request) => request.json(),
         limitApiRequest: async () => (uploadBlocked ? new Response(null, { status: 429 }) : null),
+        consume: async () => null,
       };
     if (name.endsWith("/db")) return { getDb: () => fakeDb };
     if (name.endsWith("/db/schema"))
@@ -3968,7 +3983,9 @@ assert.equal(
     404,
   );
   const avatarApi = load("app/api/profile/avatar/route.ts");
-  const gameApis = [load("app/api/games/cs2/route.ts"), load("app/api/games/dota2/route.ts")];
+  const gameApis = [];
+  for (const removed of ["app/api/games/cs2/route.ts", "app/api/games/dota2/route.ts"])
+    assert.equal(fs.existsSync(removed), false, "Unverified game-account binding must be removed");
   const profileProxyRequest = (body, origin = publicOrigin) =>
     new Request("http://app:3000/api/profile", {
       method: "PATCH",
@@ -4028,7 +4045,11 @@ assert.equal(
   );
   nicknameConflict = false;
   assert.equal((await avatarApi.POST(avatarRequest())).status, 200);
-  assert.equal(removedAvatars.length, 1, "Remove the old avatar only after saving its replacement");
+  assert.equal(
+    removedAvatars.length,
+    0,
+    "The storage service queues old avatar removal after committing its replacement",
+  );
   for (const kind of ["news", "team", "sponsors", "events", "pantheon", "settings"]) {
     const validation = await api.POST(
       adminRequest("content", "POST", { kind, data: {}, visible: false, sortOrder: 0 }),
@@ -5204,6 +5225,26 @@ assert.equal(
         dateMode: "soon",
       },
     };
+    const selector = load("app/events/team-selector.tsx");
+    const readyTeam = {
+      id: 9,
+      name: "Team Alpha",
+      logoUrl: "/logo.png",
+      captain: true,
+      ready: true,
+      roster,
+      members: roster.map((player, slot) => ({
+        id: slot + 1,
+        slot,
+        nickname: player.nickname,
+        photoUrl: "",
+        status: "accepted",
+        verified: true,
+      })),
+      entries: [
+        { id: 4, eventKey: 23, status: "pending", ready: true, rulesCurrent: true, members: [] },
+      ],
+    };
     state = [
       {
         solo: [],
@@ -5211,22 +5252,10 @@ assert.equal(
         mine: null,
         viewer: { email: roster[0].email, nickname: roster[0].nickname },
       },
-      [],
-      undefined,
+      [readyTeam],
+      9,
       "Team Alpha",
-      "/api/media/11111111-1111-4111-8111-111111111111.png",
-      [
-        ...roster,
-        ...Array.from({ length: 2 }, () => ({
-          firstName: "",
-          nickname: "",
-          lastName: "",
-          email: "",
-          discord: "",
-          telegram: "",
-          photoUrl: "",
-        })),
-      ],
+      roster,
       true,
       false,
       0,
@@ -5239,68 +5268,16 @@ assert.equal(
       return Registration({ id: 23, initialRecord: record });
     };
     let registrationTree = renderRegistration();
-    assert.equal(all(registrationTree, (node) => node.type === RegistrationFields).length, 7);
-    assert.ok(text(registrationTree).includes("Реєстрація на Cup"));
     assert.equal(
-      all(registrationTree, (node) => node.props.className === "registration-event-name").length,
-      1,
-    );
-    assert.ok(
-      all(registrationTree, (node) => node.type === "button" && node.props.type === "submit").some(
-        (node) => text(node).includes("Зареєструватись"),
-      ),
-    );
-    assert.ok(text(registrationTree).includes("2. Капітан"));
-    assert.equal(
-      all(
-        registrationTree,
-        (node) => node.type === "button" && text(node).includes("Додати запасного"),
-      ).length,
+      all(registrationTree, (node) => node.type === RegistrationFields).length,
       0,
+      "Tournament form selects a saved team instead of editing players",
     );
-    const playerFields = all(registrationTree, (node) => node.type === RegistrationFields);
-    assert.equal(playerFields[0].props.emailLocked, true);
-    assert.equal(playerFields[5].props.required, false);
-    assert.ok(playerFields.slice(0, 5).every((node) => node.props.required));
-    playerFields[5].props.onChange({
-      ...roster[0],
-      nickname: "Reserve1",
-      email: "reserve1@example.test",
-    });
-    registrationTree = renderRegistration();
-    assert.equal(
-      all(registrationTree, (node) => node.type === RegistrationFields)[5].props.required,
-      true,
-    );
-    playerFields[1].props.onChange({ discord: "changed-contact" });
-    assert.equal(
-      state[5][1].firstName,
-      "Anna",
-      "Partial contact/photo changes preserve other fields",
-    );
-    all(
-      registrationTree,
-      (node) => node.type === "button" && text(node).includes("Очистити дані"),
-    )[1].props.onClick();
-    registrationTree = renderRegistration();
-    all(
-      registrationTree,
-      (node) => node.type === "button" && text(node).includes("Очистити дані"),
-    )[0].props.onClick();
-    registrationTree = renderRegistration();
-    assert.equal(all(registrationTree, (node) => node.type === RegistrationFields).length, 7);
+    assert.equal(all(registrationTree, (node) => node.type === selector.TeamSelector).length, 1);
     const submissions = [];
-    state[4] = "";
-    registrationTree = renderRegistration();
-    await all(registrationTree, (node) => node.type === "form")[0].props.onSubmit({
-      preventDefault() {},
-    });
-    assert.ok(text(renderRegistration()).includes("Додайте лого команди."));
-    state[4] = "/api/media/11111111-1111-4111-8111-111111111111.png";
-    registrationTree = renderRegistration();
     testFetch = async (_url, options) => {
       submissions.push(JSON.parse(options.body));
-      return { ok: true, json: async () => ({ ok: true, status: "pending" }) };
+      return { ok: true, json: async () => ({ ok: true, status: "confirmed" }) };
     };
     const submitRegistration = all(registrationTree, (node) => node.type === "form")[0].props
       .onSubmit;
@@ -5309,9 +5286,76 @@ assert.equal(
       submitRegistration({ preventDefault() {} }),
     ]);
     assert.equal(submissions.length, 1);
-    assert.equal(submissions[0].action, "team");
-    assert.equal(submissions[0].players.length, 5);
-    assert.ok(text(renderRegistration()).includes("Команда очікує підтвердження"));
+    assert.equal(submissions[0].sourceTeamId, 9);
+    assert.equal(submissions[0].players, undefined, "The server loads the authoritative roster");
+    assert.equal(selector.teamUnavailableReason(readyTeam, 23, true), "");
+    assert.ok(
+      selector
+        .teamUnavailableReason(
+          {
+            ...readyTeam,
+            members: readyTeam.members.map((row, index) =>
+              index === 1 ? { ...row, verified: false } : row,
+            ),
+          },
+          23,
+          true,
+        )
+        .includes("verify"),
+    );
+    assert.ok(
+      selector.teamUnavailableReason({ ...readyTeam, entries: [] }, 23, true).includes("Send"),
+    );
+    const { TeamEditor } = load("app/profile/team-editor.tsx");
+    const blank = load("app/lib/events/team-registration-model.ts").emptyRegistrationPlayer;
+    state = ["New team", "/logo.png", 0, [...roster, blank(), blank()], ""];
+    const teamSaves = [];
+    const renderTeamEditor = () => {
+      cursor = 0;
+      return TeamEditor({
+        data: { viewer: roster[0] },
+        en: false,
+        busy: false,
+        onSave: async (body) => {
+          teamSaves.push(body);
+          return true;
+        },
+        onCancel() {},
+      });
+    };
+    let editorTree = renderTeamEditor();
+    const teamFields = all(editorTree, (node) => node.type === RegistrationFields);
+    assert.equal(teamFields.length, 7);
+    assert.equal(teamFields[0].props.emailLocked, true);
+    assert.ok(teamFields.slice(0, 5).every((node) => node.props.required));
+    assert.ok(teamFields.slice(5).every((node) => !node.props.required));
+    teamFields[1].props.onChange({ discord: "changed-contact" });
+    editorTree = renderTeamEditor();
+    assert.equal(state[3][1].firstName, "Anna");
+    await all(editorTree, (node) => node.type === "form")[0].props.onSubmit({
+      preventDefault() {},
+    });
+    assert.equal(teamSaves[0].action, "save");
+    assert.equal(teamSaves[0].players.length, 5);
+    const selectedTeams = [];
+    state = [true];
+    cursor = 0;
+    const selectorTree = selector.TeamSelector({
+      teams: [readyTeam, { ...readyTeam, id: 10, entries: [] }],
+      eventId: 23,
+      en: true,
+      onChange: (team) => selectedTeams.push(team.id),
+    });
+    const options = all(
+      selectorTree,
+      (node) => node.type === "button" && node.props["aria-disabled"] !== undefined,
+    );
+    assert.equal(options.length, 2);
+    options[1].props.onClick();
+    assert.equal(selectedTeams.length, 0);
+    assert.ok(options[1].props.title.includes("Send"));
+    options[0].props.onClick();
+    assert.deepEqual(selectedTeams, [9]);
     state = [];
     cursor = 0;
     const fields = RegistrationFields({
@@ -5403,18 +5447,18 @@ assert.equal(
       eventName: "Cup",
       player: roster[1],
       status: "pending",
-      teamStatus: "pending",
+      kind: "event",
       open: true,
     };
-    state = [{ teams: [], requests: [invitation] }, "", false, {}, 0];
+    state = [{ teams: [], requests: [invitation] }, "", false, null, {}, {}, 0];
     const renderRequests = () => {
       cursor = 0;
       return TeamPanels({ tab: "requests", en: false, onPending() {} });
     };
     let requestTree = renderRequests();
     assert.equal(
-      all(requestTree, (node) => node.type === "button" && text(node) === "Прийняти запрошення")[0]
-        .props.disabled,
+      all(requestTree, (node) => node.type === "button" && text(node) === "Прийняти")[0].props
+        .disabled,
       true,
     );
     all(
@@ -5423,8 +5467,8 @@ assert.equal(
     )[0].props.onChange({ target: { checked: true } });
     requestTree = renderRequests();
     assert.equal(
-      all(requestTree, (node) => node.type === "button" && text(node) === "Прийняти запрошення")[0]
-        .props.disabled,
+      all(requestTree, (node) => node.type === "button" && text(node) === "Прийняти")[0].props
+        .disabled,
       false,
     );
     console.log(

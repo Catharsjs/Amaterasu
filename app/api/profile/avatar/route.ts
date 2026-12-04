@@ -1,12 +1,11 @@
+import { storeOwnedMedia } from "../../../lib/cms/owned-media";
+import { safeImage } from "../../../lib/cms/safe-image";
+import { consume, limitApiRequest } from "../../../lib/auth-request";
 import { readMultipartBody, RequestBodyError } from "../../../lib/request-body";
-import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { eq } from "drizzle-orm";
-import { getDb } from "../../../../db";
-import { users } from "../../../../db/schema";
 import { getCurrentUser } from "../../../lib/auth";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
-import { randomUUID } from "node:crypto";
 
 export const runtime = "nodejs";
 
@@ -28,7 +27,7 @@ function uploadRoot() {
 }
 
 function safeAvatarPath(key: string) {
-  if (!/^avatars\/\d+\.(jpg|png|webp)$/.test(key)) return null;
+  if (!/^avatars\/(?:\d+|[a-f0-9-]{36})\.(jpg|png|webp)$/.test(key)) return null;
   return path.join(uploadRoot(), key);
 }
 
@@ -64,6 +63,9 @@ export async function POST(request: Request) {
   try {
     const user = await getCurrentUser();
     if (!user) return Response.json({ error: "Потрібно увійти." }, { status: 401 });
+    const blocked =
+      (await limitApiRequest(request, "upload")) || (await consume("upload", "email", user.email));
+    if (blocked) return blocked;
     const form = await readMultipartBody(request, 6291456);
     const file = form.get("avatar");
     if (!(file instanceof File))
@@ -78,22 +80,13 @@ export async function POST(request: Request) {
     if (!signatures[file.type]?.(bytes))
       return Response.json({ error: "Формат зображення не підтверджено." }, { status: 415 });
 
-    const relativeKey = `avatars/${user.id}.${extension}`;
-    const directory = path.join(uploadRoot(), "avatars");
-    const finalPath = path.join(uploadRoot(), relativeKey);
-    const temporaryPath = `${finalPath}.tmp-${randomUUID()}`;
-    await mkdir(directory, { recursive: true });
-    await writeFile(temporaryPath, bytes, { flag: "wx" });
-    await rename(temporaryPath, finalPath);
-
-    await getDb()
-      .update(users)
-      .set({ avatarKey: relativeKey, updatedAt: new Date() })
-      .where(eq(users.id, user.id));
-    if (user.avatarKey && user.avatarKey !== relativeKey) {
-      const previous = safeAvatarPath(user.avatarKey);
-      if (previous) await unlink(previous).catch(() => undefined);
-    }
+    const clean = await safeImage(bytes, extension as "png" | "jpg" | "webp");
+    const relativeKey = await storeOwnedMedia(
+      clean.bytes,
+      extension as "png" | "jpg" | "webp",
+      user,
+      "avatars",
+    );
     return Response.json({ avatarKey: relativeKey });
   } catch (error) {
     if (error instanceof RequestBodyError) return error.response();

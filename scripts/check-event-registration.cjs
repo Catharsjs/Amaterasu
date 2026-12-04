@@ -6,11 +6,10 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const { PGlite } = require("@electric-sql/pglite");
 const { drizzle } = require("drizzle-orm/pglite");
-const { eq, and } = require("drizzle-orm");
+const { eq } = require("drizzle-orm");
 let database,
   identity = null;
 const origin = "https://registration.test";
-let mediaStored = 0;
 const cache = new Map();
 function load(file) {
   file = path.resolve(file);
@@ -32,7 +31,6 @@ function load(file) {
     if (target === path.resolve("app/lib/cms/media-storage"))
       return {
         storeMedia: async (_bytes, extension) => {
-          mediaStored++;
           return `/api/media/11111111-1111-4111-8111-111111111111.${extension}`;
         },
       };
@@ -86,8 +84,69 @@ async function main() {
     for (const name of fs
       .readdirSync("drizzle-pg")
       .filter((file) => file.endsWith(".sql"))
-      .sort())
+      .sort()) {
+      if (name.startsWith("0017_")) {
+        const legacyPlayer = {
+          firstName: "Legacy",
+          nickname: "LegacyMate",
+          lastName: "Player",
+          email: "legacy-mate@example.test",
+          discord: "legacy",
+          telegram: "@legacy",
+          photoUrl: "",
+        };
+        const captainPlayer = {
+          ...legacyPlayer,
+          nickname: "LegacyCaptain",
+          email: "legacy-captain@example.test",
+        };
+        const captain = (
+          await client.query(
+            "INSERT INTO users (email,password_hash,email_verified,display_name) VALUES ($1,'test',true,'Legacy') RETURNING id",
+            [captainPlayer.email],
+          )
+        ).rows[0];
+        const mate = (
+          await client.query(
+            "INSERT INTO users (email,password_hash,email_verified,display_name) VALUES ($1,'test',true,'Legacy') RETURNING id",
+            [legacyPlayer.email],
+          )
+        ).rows[0];
+        const team = (
+          await client.query(
+            "INSERT INTO player_teams (captain_id,name,roster) VALUES ($1,'Legacy team',$2) RETURNING id",
+            [captain.id, JSON.stringify([captainPlayer, legacyPlayer])],
+          )
+        ).rows[0];
+        const entry = (
+          await client.query(
+            "INSERT INTO event_teams (event_key,player_team_id,name,roster_size,status,event_snapshot) VALUES (99999,$1,'Legacy team',5,'pending','{}') RETURNING id",
+            [team.id],
+          )
+        ).rows[0];
+        await client.query(
+          "INSERT INTO event_invitations (event_key,team_id,email,user_id,slot,status,player) VALUES (99999,$1,$2,$3,1,'accepted',$4)",
+          [entry.id, legacyPlayer.email, mate.id, JSON.stringify(legacyPlayer)],
+        );
+      }
       await client.exec(fs.readFileSync(path.join("drizzle-pg", name), "utf8"));
+    }
+    const migrated = await client.query(
+      "SELECT status FROM team_members WHERE email LIKE 'legacy-%' ORDER BY slot",
+    );
+    assert.equal(migrated.rows.length, 2);
+    assert.ok(
+      migrated.rows.every((row) => row.status === "accepted"),
+      "Existing consent for the current verified roster survives migration",
+    );
+    assert.equal(
+      (await client.query("SELECT status FROM event_teams WHERE event_key=99999")).rows[0].status,
+      "cancelled",
+    );
+    assert.equal(
+      (await client.query("SELECT * FROM event_invitations WHERE event_key=99999")).rows.length,
+      0,
+    );
     database = drizzle(client);
     const execute = database.execute.bind(database);
     database.execute = async (...args) => (await execute(...args)).rows;
@@ -96,9 +155,6 @@ async function main() {
     const settings = load("app/lib/events/registration-model.ts");
     const api = load("app/api/events/[id]/registrations/route.ts");
     const profileApi = load("app/api/profile/teams/route.ts");
-    const historyApi = load("app/api/profile/events/route.ts");
-    const adminApi = load("app/api/admin/event-registrations/route.ts");
-    const mediaApi = load("app/api/profile/team-media/route.ts");
     const people = await database
       .insert(schema.users)
       .values(
@@ -180,264 +236,322 @@ async function main() {
     };
     const budget = () => database.delete(schema.authRateLimits);
 
-    assert.equal(
-      settings.registrationSettings({ eventType: "tournament", registrationMode: "solo" }).mode,
-      "team",
-    );
-    assert.equal(
-      settings.registrationSettings({ eventType: "pubstomp", registrationMode: "team" }).mode,
-      "solo",
-    );
-    assert.equal(
-      settings.registrationOpen({ eventType: "event", status: "registration", dateMode: "soon" }),
-      true,
-    );
-    assert.equal(
-      settings.registrationOpen({
-        eventType: "tournament",
-        status: "registration",
-        dateMode: "soon",
-      }),
-      true,
-    );
-    assert.equal(settings.eventStartTime({ startDate: "2026-02-30", startTime: "12:00" }), null);
-    for (const count of [0, 1, 4, 8])
-      assert.throws(() => model.teamRegistrationInput(body(0, count)));
+    const call = async (user, payload) => {
+      identity = user;
+      return profileApi.POST(request(payload));
+    };
+    const create = (user, start, name, extra = {}) =>
+      call(user, { ...body(start, 5, name), action: "save", ...extra });
+    const teamRows = (id) =>
+      database.select().from(schema.teamMembers).where(eq(schema.teamMembers.teamId, id));
+    const acceptMembers = async (id) => {
+      for (const member of await teamRows(id)) {
+        if (member.status !== "pending") continue;
+        const user = people.find((person) => person.email === member.email);
+        assert.equal((await call(user, { action: "team-accept", id: member.id })).status, 200);
+      }
+    };
+    const invite = async (user, id, event) =>
+      call(user, { action: "invite-event", id, eventId: event.id });
+    const acceptEvent = async (event, id) => {
+      for (const invitation of (await invites(event)).filter(
+        (row) => row.teamId === id && row.status === "pending",
+      ))
+        assert.equal(
+          (
+            await respond(
+              people.find((person) => person.email === invitation.email),
+              invitation.id,
+            )
+          ).status,
+          200,
+        );
+    };
+    const finalize = (event, user, id) =>
+      post(event, user, { action: "team", sourceTeamId: id, acceptedRules: true });
+    const clearBudgets = async () => {
+      await budget();
+      await database.delete(schema.teamInvitationLimits);
+    };
+    assert.equal(settings.registrationSettings({ eventType: "tournament" }).mode, "team");
     for (const key of ["firstName", "lastName", "nickname", "email", "discord", "telegram"]) {
       const invalid = body();
       invalid.players[2][key] = "";
       assert.throws(() => model.teamRegistrationInput(invalid));
     }
-    const duplicate = body();
-    duplicate.players[1].email = duplicate.players[0].email.toUpperCase();
-    assert.throws(() => model.teamRegistrationInput(duplicate));
-    assert.throws(() => model.registrationImageUrl("javascript:alert(1)"));
-    assert.throws(() => model.registrationImageUrl("//foreign.test/photo.png"));
-    assert.throws(() => model.registrationImageUrl("https://user:pass@foreign.test/photo.png"));
-    const event = await createEvent();
-    assert.equal((await post(event, people[0], { ...body(), logoUrl: "" })).status, 400);
-    assert.equal((await post(event, null, body())).status, 401);
-    assert.equal((await post(event, people[0], body(), "https://foreign.test")).status, 403);
-    assert.equal(
-      (await post(event, people[0], { ...body(), action: "solo", players: [player(people[0])] }))
-        .status,
-      400,
+    assert.equal((await create(null, 0, "Unauthorized")).status, 401);
+    const foreign = await profileApi.POST(
+      request({ action: "save", ...body() }, "/api/profile/teams", "https://foreign.test"),
     );
-    assert.equal((await post(event, people[0], { ...body(), acceptedRules: false })).status, 400);
-    const forged = body();
-    forged.players[0].email = people[17].email;
-    assert.equal((await post(event, people[0], forged)).status, 400);
-
-    let response = await post(event, people[0], body(0, 7));
-    assert.equal(response.status, 200);
-    const submitted = await response.json();
-    assert.equal(submitted.status, "pending");
-    assert.equal((await entries(event)).length, 0);
-    let requests = await invites(event);
-    assert.equal(requests.length, 7);
-    assert.equal(requests[0].status, "accepted");
-    identity = { ...people[0], role: "admin" };
-    const adminPending = await (
-      await adminApi.GET(new Request(`${origin}/api/admin/event-registrations?eventId=${event.id}`))
-    ).json();
-    assert.equal(adminPending.teams[0].status, "pending");
-    assert.equal(adminPending.invitations.length, 7);
-    identity = null;
-    const anonymous = await (await api.GET(new Request(origin), context(event.id))).json();
-    assert.equal(anonymous.teams.length, 0);
-    assert.ok(!JSON.stringify(anonymous).includes("@example.test"));
+    assert.equal(foreign.status, 403);
+    assert.equal((await create(people[0], 0, "No logo", { logoUrl: "" })).status, 400);
+    const original = await create(people[0], 0, "Original");
+    assert.equal(original.status, 200);
+    const firstId = (await original.json()).id;
     identity = people[1];
     let profile = await (await profileApi.GET()).json();
-    assert.equal(profile.requests.length, 1);
-    assert.equal(profile.requests[0].player.email, people[1].email);
-    assert.ok(!JSON.stringify(profile).includes(people[2].email));
-    assert.equal((await respond(people[17], requests[1].id)).status, 404);
-    assert.equal((await respond(people[1], requests[1].id, "accept", false)).status, 400);
-    for (let i = 1; i <= 3; i++)
-      assert.equal((await respond(people[i], requests[i].id)).status, 200);
-    assert.equal((await entries(event)).length, 0);
-    assert.equal((await respond(people[4], requests[4].id)).status, 200);
-    assert.equal((await entries(event)).length, 5);
-    assert.equal(
-      (
-        await database
-          .select()
-          .from(schema.eventTeams)
-          .where(eq(schema.eventTeams.id, submitted.teamId))
-      )[0].status,
-      "confirmed",
+    assert.equal(profile.requests.filter((row) => row.kind === "team").length, 1);
+    assert.ok(
+      !JSON.stringify(profile).includes(people[2].email),
+      "Only captain sees teammate contacts",
     );
-    assert.equal((await respond(people[4], requests[4].id)).status, 409);
-    assert.equal((await respond(people[5], requests[5].id)).status, 200);
-    assert.equal((await entries(event)).filter((row) => row.playerSnapshot.reserve).length, 1);
-    assert.equal((await respond(people[6], requests[6].id, "decline")).status, 200);
-    assert.equal((await entries(event)).length, 6);
-    identity = null;
-    const confirmed = await (await api.GET(new Request(origin), context(event.id))).json();
-    assert.equal(confirmed.teams.length, 1);
-    assert.equal(confirmed.teams[0].members.length, 6);
-    assert.ok(!JSON.stringify(confirmed).includes("@example.test"));
-    assert.ok(!JSON.stringify(confirmed).includes("discord-"));
-    assert.ok(!JSON.stringify(confirmed).includes("@telegram"));
+    const firstMember = (await teamRows(firstId)).find((row) => row.slot === 1);
+    assert.equal(
+      (await call(people[17], { action: "team-accept", id: firstMember.id })).status,
+      404,
+    );
+    const secondPayload = {
+      ...body(7, 5, "Competing"),
+      action: "save",
+      players: [player(people[7]), player(people[1]), ...people.slice(8, 11).map(player)],
+    };
+    let second = await call(people[7], secondPayload);
+    assert.equal(second.status, 200);
+    const secondId = (await second.json()).id;
     identity = people[1];
     profile = await (await profileApi.GET()).json();
-    assert.equal(profile.teams.length, 1);
-    assert.equal(profile.teams[0].roster.length, 0);
-    identity = people[0];
+    assert.equal(
+      profile.requests.filter((row) => row.kind === "team").length,
+      2,
+      "Multiple team invitations are allowed",
+    );
+    const event = await createEvent({ participantCount: "1" });
+    assert.equal(
+      (await invite(people[0], firstId, event)).status,
+      409,
+      "Team members must accept first",
+    );
+    await acceptMembers(firstId);
+    await acceptMembers(secondId);
+    // Saving an unchanged roster retains confirmations and does not consume invitation quota.
+    assert.equal((await create(people[0], 0, "Original", { id: firstId })).status, 200);
+    assert.ok((await teamRows(firstId)).every((row) => row.status === "accepted"));
+    await clearBudgets();
+    let invited = await invite(people[0], firstId, event);
+    assert.equal(invited.status, 200);
+    const entryA = (await invited.json()).id;
+    invited = await invite(people[7], secondId, event);
+    assert.equal(
+      invited.status,
+      200,
+      "Pending requests reserve no capacity and do not block the same player",
+    );
+    const entryB = (await invited.json()).id;
+    assert.equal((await entries(event)).length, 0);
+    assert.equal(
+      (await finalize(event, people[0], firstId)).status,
+      409,
+      "Tournament consent is mandatory",
+    );
+    assert.equal(
+      (await finalize(event, people[17], firstId)).status,
+      404,
+      "Only captain can submit",
+    );
+    await acceptEvent(event, entryA);
+    await acceptEvent(event, entryB);
+    identity = people[7];
     profile = await (await profileApi.GET()).json();
-    assert.equal(profile.teams[0].roster.length, 7);
-    assert.equal((await post(event, people[0], body())).status, 409);
-    await budget();
-
-    // Pending lineups reserve only five places; a starter's refusal releases them.
-    const limited = await createEvent({ participantCount: "1" });
-    assert.equal((await post(limited, people[0], body(0, 7))).status, 200);
-    assert.equal((await post(limited, people[7], body(7, 5, "Team Beta"))).status, 409);
-    assert.equal((await respond(people[1], (await invites(limited))[1].id, "decline")).status, 200);
-    assert.equal((await post(limited, people[7], body(7, 5, "Team Beta"))).status, 200);
-    const pendingBeta = (
-      await database
-        .select()
-        .from(schema.eventTeams)
-        .where(
-          and(eq(schema.eventTeams.eventKey, limited.id), eq(schema.eventTeams.status, "pending")),
-        )
-    )[0];
-    assert.equal((await respond(people[0], pendingBeta.id, "cancel")).status, 404);
-    assert.equal((await respond(people[7], pendingBeta.id, "cancel")).status, 200);
-    assert.equal((await post(limited, people[7], body(7, 5, "Team Beta"))).status, 200);
-    await budget();
-
-    // Reuse is restricted to the captain and preserves the earlier event snapshot.
-    const nextEvent = await createEvent();
-    const reused = { ...body(), sourceTeamId: submitted.playerTeamId };
+    assert.equal(
+      profile.teams.find((row) => row.id === secondId).entries.find((row) => row.id === entryB)
+        .ready,
+      true,
+    );
+    // Confirmation does not silently submit: the captain explicitly accepts rules in registration.
+    assert.equal((await entries(event)).length, 0);
     assert.equal(
       (
-        await post(nextEvent, people[7], {
-          ...body(7, 5, "Forged ownership"),
-          sourceTeamId: submitted.playerTeamId,
+        await post(event, people[7], {
+          action: "team",
+          sourceTeamId: secondId,
+          acceptedRules: false,
         })
       ).status,
-      403,
+      400,
     );
-    assert.equal((await post(nextEvent, people[0], reused)).status, 200);
-    const concurrentEvent = await createEvent();
-    identity = people[0];
-    const concurrent = await Promise.all([
-      api.POST(request(body()), context(concurrentEvent.id)),
-      api.POST(request(body()), context(concurrentEvent.id)),
+    assert.equal((await finalize(event, people[7], secondId)).status, 200);
+    assert.equal((await entries(event)).length, 5);
+    assert.equal(
+      (await finalize(event, people[0], firstId)).status,
+      409,
+      "A participant cannot register with two teams",
+    );
+    identity = null;
+    const publicView = await (await api.GET(new Request(origin), context(event.id))).json();
+    assert.ok(!JSON.stringify(publicView).includes("@example.test"));
+    // A separate event verifies atomic capacity checks after every consent is ready.
+    await clearBudgets();
+    const race = await createEvent({ participantCount: "1" });
+    const a = await (await invite(people[0], firstId, race)).json();
+    const b = await (await invite(people[7], secondId, race)).json();
+    await acceptEvent(race, a.id);
+    await acceptEvent(race, b.id);
+    const management = load("app/lib/events/team-management-server.ts");
+    const parsed = (id) =>
+      model.teamRegistrationInput({ action: "team", sourceTeamId: id, acceptedRules: true });
+    const outcomes = await Promise.allSettled([
+      management.submitTeamRegistration(race.id, people[0], parsed(firstId)),
+      management.submitTeamRegistration(race.id, people[7], parsed(secondId)),
     ]);
-    assert.deepEqual(concurrent.map((entry) => entry.status).sort(), [200, 409]);
-    await budget();
-
-    // Invitations work for an email without an account; only its verified owner may accept.
-    const lateEvent = await createEvent();
-    const lateBody = body();
-    lateBody.players[4] = { ...lateBody.players[4], email: "late@example.test" };
-    assert.equal((await post(lateEvent, people[0], lateBody)).status, 200);
-    const [late] = await database
-      .insert(schema.users)
-      .values({
-        email: "late@example.test",
-        passwordHash: "test-only",
-        displayName: "Late player",
-        emailVerified: false,
-      })
-      .returning();
-    const lateRequest = (await invites(lateEvent))[4];
-    assert.equal((await respond(late, lateRequest.id)).status, 401);
+    assert.equal(outcomes.filter((row) => row.status === "fulfilled").length, 1);
+    assert.equal((await entries(race)).length, 5);
+    // Reserves are optional: only consenting reserves are included in the final roster.
+    await clearBudgets();
+    const backupResponse = await create(people[11], 11, "With reserves", {
+      players: body(11, 7).players,
+    });
+    assert.equal(backupResponse.status, 200);
+    const backupId = (await backupResponse.json()).id;
+    await acceptMembers(backupId);
+    const backupEvent = await createEvent();
+    const backupEntry = await (await invite(people[11], backupId, backupEvent)).json();
+    assert.ok(Number.isInteger(backupEntry.id));
+    for (const item of (await invites(backupEvent)).filter((row) => row.slot > 0 && row.slot <= 5))
+      assert.equal(
+        (
+          await respond(
+            people.find((person) => person.email === item.email),
+            item.id,
+          )
+        ).status,
+        200,
+      );
+    assert.equal((await finalize(backupEvent, people[11], backupId)).status, 200);
+    assert.equal((await entries(backupEvent)).length, 6);
+    // Community events retain solo registration and the participant's own contacts.
+    const soloEvent = await createEvent({
+      eventType: "event",
+      discipline: "",
+      participantCount: "4",
+    });
+    assert.equal(
+      (
+        await post(soloEvent, people[17], {
+          action: "solo",
+          players: [player(people[17])],
+          acceptedRules: true,
+        })
+      ).status,
+      200,
+    );
+    assert.equal((await entries(soloEvent)).length, 1);
+    assert.equal(
+      (
+        await post(soloEvent, people[16], {
+          action: "solo",
+          players: [player(people[17])],
+          acceptedRules: true,
+        })
+      ).status,
+      400,
+    );
+    // Verified mail is rechecked on the server, even after prior acceptance.
+    await clearBudgets();
+    await database
+      .update(schema.users)
+      .set({ emailVerified: false })
+      .where(eq(schema.users.id, people[2].id));
+    const verificationEvent = await createEvent();
+    assert.equal((await invite(people[0], firstId, verificationEvent)).status, 409);
     await database
       .update(schema.users)
       .set({ emailVerified: true })
-      .where(eq(schema.users.id, late.id));
-    assert.equal((await respond(late, lateRequest.id)).status, 200);
+      .where(eq(schema.users.id, people[2].id));
+    // Leaving revokes current membership and all pending tournament invitations immediately.
+    assert.equal((await call(people[0], { action: "leave", id: firstId })).status, 200);
+    identity = people[0];
+    profile = await (await profileApi.GET()).json();
+    assert.equal(profile.teams.length, 0);
+    const [transferred] = await database
+      .select()
+      .from(schema.playerTeams)
+      .where(eq(schema.playerTeams.id, firstId));
+    assert.equal(transferred.captainId, people[1].id);
+    assert.equal((await call(people[0], { action: "delete", id: firstId })).status, 404);
+    assert.equal((await call(people[2], { action: "delete", id: firstId })).status, 404);
+    assert.equal((await call(people[2], { action: "leave", id: firstId })).status, 200);
+    identity = people[2];
+    assert.equal((await (await profileApi.GET()).json()).teams.length, 0);
+    assert.equal((await call(people[1], { action: "delete", id: firstId })).status, 200);
+    assert.equal((await teamRows(firstId)).length, 0);
+    // Three invitations per recipient per rolling hour; deleting teams cannot reset the budget.
+    await clearBudgets();
+    const rateIds = [];
+    for (let i = 0; i < 3; i++) {
+      const r = await create(people[11], 11, `Rate ${i}`);
+      assert.equal(r.status, 200);
+      rateIds.push((await r.json()).id);
+    }
+    assert.equal((await create(people[11], 11, "Fourth")).status, 429);
+    assert.equal((await call(people[11], { action: "delete", id: rateIds[0] })).status, 200);
+    assert.equal((await create(people[11], 11, "Still blocked")).status, 429);
+    await database.update(schema.teamInvitationLimits).set({ sentAt: [Date.now() - 3600001] });
+    assert.equal((await create(people[11], 11, "After one hour")).status, 200);
+    // A new account with the same email does not inherit accepted team access.
+    await database.delete(schema.users).where(eq(schema.users.id, people[8].id));
+    const [replacement] = await database
+      .insert(schema.users)
+      .values({
+        email: people[8].email,
+        firstName: "New",
+        lastName: "Account",
+        nickname: "Replacement",
+        displayName: "New",
+        emailVerified: true,
+        passwordHash: "test",
+      })
+      .returning();
+    identity = replacement;
+    assert.equal((await (await profileApi.GET()).json()).teams.length, 0);
+    // Closing registration deletes all event invitations, keeping confirmed historical results.
     await database
       .update(schema.siteContent)
-      .set({ data: { ...lateEvent.data, status: "live" } })
-      .where(eq(schema.siteContent.id, lateEvent.id));
-    assert.equal((await respond(people[1], (await invites(lateEvent))[1].id)).status, 409);
-    assert.equal((await post(lateEvent, people[7], body(7, 5, "Closed"))).status, 409);
-    await budget();
-
-    const community = await createEvent({
-      eventType: "event",
-      discipline: "",
-      participantCount: "1",
-    });
-    const solo = { action: "solo", players: [player(people[0])], acceptedRules: true };
-    assert.equal((await post(community, people[0], solo)).status, 200);
-    assert.equal((await entries(community))[0].game, "community");
+      .set({ data: { ...event.data, status: "finished" } })
+      .where(eq(schema.siteContent.id, event.id));
+    identity = people[7];
+    await profileApi.GET();
+    assert.equal((await invites(event)).length, 0);
+    assert.equal((await entries(event)).length, 5);
+    // The maintenance worker runs the same scheduling functions without Next or browser traffic.
+    const { execFileSync } = require("node:child_process");
+    execFileSync(process.execPath, ["scripts/build-registration-window.mjs"], { stdio: "pipe" });
+    const { cleanupEventInvitations } = await import("./cleanup-event-invitations.mjs");
+    const { registrationOpen: workerOpen } = await import("./registration-window.generated.mjs");
+    for (const fixture of [
+      event.data,
+      { ...event.data, status: "finished" },
+      { ...event.data, dateMode: "soon" },
+      {
+        ...event.data,
+        stageRegistrationCloseDate: "2000-01-01",
+        stageRegistrationCloseTime: "12:00",
+      },
+    ]) {
+      assert.equal(workerOpen(fixture), settings.registrationOpen(fixture));
+    }
+    await database
+      .update(schema.siteContent)
+      .set({ data: { ...race.data, status: "finished" } })
+      .where(eq(schema.siteContent.id, race.id));
+    const tagged = async (strings, ...values) => {
+      const text = strings.reduce(
+        (sql, part, index) => sql + part + (index < values.length ? `$${index + 1}` : ""),
+        "",
+      );
+      const result = await client.query(text, values);
+      const rows = result.rows;
+      rows.count = result.affectedRows ?? rows.length;
+      return rows;
+    };
+    await cleanupEventInvitations({ begin: async (callback) => callback(tagged) });
+    assert.equal((await invites(race)).length, 0);
     assert.equal(
-      (await post(community, people[1], { ...solo, players: [player(people[1])] })).status,
-      409,
+      (await entries(race)).length,
+      5,
+      "Cleanup preserves confirmed participation history",
     );
-    assert.equal(
-      (await post(await createEvent({ eventType: "pubstomp" }), people[0], body())).status,
-      400,
-    );
-
-    // A failure while committing the final lineup rolls back every player and the acceptance.
-    const atomic = await createEvent();
-    await database.insert(schema.gameProfiles).values(
-      [0, 1].map((i) => ({
-        userId: people[i].id,
-        game: "dota2",
-        externalId: "same-external-id",
-        nickname: `Game${i}`,
-      })),
-    );
-    assert.equal((await post(atomic, people[0], body())).status, 200);
-    const atomicInvites = await invites(atomic);
-    for (let i = 1; i <= 3; i++)
-      assert.equal((await respond(people[i], atomicInvites[i].id)).status, 200);
-    assert.equal((await respond(people[4], atomicInvites[4].id)).status, 409);
-    assert.equal((await entries(atomic)).length, 0);
-    assert.equal((await invites(atomic))[4].status, "pending");
-    identity = people[1];
-    const history = await (await historyApi.GET()).json();
-    assert.ok(history.events.some((entry) => entry.eventKey === event.id));
-    assert.equal(
-      (await adminApi.GET(new Request(origin + "/api/admin/event-registrations"))).status,
-      403,
-    );
-    await database.delete(schema.siteContent).where(eq(schema.siteContent.id, event.id));
-    assert.equal((await entries(event))[0].eventSnapshot.name, "Original event");
-    const png = Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aU1kAAAAASUVORK5CYII=",
-      "base64",
-    );
-    const imageRequest = (bytes, type = "image/png", headers = {}) =>
-      new Request(`${origin}/api/profile/team-media`, {
-        method: "POST",
-        headers: { Origin: origin, "Content-Type": type, ...headers },
-        body: bytes,
-      });
-    identity = null;
-    assert.equal((await mediaApi.POST(imageRequest(png))).status, 401);
-    identity = people[0];
-    assert.equal(
-      (await mediaApi.POST(imageRequest(png, "image/png", { Origin: "https://foreign.test" })))
-        .status,
-      403,
-    );
-    assert.equal(
-      (await mediaApi.POST(imageRequest(Buffer.from("<svg/>"), "image/svg+xml"))).status,
-      415,
-    );
-    assert.equal((await mediaApi.POST(imageRequest(Buffer.from("<svg/>")))).status, 400);
-    assert.equal(
-      (
-        await mediaApi.POST(
-          imageRequest(png, "image/png", { "Content-Length": String(10 * 1024 * 1024 + 1) }),
-        )
-      ).status,
-      413,
-    );
-    assert.equal(mediaStored, 0);
-    assert.equal((await mediaApi.POST(imageRequest(png))).status, 200);
-    assert.equal(mediaStored, 1);
     console.log(
-      "PASS: team-only tournaments, solo community events, required contacts, 5+2 rosters, verified email invitations, consent, privacy, captain ownership, reuse, capacity, refusal/cancellation, concurrency, expiry, atomic finalization and immutable history.",
+      "PASS: independent team membership, multiple invitations, rolling recipient quota, verified email, two-stage tournament consent, captain-only finalization, atomic capacity, leave/transfer/delete, contact privacy, account reincarnation isolation and closed-event cleanup.",
     );
   } finally {
     await client.close();

@@ -1,4 +1,4 @@
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
 import path from "node:path";
@@ -46,8 +46,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         headers,
       });
     }
-    const bytes = await readFile(path.join(process.cwd(), "data", "uploads", "content", file));
-    return new Response(bytes, {
+    const filename = path.join(process.cwd(), "data", "uploads", "content", file);
+    const { size } = await stat(filename);
+    const stream = createReadStream(filename, { start: 0, end: size - 1 });
+    return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, {
       headers: {
         "Content-Type": file.endsWith("svg")
           ? "image/svg+xml"
@@ -56,7 +58,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
             : file.endsWith("jpg")
               ? "image/jpeg"
               : "image/webp",
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Content-Length": String(size),
+        "Cache-Control": "public, max-age=3600",
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'none'",
       },

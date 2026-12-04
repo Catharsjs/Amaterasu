@@ -120,6 +120,20 @@
       "when": 1795950910999,
       "tag": "0016_nappy_thundra",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796416843521,
+      "tag": "0017_bouncy_lockheed",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796418576025,
+      "tag": "0018_graceful_norrin_radd",
+      "breakpoints": true
     }
   ]
 }

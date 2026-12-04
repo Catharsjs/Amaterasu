@@ -3,7 +3,8 @@ import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { consume, limitApiRequest } from "../../../lib/auth-request";
 import { readRequestBytes, RequestBodyError } from "../../../lib/request-body";
 import { imageDimensions } from "../../../lib/cms/image-dimensions";
-import { storeMedia } from "../../../lib/cms/media-storage";
+import { storeOwnedMedia } from "../../../lib/cms/owned-media";
+import { safeImage } from "../../../lib/cms/safe-image";
 export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request)) return new Response(null, { status: 403 });
   try {
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
     if (!size || size.width < 1 || size.height < 1 || size.width > 8192 || size.height > 8192)
       return Response.json({ error: "Некоректне зображення. Максимум 8192 px." }, { status: 400 });
     return Response.json(
-      { url: await storeMedia(bytes, format) },
+      { url: await storeOwnedMedia((await safeImage(bytes, format)).bytes, format, user) },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

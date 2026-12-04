@@ -120,6 +120,15 @@ export class RegistrationError extends Error {
   }
 }
 export const registrationMessages = {
+  invitations: [
+    "Не більше трьох запрошень одному гравцю за годину. Спробуйте пізніше.",
+    "At most three invitations per player per hour. Please try later.",
+  ],
+  teamReady: [
+    "Команда ще не виконала всі умови. Перевірте підтвердження у профілі.",
+    "The team has not met all requirements. Check confirmations in your profile.",
+  ],
+
   logo: ["Додайте лого команди.", "Add a team logo."],
   closed: [
     "Реєстрацію закрито або подія вже почалася.",

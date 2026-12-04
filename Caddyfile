@@ -8,6 +8,23 @@
 	}
 }
 
+(news_image_files) {
+	@newsImage {
+		method GET HEAD
+		path_regexp newsImage ^/api/media/[a-f0-9-]{36}\.(png|jpg|webp|svg)$
+	}
+	handle @newsImage {
+		root * /srv/uploads/content
+		uri strip_prefix /api/media
+		header {
+			Cache-Control "public, max-age=3600"
+			X-Content-Type-Options "nosniff"
+			Content-Security-Policy "sandbox; default-src 'none'; style-src 'none'"
+		}
+		file_server
+	}
+}
+
 (news_video_files) {
 	@newsVideo {
 		method GET HEAD
@@ -29,6 +46,7 @@
 		max_size 54MB
 	}
 	import news_video_files
+	import news_image_files
 	handle {
 		reverse_proxy app:3000 {
 			header_up X-Amaterasu-Client-IP {remote_host}
@@ -56,6 +74,7 @@
 	route {
 		respond @missingVisitor "Missing Cloudflare visitor identity" 400
 		import news_video_files
+		import news_image_files
 		handle {
 			reverse_proxy app:3000 {
 				header_up X-Amaterasu-Client-IP {http.request.header.CF-Connecting-IP}

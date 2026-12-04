@@ -13,7 +13,7 @@ import { submitTeamRegistration } from "../../../../lib/events/team-registration
 import { consume, limitApiRequest } from "../../../../lib/auth-request";
 import { eventInvitations, eventTeams } from "../../../../../db/schema";
 import { getDb } from "../../../../../db";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { recordRegistrationAnalytics } from "../../../../lib/analytics/registration-server";
 
 export const dynamic = "force-dynamic";
@@ -38,8 +38,8 @@ export async function GET(_request: Request, context: Context) {
           .where(
             and(
               eq(eventInvitations.eventKey, id),
-              eq(eventInvitations.email, user.email.toLowerCase()),
-              inArray(eventTeams.status, ["pending", "confirmed"]),
+              eq(eventInvitations.userId, user.id),
+              eq(eventTeams.status, "confirmed"),
             ),
           )
       : [];

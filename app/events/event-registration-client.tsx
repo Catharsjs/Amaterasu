@@ -5,6 +5,7 @@ import { BackLink } from "../back-link";
 import { SiteFooter } from "../site-chrome";
 import { useLanguage } from "../use-language";
 import type { ContentRecord } from "../lib/cms/config";
+import { TeamSelector, teamUnavailableReason } from "./team-selector";
 import type { RegistrationPlayer } from "../../db/schema";
 import {
   registrationMessages,
@@ -18,7 +19,7 @@ import {
 } from "../lib/events/team-registration-model";
 import type { PublicEventRegistrations } from "../lib/events/registration-types";
 import type { ProfileTeamData } from "../profile/team-panels";
-import { RegistrationFields, RegistrationImage } from "./registration-fields";
+import { RegistrationFields } from "./registration-fields";
 import { eventConditions } from "./event-detail-model";
 import { ParticipationRequirements } from "./participation-requirements";
 import { analyticsVisitor } from "../lib/analytics/client";
@@ -39,7 +40,6 @@ export default function EventRegistrationClient({
   const [teams, setTeams] = useState<ProfileTeamData["teams"]>([]);
   const [sourceTeamId, setSourceTeamId] = useState<number | undefined>();
   const [name, setName] = useState("");
-  const [logo, setLogo] = useState("");
   const [players, setPlayers] = useState<RegistrationPlayer[]>([]);
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -104,22 +104,52 @@ export default function EventRegistrationClient({
       });
     return () => controller.abort();
   }, [endpoint, localPreview, team, en]);
+  useEffect(() => {
+    if (!team || !data?.viewer || typeof window.addEventListener !== "function") return;
+    const controller = new AbortController();
+    const update = () => {
+      if (document.visibilityState !== "visible" || operation.current) return;
+      fetch("/api/profile/teams", { cache: "no-store", signal: controller.signal })
+        .then(async (response) => {
+          if (response.ok) {
+            const result: ProfileTeamData = await response.json();
+            setTeams(result.teams.filter((team) => team.captain));
+          }
+        })
+        .catch(() => {});
+    };
+    const timer = setInterval(update, 25000);
+    window.addEventListener("focus", update);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      window.removeEventListener("focus", update);
+    };
+  }, [team, data?.viewer]);
   const open = initialRecord && now !== null && registrationOpen(initialRecord.data, now);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (operation.current || uploads || !open || !settings) return;
-    if (team && !logo) {
-      setError(registrationMessages.logo[en ? 1 : 0]);
+    const selected = teams.find((row) => row.id === sourceTeamId);
+    if (team && (!selected || teamUnavailableReason(selected, id, en))) {
+      setError(
+        selected
+          ? teamUnavailableReason(selected, id, en)
+          : en
+            ? "Choose a team."
+            : "Оберіть команду.",
+      );
       return;
     }
-    const body = {
-      action: settings.mode,
-      teamName: name,
-      logoUrl: logo,
-      sourceTeamId,
-      players: players.filter((player, index) => index < 5 || registrationPlayerHasData(player)),
-      acceptedRules: accepted,
-    };
+    const body = team
+      ? { action: "team", sourceTeamId, acceptedRules: accepted }
+      : {
+          action: settings.mode,
+          teamName: "",
+          logoUrl: "",
+          players: players.slice(0, 1),
+          acceptedRules: accepted,
+        };
     try {
       teamRegistrationInput(body);
     } catch {
@@ -203,14 +233,14 @@ export default function EventRegistrationClient({
               {en ? "Sign in" : "Увійти"} ↗
             </Link>
           </section>
-        ) : data.mine || data.application || saved ? (
+        ) : data.mine || data.application?.status === "confirmed" || saved ? (
           <section className="event-registration-success">
             <p className="kicker">{en ? "REGISTRATION SAVED" : "ЗАЯВКУ ЗБЕРЕЖЕНО"}</p>
             <h2>
               {data.application?.name || name || (en ? "You are registered" : "Ви зареєстровані")}
             </h2>
             <p>
-              {team && data.application?.status !== "confirmed"
+              {team && !saved && data.application?.status !== "confirmed"
                 ? en
                   ? "Your team is waiting for all five starters. Invitations are in each player’s profile; view the status in Teams."
                   : "Команда очікує підтвердження всіх п’яти основних гравців. Запрошення — у профілях учасників, статус складу — у вкладці «Команди»."
@@ -238,119 +268,82 @@ export default function EventRegistrationClient({
             <fieldset disabled={busy}>
               {team && (
                 <section className="registration-team-heading">
-                  <h2>{en ? "1. Team" : "1. Команда"}</h2>
-                  {teams.length > 0 && (
-                    <label>
-                      {en ? "Use a saved team" : "Використати збережену команду"}
-                      <select
-                        value={sourceTeamId || ""}
-                        disabled={uploads > 0}
-                        onChange={(event) => {
-                          const selected = teams.find(
-                            (row) => row.id === Number(event.target.value),
-                          );
-                          setSourceTeamId(selected?.id);
-                          setName(selected?.name || "");
-                          setLogo(selected?.logoUrl || "");
-                          if (selected)
-                            setPlayers(
-                              Array.from({ length: 7 }, (_, index) => {
-                                const player = selected.roster[index] || emptyRegistrationPlayer();
-                                return index === 0
-                                  ? { ...player, email: data.viewer!.email }
-                                  : player;
-                              }),
-                            );
-                        }}
-                      >
-                        <option value="">{en ? "New team" : "Нова команда"}</option>
-                        {teams.map((row) => (
-                          <option key={row.id} value={row.id}>
-                            {row.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  <label>
-                    {en ? "Team name" : "Назва команди"}
-                    <input
-                      required
-                      minLength={2}
-                      maxLength={60}
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                    />
-                  </label>
-                  <RegistrationImage
-                    preset="logo"
-                    required
-                    label={en ? "Team logo" : "Лого команди"}
-                    value={logo}
-                    onChange={setLogo}
+                  <h2>{en ? "Team" : "Команда"}</h2>
+                  <TeamSelector
+                    teams={teams}
+                    eventId={id}
+                    selected={sourceTeamId}
                     en={en}
-                    onBusy={(delta) => setUploads((n) => n + delta)}
+                    onChange={(selected) => {
+                      setSourceTeamId(selected.id);
+                      setName(selected.name);
+                    }}
                   />
+                  <Link className="text-btn" href="/profile?tab=teams">
+                    {en ? "Manage teams and invitations" : "Керувати командами та запрошеннями"} ↗
+                  </Link>
                 </section>
               )}
-              <div className="registration-roster">
-                {players.map((player, index) => (
-                  <details
-                    className="registration-player-card"
-                    key={index}
-                    open={index === 0 ? true : undefined}
-                  >
-                    <summary>
-                      <span>
-                        {index === 0
-                          ? team
-                            ? en
-                              ? "2. Captain"
-                              : "2. Капітан"
-                            : en
-                              ? "Your details"
-                              : "Ваші дані"
-                          : index < 5
-                            ? `${en ? "Player" : "Гравець"} ${index + 1}`
-                            : `${en ? "Reserve" : "Запасний"} ${index - 4}`}
-                      </span>
-                      <small>
-                        {player.nickname || (en ? "Fill in details" : "Заповніть дані")}
-                      </small>
-                    </summary>
-                    <div className="registration-player-body">
-                      <RegistrationFields
-                        required={index < 5 || registrationPlayerHasData(player)}
-                        player={player}
-                        emailLocked={index === 0}
-                        en={en}
-                        onBusy={(delta) => setUploads((n) => n + delta)}
-                        onChange={(next) =>
-                          setPlayers((current) =>
-                            current.map((row, i) => (i === index ? { ...row, ...next } : row)),
-                          )
-                        }
-                      />
-                      {index >= 5 && (
-                        <button
-                          type="button"
-                          className="text-btn"
-                          disabled={uploads > 0}
-                          onClick={() =>
+              {!team && (
+                <div className="registration-roster">
+                  {players.map((player, index) => (
+                    <details
+                      className="registration-player-card"
+                      key={index}
+                      open={index === 0 ? true : undefined}
+                    >
+                      <summary>
+                        <span>
+                          {index === 0
+                            ? team
+                              ? en
+                                ? "2. Captain"
+                                : "2. Капітан"
+                              : en
+                                ? "Your details"
+                                : "Ваші дані"
+                            : index < 5
+                              ? `${en ? "Player" : "Гравець"} ${index + 1}`
+                              : `${en ? "Reserve" : "Запасний"} ${index - 4}`}
+                        </span>
+                        <small>
+                          {player.nickname || (en ? "Fill in details" : "Заповніть дані")}
+                        </small>
+                      </summary>
+                      <div className="registration-player-body">
+                        <RegistrationFields
+                          required={index < 5 || registrationPlayerHasData(player)}
+                          player={player}
+                          emailLocked={index === 0}
+                          en={en}
+                          onBusy={(delta) => setUploads((n) => n + delta)}
+                          onChange={(next) =>
                             setPlayers((current) =>
-                              current.map((row, i) =>
-                                i === index ? emptyRegistrationPlayer() : row,
-                              ),
+                              current.map((row, i) => (i === index ? { ...row, ...next } : row)),
                             )
                           }
-                        >
-                          {en ? "Clear details" : "Очистити дані"}
-                        </button>
-                      )}
-                    </div>
-                  </details>
-                ))}
-              </div>
+                        />
+                        {index >= 5 && (
+                          <button
+                            type="button"
+                            className="text-btn"
+                            disabled={uploads > 0}
+                            onClick={() =>
+                              setPlayers((current) =>
+                                current.map((row, i) =>
+                                  i === index ? emptyRegistrationPlayer() : row,
+                                ),
+                              )
+                            }
+                          >
+                            {en ? "Clear details" : "Очистити дані"}
+                          </button>
+                        )}
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              )}
               {initialRecord && (
                 <ParticipationRequirements text={eventConditions(initialRecord.data, lang)} en={en}>
                   {team && (
@@ -391,7 +384,18 @@ export default function EventRegistrationClient({
                 <button
                   className="primary-btn"
                   type="submit"
-                  disabled={busy || uploads > 0 || !accepted}
+                  disabled={
+                    busy ||
+                    uploads > 0 ||
+                    !accepted ||
+                    Boolean(
+                      team &&
+                      (!sourceTeamId ||
+                        !teams.some(
+                          (row) => row.id === sourceTeamId && !teamUnavailableReason(row, id, en),
+                        )),
+                    )
+                  }
                 >
                   {uploads > 0
                     ? en

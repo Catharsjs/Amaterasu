@@ -8,12 +8,12 @@
   "scripts": {
     "clean": "node scripts/clean.mjs",
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/build-registration-window.mjs && next build",
     "start": "next start",
     "lint": "eslint . --ignore-pattern .next",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node scripts/check-user-public-ids.mjs && node scripts/check-account-deletion.cjs && node scripts/check-security-controls.cjs && node scripts/check-news-upload.cjs && node scripts/check-remote-image.cjs && node scripts/check-news-import.cjs && node scripts/check-news-translation.mjs && node scripts/check-auth-security.cjs && node scripts/check-auth-rate-limits.cjs && node scripts/check-passwords.cjs && node scripts/check-content-editor.cjs && node scripts/check-email.cjs && node scripts/check-site-data.cjs && node scripts/check-navigation-scroll.cjs && node scripts/check-event-registration.cjs && node scripts/check-analytics.cjs",
+    "test": "node scripts/check-user-public-ids.mjs && node scripts/check-account-deletion.cjs && node scripts/check-media-security.cjs && node scripts/check-security-controls.cjs && node scripts/check-news-upload.cjs && node scripts/check-remote-image.cjs && node scripts/check-news-import.cjs && node scripts/check-news-translation.mjs && node scripts/check-auth-security.cjs && node scripts/check-auth-rate-limits.cjs && node scripts/check-passwords.cjs && node scripts/check-content-editor.cjs && node scripts/check-email.cjs && node scripts/check-site-data.cjs && node scripts/check-navigation-scroll.cjs && node scripts/check-event-registration.cjs && node scripts/check-analytics.cjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrate.mjs",
     "dev:services": "docker compose -f docker-compose.dev.yml up -d",
@@ -32,7 +32,8 @@
     "parse5": "^8.1.1",
     "postgres": "^3.4.7",
     "react": "19.2.6",
-    "react-dom": "19.2.6"
+    "react-dom": "19.2.6",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",
@@ -42,12 +43,21 @@
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "drizzle-kit": "0.31.11",
-    "eslint": "9.39.4",
+    "eslint": "9.39.5",
     "eslint-config-next": "16.4.5",
     "prettier": "3.9.10",
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3"
   },
   "type": "module",
-  "displayName": "Amaterasu Esports"
+  "displayName": "Amaterasu Esports",
+  "overrides": {
+    "cross-spawn@^7.0.0": "7.1.1",
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.8"
+    }
+  }
 }

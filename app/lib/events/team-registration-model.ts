@@ -84,6 +84,22 @@ export function teamRegistrationInput(value: unknown): TeamRegistrationInput {
     throw new RegistrationError("invalid");
   const body = value as Record<string, unknown>;
   if (
+    body.action === "team" &&
+    body.acceptedRules === true &&
+    Number.isSafeInteger(body.sourceTeamId) &&
+    Number(body.sourceTeamId) > 0 &&
+    body.players === undefined
+  )
+    return {
+      action: "team",
+      sourceTeamId: Number(body.sourceTeamId),
+      acceptedRules: true,
+      teamName: "",
+      logoUrl: "",
+      players: [],
+    };
+
+  if (
     body.acceptedRules !== true ||
     !["team", "solo"].includes(String(body.action)) ||
     !Array.isArray(body.players)
