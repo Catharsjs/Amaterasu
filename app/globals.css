@@ -1463,11 +1463,8 @@ footer#footer > p {
   content: "";
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(rgba(180, 180, 180, 0.18), rgba(180, 180, 180, 0.18)) 0
-      var(--hero-axis-y, 68%) / 100% 1px no-repeat,
-    linear-gradient(rgba(180, 180, 180, 0.18), rgba(180, 180, 180, 0.18))
-      var(--hero-text-guide-left) 0 / 1px 100% no-repeat;
+  background: linear-gradient(rgba(180, 180, 180, 0.18), rgba(180, 180, 180, 0.18))
+    var(--hero-text-guide-left) 0 / 1px 100% no-repeat;
   pointer-events: none;
 }
 .hero-emblem .atom-mark {
@@ -1549,11 +1546,6 @@ footer#footer .socials {
     --hero-emblem-size: 1134px;
     right: -712px;
     top: var(--hero-axis-y, 60%);
-  }
-  .hero::before {
-    background-position:
-      0 var(--hero-axis-y, 60%),
-      var(--hero-text-guide-left) 0;
   }
 }
 @media (max-width: 600px) {

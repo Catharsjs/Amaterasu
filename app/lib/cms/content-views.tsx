@@ -176,6 +176,18 @@ export function TeamCard({
     </Link>
   );
 }
+export function TeamCardPlaceholder({ lang, role }: { lang: Language; role?: string }) {
+  return (
+    <article className="person-card person-card-placeholder">
+      <div className="person-photo">
+        <PersonPhotoPlaceholder />
+      </div>
+      <h3>{lang === "uk" ? "Це можете бути ви" : "This could be you"}</h3>
+      {role && <p>{role}</p>}
+    </article>
+  );
+}
+
 export function MemberProfile({
   member,
   lang,

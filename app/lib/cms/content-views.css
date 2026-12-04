@@ -21,6 +21,14 @@
   outline: 2px solid var(--red);
   outline-offset: 4px;
 }
+.person-card-placeholder {
+  cursor: default;
+  text-align: center;
+}
+.person-card-placeholder:hover {
+  border-color: var(--line);
+  transform: none;
+}
 .person-photo {
   height: 280px;
   position: relative;

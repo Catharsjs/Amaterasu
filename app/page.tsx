@@ -6,10 +6,22 @@ import { useSiteData } from "./site-data";
 import { useLanguage } from "./use-language";
 import { usePageCopy, useContent } from "./lib/cms/use-content";
 import { SiteFooter } from "./site-chrome";
-import { EventCard, PantheonCard, TeamCard } from "./lib/cms/content-views";
+import { EventCard, PantheonCard, TeamCard, TeamCardPlaceholder } from "./lib/cms/content-views";
 import type { Member } from "./lib/cms/content-model";
 import { NewsCard } from "./news/news-card";
 import { latestTournamentWinners } from "./lib/cms/event-winners";
+
+const singleRowTeamRoles = ["Founder", "Tournament Manager", "Content Manager", "Moderator"];
+const twoRowTeamRoles = [
+  "Founder",
+  "Tournament Manager",
+  "Content Manager",
+  "Full-Stack Engineer",
+  "Moderator",
+  "Project Manager",
+  "Community Caster",
+  "System Administrator",
+];
 
 const copy = {
   uk: {
@@ -168,6 +180,7 @@ export default function Home() {
   const latestWinners = latestTournamentWinners(content);
   const events = content.filter((r) => r.kind === "events");
   const team = content.filter((r) => r.kind === "team");
+  const teamRoles = team.length <= 4 ? singleRowTeamRoles : twoRowTeamRoles;
   const { news } = useSiteData();
   const posts = news.slice(0, 3);
   const t = usePageCopy("home", copy[lang], lang);
@@ -207,6 +220,12 @@ export default function Home() {
   }, [filter, content]);
 
   useLayoutEffect(() => {
+    // Native anchors align the decorations before the first paint.
+    if (
+      typeof CSS !== "undefined" &&
+      CSS.supports("top", "calc((anchor(--hero-title bottom) + anchor(--hero-lead top)) / 2)")
+    )
+      return;
     const hero = heroRef.current;
     const title = hero?.querySelector<HTMLElement>(".hero-title");
     const lead = hero?.querySelector<HTMLElement>(".hero-lead");
@@ -217,6 +236,7 @@ export default function Home() {
         (title.getBoundingClientRect().bottom + lead.getBoundingClientRect().top) / 2 -
         hero.getBoundingClientRect().top;
       hero.style.setProperty("--hero-axis-y", `${axis}px`);
+      hero.dataset.axisReady = "true";
     };
     alignAxis();
     const observer = new ResizeObserver(alignAxis);
@@ -246,16 +266,6 @@ export default function Home() {
       <main className="home-page">
         <section className="hero" id="top" ref={heroRef}>
           <div className="hero-noise" />
-          <div
-            className="hero-emblem"
-            style={{ transform: `translateY(-50%) rotate(${scrollY * -0.035}deg)` }}
-          >
-            <div className="sun-orbit orbit-one" aria-hidden="true" />
-            <div className="sun-orbit orbit-two" aria-hidden="true" />
-            <div className="sun-orbit orbit-three" aria-hidden="true" />
-            <div className="hero-axis-ring" aria-hidden="true" />
-            <AtomMark />
-          </div>
           <div className="hero-content">
             <p className="eyebrow">
               <span />
@@ -270,6 +280,18 @@ export default function Home() {
               </strong>
             </h1>
             <p className="hero-lead">{t.lead}</p>
+          </div>
+          <div className="hero-horizontal-guide" aria-hidden="true" />
+          <div
+            className="hero-emblem"
+            aria-hidden="true"
+            style={{ transform: `translateY(-50%) rotate(${scrollY * -0.035}deg)` }}
+          >
+            <div className="sun-orbit orbit-one" />
+            <div className="sun-orbit orbit-two" />
+            <div className="sun-orbit orbit-three" />
+            <div className="hero-axis-ring" />
+            <AtomMark />
           </div>
           <div className="hero-bottom">
             <div className="hero-actions">
@@ -443,6 +465,16 @@ export default function Home() {
                 lang={lang}
               />
             ))}
+            {Array.from(
+              { length: team.length === 0 ? 4 : (4 - (team.length % 4)) % 4 },
+              (_, index) => (
+                <TeamCardPlaceholder
+                  key={`team-placeholder-${index}`}
+                  lang={lang}
+                  role={teamRoles[team.length + index]}
+                />
+              ),
+            )}
           </div>
         </section>
       </main>

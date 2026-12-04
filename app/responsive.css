@@ -201,6 +201,33 @@ main:not(.cms) :where(.primary-btn, .text-btn, .account-primary, .article-back, 
   min-width: 0;
   max-width: min(1100px, 100%);
 }
+.hero-horizontal-guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--hero-axis-y, 68%);
+  height: 1px;
+  background: rgba(180, 180, 180, 0.18);
+  pointer-events: none;
+}
+.home-page .hero :is(.hero-horizontal-guide, .hero-emblem) {
+  visibility: hidden;
+}
+.home-page .hero[data-axis-ready="true"] :is(.hero-horizontal-guide, .hero-emblem) {
+  visibility: visible;
+}
+@supports (top: calc((anchor(--hero-title bottom) + anchor(--hero-lead top)) / 2)) {
+  .home-page .hero-title {
+    anchor-name: --hero-title;
+  }
+  .home-page .hero-lead {
+    anchor-name: --hero-lead;
+  }
+  .home-page .hero :is(.hero-horizontal-guide, .hero-emblem) {
+    top: calc((anchor(--hero-title bottom) + anchor(--hero-lead top)) / 2);
+    visibility: visible;
+  }
+}
 .hero h1.hero-title {
   font-size: min(9cqw, 15svh, 118px);
   letter-spacing: -0.065em;
