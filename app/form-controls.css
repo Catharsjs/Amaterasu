@@ -1,0 +1,17 @@
+/* Browser autofill must keep the site's dark fields, including while focused. */
+input,
+textarea,
+select {
+  color-scheme: dark;
+}
+:is(input, textarea, select):is(:autofill, :-webkit-autofill) {
+  color: var(--field-autofill-text, var(--white));
+  -webkit-text-fill-color: var(--field-autofill-text, var(--white)) !important;
+  caret-color: var(--field-autofill-text, var(--white));
+  -webkit-box-shadow:
+    inset 0 0 0 1000px var(--field-autofill-background, #100909),
+    var(--field-autofill-focus-shadow, 0 0 0 0 transparent) !important;
+  box-shadow:
+    inset 0 0 0 1000px var(--field-autofill-background, #100909),
+    var(--field-autofill-focus-shadow, 0 0 0 0 transparent) !important;
+}

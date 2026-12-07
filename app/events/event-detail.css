@@ -693,6 +693,23 @@
   width: min(280px, 100%);
   border: 1px solid var(--line);
 }
+.registration-image-picker-logo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.registration-image-picker-logo .registration-image-frame,
+.registration-image-picker-logo:not(:has(img)) .registration-pick-image {
+  grid-column: 1 / -1;
+}
+.registration-image-picker-logo .registration-pick-image {
+  min-width: 0;
+}
+.registration-image-picker-logo .registration-pick-image:last-child {
+  border-left: 1px solid var(--line);
+}
+.registration-image-field .registration-required {
+  color: var(--red);
+}
 .registration-image-frame {
   position: relative;
   background-color: #100909;

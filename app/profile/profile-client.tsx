@@ -1,12 +1,18 @@
 "use client";
+import Image from "next/image";
 import { profileLimits, namePattern, nicknamePattern, normalizeName } from "../lib/auth-validation";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AuthUser } from "../lib/auth";
 import { useLanguage } from "../use-language";
 import { SiteFooter, SiteHeaderPreview } from "../site-chrome";
+import { useEditorToolbar } from "../admin/use-editor-toolbar";
 import { DeleteAccount } from "./delete-account";
-import { TeamPanels } from "./team-panels";
+import { TeamPanels, type TeamPanelsHandle } from "./team-panels";
+import { ProfileEmptyState } from "./profile-empty-state";
+import { TeamCard } from "../lib/cms/content-views";
+import { RegistrationImage } from "../events/registration-fields";
+import "../events/event-detail.css";
 
 type Profile = {
   firstName: string;
@@ -15,6 +21,10 @@ type Profile = {
   nickname: string;
   avatarKey: string;
   role: string;
+  photoUrl?: string;
+  telegram?: string;
+  discord?: string;
+  emailVerified?: boolean;
 };
 
 const emptyProfile: Profile = {
@@ -26,7 +36,14 @@ const emptyProfile: Profile = {
   role: "user",
 };
 const profileFingerprint = (profile: Profile) =>
-  JSON.stringify([profile.firstName, profile.lastName, profile.nickname]);
+  JSON.stringify([
+    profile.firstName,
+    profile.lastName,
+    profile.nickname,
+    profile.photoUrl || "",
+    profile.telegram || "",
+    profile.discord || "",
+  ]);
 
 export default function ProfileClient({
   identity,
@@ -40,6 +57,8 @@ export default function ProfileClient({
   const { lang } = useLanguage();
   const en = lang === "en";
   const saving = useRef(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const profileFormRef = useRef<HTMLFormElement>(null);
   const [profile, setProfile] = useState<Profile>({ ...emptyProfile, ...identity });
   const [savedProfile, setSavedProfile] = useState(profileFingerprint(identity));
   const [attempted, setAttempted] = useState(false);
@@ -53,6 +72,68 @@ export default function ProfileClient({
       : "profile",
   );
   const [pendingRequests, setPendingRequests] = useState(0);
+  const [uploads, setUploads] = useState(0);
+  const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(null);
+  const [editing, setEditing] = useState(false);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const teamPanelsRef = useRef<TeamPanelsHandle>(null);
+  const profileViewRef = useRef<HTMLDivElement>(null);
+  const profileCardRef = useRef<HTMLDivElement>(null);
+  const wasEditing = useRef(false);
+  useLayoutEffect(() => {
+    if (editing) {
+      profileFormRef.current
+        ?.querySelector<HTMLInputElement>('input[autocomplete="given-name"]')
+        ?.focus({ preventScroll: true });
+    } else if (wasEditing.current) {
+      editButtonRef.current?.focus({ preventScroll: true });
+    }
+    wasEditing.current = editing;
+  }, [editing]);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const panelsRef = useRef<HTMLDivElement>(null);
+  useEditorToolbar(toolbarRef, panelsRef, true, tab);
+  const localImages = useRef(new Set<string>());
+  useEffect(() => {
+    const images = localImages.current;
+    return () => {
+      for (const url of images) URL.revokeObjectURL(url);
+    };
+  }, []);
+  async function previewUpload(file: File) {
+    const url = URL.createObjectURL(file);
+    localImages.current.add(url);
+    return url;
+  }
+
+  useLayoutEffect(() => {
+    const card = profileCardRef.current;
+    const content = contentRef.current;
+    if (!card || !content) return;
+    const measure = () => {
+      const height = card.getBoundingClientRect().height;
+      if (height > 0) content.style.setProperty("--profile-view-height", `${height}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(card);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const form = profileViewRef.current;
+    const content = contentRef.current;
+    if (!form || !content) return;
+    const measure = () => {
+      const height = form.getBoundingClientRect().height;
+      if (height > 0) content.style.setProperty("--profile-panel-height", `${height}px`);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(form);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (preview) {
@@ -65,6 +146,9 @@ export default function ProfileClient({
               firstName: String(stored.firstName || ""),
               lastName: String(stored.lastName || ""),
               nickname: String(stored.nickname || ""),
+              telegram: String(stored.telegram || ""),
+              discord: String(stored.discord || ""),
+              photoUrl: "",
               role: "user",
             };
             setProfile(restored);
@@ -119,15 +203,42 @@ export default function ProfileClient({
   function fieldError(key: string) {
     return fieldErrors[key] || (attempted ? validation[key] : "");
   }
-  function editField(key: "firstName" | "lastName" | "nickname", value: string) {
+  function editField(
+    key: "firstName" | "lastName" | "nickname" | "photoUrl" | "telegram" | "discord",
+    value: string,
+  ) {
+    if (!editing || busy || loadFailed) return;
     setProfile((previous) => ({ ...previous, [key]: value }));
     setFieldErrors((previous) => ({ ...previous, [key]: "" }));
     setNotice("");
   }
 
+  function resetProfileDraft() {
+    const [firstName, lastName, nickname, photoUrl, telegram, discord] = JSON.parse(
+      savedProfile,
+    ) as string[];
+    setProfile((previous) => ({
+      ...previous,
+      firstName,
+      lastName,
+      nickname,
+      photoUrl,
+      telegram,
+      discord,
+    }));
+    setAttempted(false);
+    setFieldErrors({});
+    setNotice("");
+    setEditing(false);
+  }
+  function cancelEditing() {
+    if (busy || uploads > 0) return;
+    resetProfileDraft();
+  }
+
   async function saveProfile(e: FormEvent) {
     e.preventDefault();
-    if (saving.current || busy || loadFailed || !changed) return;
+    if (!editing || saving.current || busy || uploads > 0 || loadFailed || !changed) return;
     setAttempted(true);
     if (Object.values(validation).some(Boolean)) return;
     saving.current = true;
@@ -145,6 +256,7 @@ export default function ProfileClient({
           sessionStorage.setItem("amaterasu-profile-preview", JSON.stringify(next));
           setProfile(next);
           setSavedProfile(profileFingerprint(next));
+          setEditing(false);
           setNotice(
             en ? "Test profile saved for this session." : "Тестовий профіль збережено на цю сесію.",
           );
@@ -163,6 +275,7 @@ export default function ProfileClient({
       if (response.ok) {
         setProfile({ ...next, displayName: [next.firstName, next.lastName].join(" ") });
         setSavedProfile(profileFingerprint(next));
+        setEditing(false);
         setFieldErrors({});
         setNotice(en ? "Profile saved." : "Профіль збережено.");
       } else {
@@ -198,187 +311,289 @@ export default function ProfileClient({
         }
       />
       <main className="account-shell profile-shell profile-shell-centered">
-        <div className="profile-content-centered">
-          <nav className="profile-tabs" aria-label={en ? "Profile sections" : "Розділи профілю"}>
-            {[
-              ["profile", en ? "Profile" : "Профіль"],
-              ["integrations", en ? "Integrations" : "Інтеграції"],
-              ["teams", en ? "Teams" : "Команди"],
-              ["requests", en ? "Requests" : "Запити"],
-              ["matches", en ? "Match history" : "Історія матчів"],
-            ].map(([key, label]) => (
-              <button
-                type="button"
-                key={key}
-                aria-current={tab === key ? "page" : undefined}
-                onClick={() => setTab(key)}
-              >
-                {label}
-                {key === "requests" && pendingRequests > 0 ? ` (${pendingRequests})` : ""}
-              </button>
-            ))}
-          </nav>
-          <div hidden={tab !== "profile" && tab !== "integrations"}>
-            <form
-              id="profile-details-form"
-              className="profile-details-form"
-              onSubmit={saveProfile}
-              noValidate
-              aria-busy={busy}
-            >
-              <div className="profile-panel profile-details-panel">
-                <div className="panel-heading">
-                  <div>
-                    <p className="profile-kicker">{en ? "PROFILE" : "ПРОФІЛЬ"}</p>
-                  </div>
-                </div>
-                <section className="profile-hero profile-hero-centered">
-                  <svg
-                    className="profile-person-icon"
-                    viewBox="0 0 32 32"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1"
-                    aria-hidden="true"
-                  >
-                    <circle cx="16" cy="10" r="5" />
-                    <path d="M6 28v-3a10 10 0 0 1 20 0v3" />
-                  </svg>
-                  <div className="profile-title">
-                    <h1 title={fullName}>{fullName}</h1>
-                    <p className="profile-user-id">
-                      ID: {preview ? "N/A" : `#${identity.publicId}`}
-                    </p>
-                  </div>
-                </section>
-                <div className="profile-fields-four" hidden={tab !== "profile"}>
-                  <label>
-                    {en ? "First name" : "Ім’я"}
-                    <input
-                      maxLength={profileLimits.firstName}
-                      minLength={2}
-                      value={profile.firstName}
-                      onChange={(e) => editField("firstName", e.target.value)}
-                      aria-invalid={Boolean(fieldError("firstName"))}
-                      aria-describedby={
-                        fieldError("firstName") ? "profile-firstName-error" : undefined
-                      }
-                      disabled={busy || loadFailed}
-                      autoComplete="given-name"
-                    />
-                    {fieldError("firstName") && (
-                      <small className="field-error" id="profile-firstName-error">
-                        {fieldError("firstName")}
-                      </small>
-                    )}
-                  </label>
-                  <label>
-                    {en ? "Last name" : "Прізвище"}
-                    <input
-                      maxLength={profileLimits.lastName}
-                      minLength={2}
-                      value={profile.lastName}
-                      onChange={(e) => editField("lastName", e.target.value)}
-                      aria-invalid={Boolean(fieldError("lastName"))}
-                      aria-describedby={
-                        fieldError("lastName") ? "profile-lastName-error" : undefined
-                      }
-                      disabled={busy || loadFailed}
-                      autoComplete="family-name"
-                    />
-                    {fieldError("lastName") && (
-                      <small className="field-error" id="profile-lastName-error">
-                        {fieldError("lastName")}
-                      </small>
-                    )}
-                  </label>
-                  <label>
-                    {en ? "Nickname" : "Нікнейм"}
-                    <input
-                      maxLength={profileLimits.nickname}
-                      minLength={3}
-                      value={profile.nickname}
-                      onChange={(e) => editField("nickname", e.target.value)}
-                      aria-invalid={Boolean(fieldError("nickname"))}
-                      aria-describedby={
-                        fieldError("nickname") ? "profile-nickname-error" : undefined
-                      }
-                      disabled={busy || loadFailed}
-                      placeholder="Catharsis"
-                    />
-                    {fieldError("nickname") && (
-                      <small className="field-error" id="profile-nickname-error">
-                        {fieldError("nickname")}
-                      </small>
-                    )}
-                  </label>
-                  <label>
-                    {en ? "Email" : "Електронна пошта"}
-                    <input value={identity.email} readOnly aria-readonly="true" />
-                  </label>
-                </div>
-                <section
-                  className="integrations-panel profile-integrations-section"
-                  hidden={tab !== "integrations"}
+        <div className="profile-content-centered" ref={contentRef}>
+          <div className="profile-toolbar" ref={toolbarRef}>
+            <nav className="profile-tabs" aria-label={en ? "Profile sections" : "Розділи профілю"}>
+              {[
+                ["profile", en ? "Profile" : "Профіль"],
+                ["integrations", en ? "Integrations" : "Інтеграції"],
+                ["teams", en ? "Teams" : "Команди"],
+                ["requests", en ? "Requests" : "Запити"],
+                ["matches", en ? "Match history" : "Історія матчів"],
+              ].map(([key, label]) => (
+                <button
+                  type="button"
+                  key={key}
+                  aria-current={tab === key ? "page" : undefined}
+                  onClick={() => {
+                    // Clicking even the active tab always opens its overview.
+                    wasEditing.current = false;
+                    if (editing) resetProfileDraft();
+                    teamPanelsRef.current?.closeEditor();
+                    setTab(key);
+                  }}
                 >
+                  {label}
+                  {key === "requests" && pendingRequests > 0 ? ` (${pendingRequests})` : ""}
+                </button>
+              ))}
+            </nav>
+            <div className="profile-toolbar-actions" ref={setToolbarTarget}>
+              <div
+                className="profile-details-actions profile-account-actions"
+                hidden={tab !== "profile"}
+              >
+                <DeleteAccount
+                  email={identity.email}
+                  en={en}
+                  disabled={preview || busy || loadFailed}
+                />
+                {editing ? (
+                  <>
+                    <button type="button" disabled={busy || uploads > 0} onClick={cancelEditing}>
+                      {en ? "Cancel" : "\u0421\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438"}
+                    </button>
+                    <button
+                      className="account-primary"
+                      type="submit"
+                      form="profile-details-form"
+                      disabled={busy || uploads > 0 || loadFailed || !changed}
+                    >
+                      {busy
+                        ? en
+                          ? "Saving..."
+                          : "\u0417\u0431\u0435\u0440\u0435\u0436\u0435\u043d\u043d\u044f..."
+                        : en
+                          ? "Save changes"
+                          : "\u0417\u0431\u0435\u0440\u0435\u0433\u0442\u0438 \u0437\u043c\u0456\u043d\u0438"}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    ref={editButtonRef}
+                    className="account-primary"
+                    type="button"
+                    disabled={busy || loadFailed}
+                    onClick={() => {
+                      setNotice("");
+                      setEditing(true);
+                    }}
+                  >
+                    {en ? "Edit" : "\u0420\u0435\u0434\u0430\u0433\u0443\u0432\u0430\u0442\u0438"}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="profile-tab-content" ref={panelsRef}>
+            <div
+              className="profile-reference"
+              ref={profileViewRef}
+              hidden={tab !== "profile"}
+              inert={tab !== "profile"}
+            >
+              <div
+                className="profile-player-stage"
+                ref={profileCardRef}
+                data-editing={editing}
+                aria-hidden={editing}
+                inert={editing}
+              >
+                <div className="profile-player-float">
+                  <TeamCard
+                    staticCard
+                    showRole={false}
+                    portrait={
+                      profile.photoUrl ? (
+                        <Image
+                          src={profile.photoUrl}
+                          alt={fullName}
+                          width={600}
+                          height={750}
+                          unoptimized
+                        />
+                      ) : undefined
+                    }
+                    lang={en ? "en" : "uk"}
+                    member={{
+                      firstName: profile.firstName,
+                      lastName: profile.lastName,
+                      nickname: profile.nickname,
+                      imageUrl: profile.photoUrl || "",
+                      name: profile.displayName || identity.email,
+                    }}
+                  />
+                  <p className="profile-player-id">
+                    ID: {preview ? "N/A" : `#${identity.publicId}`}
+                  </p>
+                </div>
+              </div>
+
+              <form
+                ref={profileFormRef}
+                hidden={!editing}
+                inert={!editing}
+                id="profile-details-form"
+                className="profile-details-form"
+                onSubmit={saveProfile}
+                noValidate
+                aria-busy={busy}
+              >
+                <div className="profile-panel profile-details-panel">
                   <div className="panel-heading">
                     <div>
-                      <p className="profile-kicker">{en ? "ACCOUNTS" : "АКАУНТИ"}</p>
-                      <h2>{en ? "Integrations" : "Інтеграції"}</h2>
+                      <p className="profile-kicker">{en ? "PROFILE" : "ПРОФІЛЬ"}</p>
                     </div>
                   </div>
-                  <div className="profile-tab-empty">
-                    <p>{en ? "In development" : "В розробці"}</p>
+                  <section className="profile-hero profile-hero-centered profile-hero-photo">
+                    <fieldset
+                      className="profile-photo-field"
+                      disabled={!editing || busy || loadFailed}
+                    >
+                      <RegistrationImage
+                        preset="portrait"
+                        compact
+                        showRequirement={false}
+                        label={en ? "Photo" : "Фото"}
+                        value={profile.photoUrl || ""}
+                        onChange={(value) => editField("photoUrl", value)}
+                        en={en}
+                        onBusy={(delta) => setUploads((n) => n + delta)}
+                        previewUpload={preview ? previewUpload : undefined}
+                      />
+                    </fieldset>
+                  </section>
+                  <div className="profile-fields-four">
+                    <label>
+                      {en ? "First name" : "Ім’я"}
+                      <input
+                        maxLength={profileLimits.firstName}
+                        minLength={2}
+                        value={profile.firstName}
+                        onChange={(e) => editField("firstName", e.target.value)}
+                        aria-invalid={Boolean(fieldError("firstName"))}
+                        aria-describedby={
+                          fieldError("firstName") ? "profile-firstName-error" : undefined
+                        }
+                        disabled={!editing || busy || loadFailed}
+                        autoComplete="given-name"
+                      />
+                      {fieldError("firstName") && (
+                        <small className="field-error" id="profile-firstName-error">
+                          {fieldError("firstName")}
+                        </small>
+                      )}
+                    </label>
+                    <label>
+                      {en ? "Last name" : "Прізвище"}
+                      <input
+                        maxLength={profileLimits.lastName}
+                        minLength={2}
+                        value={profile.lastName}
+                        onChange={(e) => editField("lastName", e.target.value)}
+                        aria-invalid={Boolean(fieldError("lastName"))}
+                        aria-describedby={
+                          fieldError("lastName") ? "profile-lastName-error" : undefined
+                        }
+                        disabled={!editing || busy || loadFailed}
+                        autoComplete="family-name"
+                      />
+                      {fieldError("lastName") && (
+                        <small className="field-error" id="profile-lastName-error">
+                          {fieldError("lastName")}
+                        </small>
+                      )}
+                    </label>
+                    <label>
+                      {en ? "Nickname" : "Нікнейм"}
+                      <input
+                        maxLength={profileLimits.nickname}
+                        minLength={3}
+                        value={profile.nickname}
+                        onChange={(e) => editField("nickname", e.target.value)}
+                        aria-invalid={Boolean(fieldError("nickname"))}
+                        aria-describedby={
+                          fieldError("nickname") ? "profile-nickname-error" : undefined
+                        }
+                        disabled={!editing || busy || loadFailed}
+                        placeholder="Catharsis"
+                      />
+                      {fieldError("nickname") && (
+                        <small className="field-error" id="profile-nickname-error">
+                          {fieldError("nickname")}
+                        </small>
+                      )}
+                    </label>
+                    <label>
+                      {en ? "Email" : "Електронна пошта"}
+                      <input value={identity.email} readOnly aria-readonly="true" />
+                    </label>
+                    <label>
+                      Telegram
+                      <input
+                        maxLength={100}
+                        value={profile.telegram || ""}
+                        disabled={!editing || busy || loadFailed}
+                        onChange={(e) => editField("telegram", e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Discord
+                      <input
+                        maxLength={100}
+                        value={profile.discord || ""}
+                        disabled={!editing || busy || loadFailed}
+                        onChange={(e) => editField("discord", e.target.value)}
+                      />
+                    </label>
                   </div>
-                </section>
-              </div>
-            </form>
-            <div className="profile-details-actions" hidden={tab !== "profile"}>
-              <DeleteAccount
-                email={identity.email}
-                en={en}
-                disabled={preview || busy || loadFailed}
-              />
-              <button
-                className="account-primary"
-                type="submit"
-                form="profile-details-form"
-                disabled={busy || loadFailed || !changed}
-              >
-                {busy ? (en ? "Saving…" : "Збереження…") : en ? "Save changes" : "Зберегти зміни"}
-                <span>↗</span>
-              </button>
-            </div>
+                  {profile.emailVerified === false && (
+                    <p role="note">
+                      {en
+                        ? "To participate in events, verify your email address."
+                        : "Для того, щоб приймати участь в подіях, необхідно підтвердити електронну пошту"}
+                    </p>
+                  )}
+                </div>
+              </form>
 
-            {loadFailed && (
-              <p className="form-notice profile-notice" role="alert">
-                {en
-                  ? "Could not load the profile. Reload the page to try again."
-                  : "Не вдалося завантажити профіль. Оновіть сторінку, щоб спробувати ще раз."}
-              </p>
-            )}
-            {notice && (
-              <p className="form-notice profile-notice" role="status">
-                {notice}
-              </p>
+              {loadFailed && (
+                <p className="form-notice profile-notice" role="alert">
+                  {en
+                    ? "Could not load the profile. Reload the page to try again."
+                    : "Не вдалося завантажити профіль. Оновіть сторінку, щоб спробувати ще раз."}
+                </p>
+              )}
+              {notice && (
+                <p className="form-notice profile-notice" role="status">
+                  {notice}
+                </p>
+              )}
+            </div>
+            <div hidden={tab !== "teams" && tab !== "requests"}>
+              <TeamPanels
+                ref={teamPanelsRef}
+                tab={tab === "requests" ? "requests" : "teams"}
+                en={en}
+                preview={preview}
+                viewer={{
+                  firstName: profile.firstName,
+                  lastName: profile.lastName,
+                  nickname: profile.nickname,
+                  email: identity.email,
+                  photoUrl: profile.photoUrl || "",
+                  telegram: profile.telegram || "",
+                  discord: profile.discord || "",
+                  emailVerified: profile.emailVerified === true,
+                }}
+                toolbarTarget={tab === "teams" ? toolbarTarget : null}
+                onPending={setPendingRequests}
+              />
+            </div>
+            {(tab === "integrations" || tab === "matches") && (
+              <ProfileEmptyState kind={tab} en={en} />
             )}
           </div>
-          <div hidden={tab !== "teams" && tab !== "requests"}>
-            <TeamPanels
-              tab={tab === "requests" ? "requests" : "teams"}
-              en={en}
-              preview={preview}
-              onPending={setPendingRequests}
-            />
-          </div>
-          {tab === "matches" && (
-            <section className="profile-team-panel">
-              <h2>{en ? "Match history" : "Історія матчів"}</h2>
-              <div className="profile-tab-empty">
-                <p>{en ? "No matches yet." : "Матчів поки немає."}</p>
-              </div>
-            </section>
-          )}
         </div>
       </main>
       <SiteFooter />

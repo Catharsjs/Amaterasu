@@ -1,0 +1,658 @@
+/* Shared crop dialog: identical in CMS, profile and event registration. */
+.cms-crop-dialog {
+  text-align: left;
+}
+.cms-crop-dialog button {
+  border-radius: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  padding: 13px 18px;
+  font-size: 12px;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+  cursor: pointer;
+  text-align: left;
+  color: var(--white);
+}
+.cms-crop-dialog button:hover:not(:disabled) {
+  background: #2c1010;
+  border-color: #8e2929;
+}
+.cms-crop-dialog button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.cms-crop-dialog p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.cms-crop-dialog .cms-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.cms-crop-dialog .cms-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 30px;
+  background: var(--red);
+  border-color: var(--red);
+  font-size: 11px;
+  font-weight: 700;
+}
+.cms-crop-dialog .cms-primary:hover:not(:disabled) {
+  background: #a90000;
+}
+.cms-crop-dialog.cms-crop-dialog {
+  width: min(760px, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+  background: #100909;
+  color: var(--white);
+  border: 1px solid #783333;
+  padding: 28px;
+}
+.cms-crop-dialog.cms-crop-dialog::backdrop {
+  background: #000d;
+  backdrop-filter: blur(4px);
+}
+.cms-crop-dialog .cms-crop-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+.cms-crop-dialog .cms-crop-heading h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.cms-crop-dialog .cms-crop-heading p {
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: var(--red);
+}
+.cms-crop-dialog .cms-crop-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 20px 0;
+  background-color: #221818;
+  background-image:
+    linear-gradient(45deg, #352626 25%, transparent 25%),
+    linear-gradient(-45deg, #352626 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #352626 75%),
+    linear-gradient(-45deg, transparent 75%, #352626 75%);
+  background-size: 20px 20px;
+  background-position:
+    0 0,
+    0 10px,
+    10px -10px,
+    -10px 0;
+  max-height: 45vh;
+  object-fit: contain;
+}
+.cms-crop-dialog .cms-crop-controls {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.cms-crop-dialog .cms-crop-controls label {
+  margin: 20px 0 0;
+  font-size: 11px;
+}
+.cms-crop-dialog .cms-crop-controls input[type="range"] {
+  padding: 0;
+  border: 0;
+  accent-color: var(--red);
+}
+.cms-crop-dialog .cms-crop-warning {
+  color: #ddb065;
+  font-size: 11px;
+}
+@media (max-width: 600px) {
+  .cms-crop-dialog.cms-crop-dialog {
+    padding: 20px;
+  }
+  .cms-crop-dialog .cms-crop-controls {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .cms-crop-dialog .cms-crop-heading h2 {
+    font-size: 20px;
+  }
+  .cms-crop-dialog.cms-crop-dialog .cms-check {
+    font-size: 11px;
+  }
+}
+.cms-crop-dialog.cms-crop-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(900px, calc(100vw - 40px));
+  height: min(800px, calc(100dvh - 40px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #562525;
+  border-top: 2px solid var(--red);
+  border-radius: 0;
+  background: radial-gradient(ellipse at top right, #321010, transparent 48%), var(--black);
+  color: var(--white);
+  box-shadow: 0 32px 120px #000c;
+  color-scheme: dark;
+}
+.cms-crop-dialog.cms-crop-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.cms-crop-dialog.cms-crop-dialog::backdrop {
+  background: #080505de;
+  backdrop-filter: blur(8px);
+}
+.cms-crop-dialog .cms-crop-heading {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 24px 30px 20px;
+  border-bottom: 1px solid var(--line);
+  align-items: center;
+}
+.cms-crop-dialog .cms-crop-heading p {
+  margin: 0 0 10px;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: var(--red);
+}
+.cms-crop-dialog .cms-crop-heading h2 {
+  margin: 0;
+  line-height: 1.15;
+  font-size: clamp(20px, 3vw, 30px);
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+}
+.cms-crop-dialog .cms-crop-heading > button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+}
+.cms-crop-dialog .cms-crop-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  flex: 1;
+  min-height: 0;
+  padding: 22px 30px;
+  overflow: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.cms-crop-dialog .cms-crop-body::-webkit-scrollbar {
+  display: none;
+}
+.cms-crop-dialog .cms-crop-intro {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.cms-crop-dialog .cms-crop-intro b {
+  color: #eadada;
+  font-weight: 600;
+}
+.cms-crop-dialog .cms-crop-intro > span {
+  padding: 4px 8px;
+  border: 1px solid #522a2a;
+  font-size: 9px;
+  color: var(--red);
+}
+.cms-crop-dialog .cms-crop-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1;
+  min-height: 140px;
+  overflow: hidden;
+  border: 1px solid #382424;
+  background: #0d0707;
+  padding: 12px;
+}
+.cms-crop-dialog .cms-crop-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  margin: 0;
+  object-fit: contain;
+}
+.cms-crop-dialog .cms-crop-warning {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.6;
+  color: #d6ae73;
+}
+.cms-crop-dialog .cms-crop-body > .cms-check {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 11px;
+  background: #100909;
+}
+.cms-crop-dialog .cms-crop-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  flex-shrink: 0;
+}
+.cms-crop-dialog .cms-crop-controls label {
+  margin: 0;
+  gap: 12px;
+  font-size: 10px;
+  color: #bca7a7;
+}
+.cms-crop-dialog .cms-crop-controls input[type="range"] {
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  accent-color: var(--red);
+  border: 0;
+  box-shadow: none;
+}
+.cms-crop-dialog .cms-crop-controls input[type="range"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+.cms-crop-dialog.cms-crop-dialog > .cms-actions {
+  flex-shrink: 0;
+  justify-content: flex-end;
+  margin: 0;
+  padding: 18px 30px;
+  border-top: 1px solid var(--line);
+  background: #100808;
+}
+.cms-crop-dialog.cms-crop-dialog > .cms-actions > button {
+  min-width: 130px;
+  justify-content: center;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+}
+@media (max-width: 600px) {
+  .cms-crop-dialog.cms-crop-dialog {
+    width: calc(100vw - 24px);
+    height: calc(100dvh - 24px);
+  }
+  .cms-crop-dialog .cms-crop-heading {
+    padding: 18px 20px;
+  }
+  .cms-crop-dialog .cms-crop-body {
+    padding: 18px 20px;
+    gap: 15px;
+  }
+  .cms-crop-dialog .cms-crop-controls {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .cms-crop-dialog .cms-crop-controls label {
+    gap: 5px;
+  }
+  .cms-crop-dialog.cms-crop-dialog > .cms-actions {
+    padding: 16px 20px;
+    gap: 10px;
+  }
+  .cms-crop-dialog.cms-crop-dialog > .cms-actions > button {
+    flex: 1;
+    min-width: 0;
+  }
+  .cms-crop-dialog .cms-crop-stage {
+    min-height: 130px;
+  }
+}
+.cms-crop-dialog .cms-crop-image-plane {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  background-color: #221818;
+  background-image: conic-gradient(#352626 25%, transparent 0 50%, #352626 0 75%, transparent 0);
+  background-size: 20px 20px;
+  user-select: none;
+}
+.cms-crop-dialog .cms-crop-image-plane > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+.cms-crop-dialog .cms-crop-selection {
+  position: absolute;
+  border: 2px solid #ef4545;
+  box-shadow: 0 0 0 9999px #000a;
+  cursor: move;
+  touch-action: none;
+  outline: none;
+}
+.cms-crop-dialog .cms-crop-selection:focus-visible {
+  border-color: #fff;
+}
+.cms-crop-dialog .cms-crop-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cms-crop-dialog .cms-crop-grid i,
+.cms-crop-dialog .cms-crop-grid b {
+  position: absolute;
+  background: #fff7;
+  font-weight: normal;
+}
+.cms-crop-dialog .cms-crop-grid i {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.cms-crop-dialog .cms-crop-grid i:first-child {
+  left: 33.333%;
+}
+.cms-crop-dialog .cms-crop-grid i:nth-child(2) {
+  left: 66.666%;
+}
+.cms-crop-dialog .cms-crop-grid b {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.cms-crop-dialog .cms-crop-grid b:nth-child(3) {
+  top: 33.333%;
+}
+.cms-crop-dialog .cms-crop-grid b:nth-child(4) {
+  top: 66.666%;
+}
+.cms-crop-dialog .cms-crop-handle {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  background: #ef4545;
+  border: 2px solid #fff;
+  touch-action: none;
+  z-index: 2;
+}
+.cms-crop-dialog .cms-crop-handle-nw {
+  left: -11px;
+  top: -11px;
+  cursor: nwse-resize;
+}
+.cms-crop-dialog .cms-crop-handle-ne {
+  right: -11px;
+  top: -11px;
+  cursor: nesw-resize;
+}
+.cms-crop-dialog .cms-crop-handle-sw {
+  left: -11px;
+  bottom: -11px;
+  cursor: nesw-resize;
+}
+.cms-crop-dialog .cms-crop-handle-se {
+  right: -11px;
+  bottom: -11px;
+  cursor: nwse-resize;
+}
+.cms-crop-dialog .cms-crop-handle:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.cms-crop-dialog .cms-crop-frame-tools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #bca7a7;
+}
+.cms-crop-dialog .cms-crop-frame-tools > div {
+  display: flex;
+  gap: 6px;
+}
+.cms-crop-dialog .cms-crop-frame-tools button {
+  padding: 8px 12px;
+  text-align: center;
+}
+.cms-crop-dialog .cms-crop-interactive-stage {
+  min-height: 140px;
+}
+.cms-crop-dialog .cms-crop-interactive-stage {
+  padding: 20px;
+}
+.cms-crop-dialog .cms-crop-image-plane {
+  overflow: visible;
+  isolation: isolate;
+}
+.cms-crop-dialog .cms-crop-mask {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.cms-crop-dialog .cms-crop-mask > div {
+  position: absolute;
+  box-shadow: 0 0 0 9999px #000a;
+}
+.cms-crop-dialog .cms-crop-selection {
+  box-shadow: none;
+  z-index: 2;
+  overflow: visible;
+}
+.cms-crop-dialog .cms-crop-quality-slot {
+  flex-shrink: 0;
+}
+.cms-crop-dialog .cms-crop-frame-tools > span {
+  min-width: 245px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cms-crop-dialog .cms-crop-interactive-stage {
+  position: relative;
+  display: block;
+  flex: 1 1 0;
+  min-height: 160px;
+  padding: 0;
+  margin: 16px;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  contain: layout;
+}
+.cms-crop-dialog .cms-crop-interactive-stage > .cms-crop-image-plane {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px #382424;
+  transition: none;
+}
+.cms-crop-dialog .cms-crop-image-plane > img,
+.cms-crop-dialog .cms-crop-selection,
+.cms-crop-dialog .cms-crop-mask > div {
+  transition: none;
+}
+.cms-crop-dialog .cms-crop-body {
+  overflow-anchor: none;
+}
+.cms-crop-dialog .cms-crop-frame-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  flex-shrink: 0;
+}
+.cms-crop-dialog .cms-crop-frame-tools > span {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cms-crop-dialog .cms-crop-quality-slot {
+  flex: 0 0 auto;
+  overflow-anchor: none;
+}
+@media (max-width: 600px) {
+  .cms-crop-dialog .cms-crop-frame-tools {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .cms-crop-dialog .cms-crop-interactive-stage {
+    min-height: 160px;
+    margin: 12px;
+  }
+}
+.cms-crop-dialog .cms-crop-interactive-stage {
+  flex: 0 0 auto;
+  width: calc(100% - 28px);
+  height: auto;
+  min-height: 0;
+  margin: 14px;
+  align-self: center;
+}
+.cms-crop-dialog .cms-crop-interactive-stage > .cms-crop-image-plane {
+  left: 0;
+  top: 0;
+  transform: none;
+}
+.cms-crop-dialog .cms-crop-intro {
+  flex-shrink: 0;
+}
+.cms-crop-dialog.cms-crop-dialog {
+  height: min(900px, calc(100dvh - 24px));
+}
+.cms-crop-dialog .cms-crop-heading {
+  padding: 16px 24px;
+}
+.cms-crop-dialog .cms-crop-heading p {
+  margin-bottom: 6px;
+}
+.cms-crop-dialog .cms-crop-heading h2 {
+  font-size: clamp(20px, 2.5vw, 26px);
+}
+.cms-crop-dialog .cms-crop-body {
+  gap: 12px;
+  padding: 16px 24px;
+  overflow: hidden;
+}
+.cms-crop-dialog .cms-crop-interactive-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  width: calc(100% - 28px);
+  height: auto;
+  margin: 14px;
+  overflow: visible;
+}
+.cms-crop-dialog .cms-crop-interactive-stage > .cms-crop-image-plane {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.cms-crop-dialog.cms-crop-dialog > .cms-actions {
+  padding: 14px 24px;
+}
+.cms-crop-dialog .cms-crop-quality-slot {
+  min-height: 48px;
+}
+.cms-crop-dialog .cms-crop-frame-tools button {
+  padding: 6px 10px;
+}
+@media (max-width: 600px) {
+  .cms-crop-dialog.cms-crop-dialog {
+    height: calc(100dvh - 16px);
+  }
+  .cms-crop-dialog .cms-crop-body {
+    padding: 12px 18px;
+    gap: 10px;
+  }
+  .cms-crop-dialog .cms-crop-heading {
+    padding: 14px 18px;
+  }
+  .cms-crop-dialog .cms-crop-interactive-stage {
+    min-height: 0;
+    margin: 14px;
+  }
+  .cms-crop-dialog .cms-crop-quality-slot {
+    min-height: 64px;
+  }
+  .cms-crop-dialog.cms-crop-dialog > .cms-actions {
+    padding: 12px 18px;
+  }
+}
+@media (max-height: 500px) {
+  .cms-crop-dialog .cms-crop-heading {
+    padding: 10px 18px;
+  }
+  .cms-crop-dialog .cms-crop-heading p {
+    display: none;
+  }
+  .cms-crop-dialog .cms-crop-body {
+    gap: 6px;
+    padding: 8px 18px;
+  }
+  .cms-crop-dialog .cms-crop-intro {
+    font-size: 10px;
+  }
+  .cms-crop-dialog.cms-crop-dialog > .cms-actions {
+    padding: 8px 18px;
+  }
+  .cms-crop-dialog.cms-crop-dialog > .cms-actions > button {
+    padding: 9px 12px;
+  }
+  .cms-crop-dialog .cms-crop-quality-slot {
+    min-height: 32px;
+  }
+  .cms-crop-dialog .cms-crop-warning {
+    font-size: 9px;
+  }
+}
+.cms-crop-dialog .cms-crop-heading {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.cms-crop-dialog .cms-crop-body {
+  position: relative;
+  padding-top: 12px;
+  padding-bottom: 16px;
+  gap: 12px;
+}
+.cms-crop-dialog .cms-crop-quality-slot {
+  position: static;
+  flex: 0 0 auto;
+  min-height: 0;
+  pointer-events: auto;
+}
+.cms-crop-dialog.cms-crop-dialog > .cms-actions {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+@media (max-width: 600px) {
+  .cms-crop-dialog .cms-crop-body {
+    padding-bottom: 16px;
+  }
+  .cms-crop-dialog .cms-crop-heading {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+}
+@media (max-height: 500px) {
+  .cms-crop-dialog .cms-crop-body {
+    padding-bottom: 12px;
+  }
+}

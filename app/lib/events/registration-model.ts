@@ -64,6 +64,18 @@ export function registrationOpen(data: ContentData, now = Date.now()) {
     (data.dateMode === "soon" || (start !== null && start > now))
   );
 }
+export function replacementOpen(data: ContentData, now = Date.now()) {
+  if (data.dateMode === "soon") return false;
+  const start = eventStartTime({
+    startDate: String(data.stagePlayoffsDate || data.stageMainDate || data.startDate || ""),
+    startTime: String(data.stagePlayoffsTime || data.stageMainTime || data.startTime || "00:00"),
+  });
+  return (
+    !["finished", "cancelled", "live", "ongoing"].includes(String(data.status)) &&
+    start !== null &&
+    start > now
+  );
+}
 export function registrationRemaining(start: number, now: number, lang: "uk" | "en") {
   const minutes = Math.ceil(Math.max(0, start - now) / 60000);
   if (!minutes) return lang === "uk" ? "Реєстрацію завершено" : "Registration closed";
@@ -115,11 +127,52 @@ export class RegistrationError extends Error {
   constructor(
     public code: keyof typeof registrationMessages,
     public status = 400,
+    public retryAt?: number,
   ) {
     super(registrationMessages[code][0]);
   }
 }
 export const registrationMessages = {
+  invitationCooldown: [
+    "Повторне запрошення можна надіслати через 60 секунд.",
+    "Wait 60 seconds before sending another invitation.",
+  ],
+  verifyEmail: [
+    "Для того, щоб приймати участь в подіях, необхідно підтвердити електронну пошту.",
+    "Verify your email address to participate in events.",
+  ],
+  committed: [
+    "Ви вже підтвердили участь у цьому турнірі у складі іншої команди й не можете змінити команду.",
+    "You already accepted participation with another team and cannot switch teams for this tournament.",
+  ],
+  consent: [
+    "Погодьтеся з правилами, регламентом та неможливістю змінити команду після підтвердження.",
+    "Agree to the rules, regulations and the commitment to this team before accepting.",
+  ],
+  invitationTotal: [
+    "Ліміт запрошень вичерпано. Капітан може надіслати до 20 запрошень за годину.",
+    "Invitation limit reached. A captain can send up to 20 invitations per hour.",
+  ],
+  invitationGlobal: [
+    "Загальний ліміт запрошень сайту тимчасово вичерпано. Спробуйте пізніше.",
+    "The site invitation limit is temporarily reached. Please try later.",
+  ],
+  teamLimit: [
+    "Ви вже перебуваєте в 4 командах. Покиньте одну з них, щоб створити команду або прийняти запрошення.",
+    "You already belong to 4 teams. Leave one before creating a team or accepting an invitation.",
+  ],
+  duplicateEmail: [
+    "У команді не може бути двох гравців з однаковою поштою.",
+    "Two players in a team cannot share the same email.",
+  ],
+  rosterLocked: [
+    "Склад цього турніру закріплено. Використайте заміну із запасу; гравець, який не з’явився, залишається запасним до завершення турніру.",
+    "This tournament roster is locked. Use a reserve substitution; an absent player stays a reserve until the tournament ends.",
+  ],
+  replacementClosed: [
+    "Заміни доступні лише до початку турніру.",
+    "Substitutions are only available before the tournament starts.",
+  ],
   invitations: [
     "Не більше трьох запрошень одному гравцю за годину. Спробуйте пізніше.",
     "At most three invitations per player per hour. Please try later.",

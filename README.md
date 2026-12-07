@@ -399,3 +399,54 @@ Storage is tracked per account and globally. Defaults: 250 MiB per member, 2048 
 The audit-retention worker also reconciles legacy files, deletes abandoned `.part` files after an hour, and removes files older than `MEDIA_ORPHAN_DAYS` (default 7) only if no database content, draft, team or participation snapshot references them. It handles private avatar replacements and account-deletion jobs, retrying filesystem failures. The worker requires its writable uploads volume. Schema migration 0018 adds the media registry and deletion queue.
 
 CI audits all dependencies, including development tools, and Dependabot checks npm packages and GitHub Actions weekly. Scoped overrides pin patched cross-spawn 7.1.1, esbuild 0.25.12 inside the legacy esbuild-kit loader, and minimatch 11.0.8 inside TypeScript ESLint. They avoid an unrelated toolchain downgrade suggested by `npm audit fix --force`; the Drizzle CLI, lint, tests and production build verify compatibility. Re-evaluate these overrides when their parent packages adopt patched dependencies.
+
+### Email-only teams and tournament consent
+
+Captains create a team with a name and uploaded logo, then invite up to four starters and two optional reserves by email. Teams can be saved before inviting anyone. Accepted members supply names, nickname, email and optional photo/Telegram/Discord from their own profile; captains cannot edit another player's profile. Profile photos use the existing file picker and cropper; external photo URLs are rejected. Subsequent profile edits refresh live team details while confirmed participation keeps its historical snapshot.
+
+Invitation budgets share a transactional rolling-hour ledger: 3 deliveries per recipient, 20 per captain across all teams and 500 site-wide, counting both team and tournament invitations. Editing unchanged invitations does not resend them; deletion does not reset the budget. An account may belong to at most 4 teams in total, including teams they captain; pending invitations do not count. A locked user row serializes creation and acceptance to prevent concurrent requests exceeding this limit. Unverified accounts may create a draft or accept team membership, but sending invitations and accepting event participation require verified email. Only the captain deletes a team. Leaving transfers captaincy to the accepted member with the earliest join time, including reserves; a team with no remaining accepted members is removed.
+
+All five starters must join and verify email before tournament invitations can be sent. The captain and each accepting player must separately agree to the current participation requirements/regulations and to remaining with this team for that tournament. A unique `(event_key,user_id)` commitment prevents acceptance for another team, even after leaving or deleting the original team. Competing invitations stay visible with a blocked explanation. Commitments are per event, so other tournaments remain independent. Pending invitations reserve no capacity; final registration still requires captain submission and an atomic capacity check. Closing registration clears ordinary event invitations through the existing worker. Confirmed-team reserve invitations remain available until tournament start.
+
+Migration 0019 adds optional profile fields, membership join times and tournament commitments. It preserves confirmed participation and backfills commitments from it; older pending tournament invitations are cancelled because they lack the new explicit consent. Team memberships remain. Apply the migration through the usual migration service before starting the updated application and retention worker.
+
+Team editing uses stacked horizontal player rows: photo, full name with nickname, captain/player/reserve role, account verification status and inline actions. The captain appears first, with four starter positions and two optional reserve positions. Accepted players can be made captain directly from their row; empty positions open the styled email invitation dialog. Pending invitations show their confirmation state and a resend action. The first invitation saves the team name/logo and creates the team; further invitations and the final Save update that same team. Invitations are sent immediately, so closing the editor does not recall them. Confirmed players display data from their own profile.
+
+Team invitation resends have a durable 60-second cooldown per captain/recipient in the same transactional ledger as hourly budgets. The dialog shows a countdown; a fourth send within a rolling hour reports the exhausted limit. Server enforcement survives reloads and multiple tabs. Registration shows a create-team link for users without teams and a recruitment hint alongside incomplete teams. Users who belong to teams but captain none are told that registration requires the captain.
+
+### Сценарії команд і замін: контрольний список
+
+Реалізовано та перевірено:
+
+- [x] До 4 команд на користувача, включно з власними. Запрошення не займає місце до прийняття; одночасні прийняття перевіряються в транзакції.
+- [x] Досягнення ліміту блокує створення й прийняття з поясненням. Вихід або видалення команди звільняє місце; відхилити запрошення можна й при ліміті.
+- [x] Однакова пошта, зокрема з різним регістром, не може займати два місця в команді. Капітана не можна запросити вдруге.
+- [x] Капітан запрошує за поштою; гравець сам підтверджує членство, а дані беруться з його профілю.
+- [x] Перевірена пошта, окрема згода з правилами й регламентом та закріплення за командою потрібні для участі в турнірі.
+- [x] Один гравець не може підтвердити один турнір за дві команди. Інші запрошення видно, але прийняття заблоковано.
+- [x] Ліміти запрошень діють на отримувача, капітана й сайт; видалення команди не обнуляє їх.
+- [x] Лише капітан може редагувати команду, передавати роль і міняти основних гравців із запасними. Нова роль не змінює позицію гравця; попередній капітан одразу втрачає права.
+- [x] При виході капітана роль переходить найдавнішому підтвердженому учаснику, включно із запасними.
+- [x] Новий запасний спершу приймає запрошення в команду, потім окреме запрошення на турнір. До підтвердження участі заміна неможлива.
+- [x] Для вже зареєстрованої команди набір запасного й заміна доступні після закриття звичайної реєстрації, але лише до запланованого старту. Якщо старт не визначено, вікно замін закрите.
+- [x] Після підтвердження запасного капітан бачить нагадування провести заміну.
+- [x] Заміна в турнірі атомарно залишає 5 основних гравців. Відсутній гравець отримує позначку «не з’явився» й залишається запасним; його не можна повернути заміною, виключити чи самостійно покинути команду до завершення турніру.
+- [x] Закріплення за командою зберігається після заміни, виходу, скасування заявки чи видалення команди. Активну зареєстровану команду видалити не можна.
+- [x] Зміна загального складу не переписує підтверджені турнірні склади. Заміни одного турніру не змінюють інші заявки команди.
+- [x] Максимум 7 учасників турнірного складу: 5 основних і 2 запасні, включно з відсутніми. Повторна заміна або подвійний клік не створює додаткові місця.
+- [x] Фонове очищення зберігає чинні запрошення запасним до старту та прибирає їх після закриття вікна.
+
+Потребують окремого продуктового рішення та реалізації:
+
+- [ ] Check-in перед матчем: хто й коли підтверджує присутність, скільки часу чекати та як оскаржити позначку «не з’явився». Зараз відсутність визначає капітан вручну під час заміни.
+- [ ] Заміни після старту, між матчами, аварійні заміни й погодження організатором. Зараз такі заміни закриті.
+- [ ] Що робити, коли обидва запасні місця зайняті відсутніми: технічна поразка, перенесення чи виняток організатора.
+- [ ] Завершення турніру та зняття обмежень: наразі орієнтиром є статус «finished» або «cancelled». Потрібні автоматизація статусів і процедура для забутого/перенесеного турніру.
+- [ ] Адміністративні винятки, дискваліфікації, апеляції та окремий незмінний журнал усіх рішень про заміни й капітанство.
+- [ ] Що робити при зміні регламенту після підтвердженої реєстрації: повторна згода всього складу чи версія правил на момент заявки. Зараз нові запрошення блокуються при розбіжності правил.
+- [ ] Недоступний капітан без виходу з команди: голосування, тимчасове делегування або втручання організатора.
+- [ ] Видалення й повторне створення акаунта як спосіб обійти турнірні обмеження: потрібна окрема політика збереження псевдонімного обмеження та строків зберігання. Поточне закріплення прив’язане до акаунта.
+- [ ] Перетин часу матчів різних турнірів і правила виступів за різні команди в різних подіях.
+- [ ] Сповіщення про нові запрошення/заміни поза вкладкою «Запити» та строки дії неприйнятих запрошень у команду.
+
+Міграція 0020 додає ознаку запрошення запасного. Перед запуском оновленого застосунку й воркера потрібно застосувати нові міграції стандартним сервісом міграції.

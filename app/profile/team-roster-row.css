@@ -1,0 +1,166 @@
+﻿.team-roster-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 210px;
+  gap: 16px;
+  align-items: center;
+  padding: 0 14px 0 0;
+  min-height: 118px;
+  border: 1px solid var(--line);
+  background: #100909;
+  color: var(--white);
+  text-align: left;
+}
+.team-roster-photo {
+  position: relative;
+  width: auto;
+  aspect-ratio: 4 / 5;
+  min-height: 118px;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #371111, #120909);
+}
+.team-roster-row .team-roster-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  aspect-ratio: auto;
+}
+.team-roster-photo svg {
+  width: 40px;
+  height: 52px;
+  color: var(--red);
+  opacity: 0.75;
+}
+.team-roster-identity {
+  min-width: 0;
+  padding-block: 14px;
+}
+.team-roster-row .team-roster-identity h3 {
+  margin: 0 0 7px;
+  font-size: 15px;
+  line-height: 1.45;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.team-roster-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team-roster-row .team-roster-identity p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.team-account-badge {
+  display: inline-flex;
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
+.team-account-badge svg {
+  width: 100%;
+  height: 100%;
+}
+.team-account-badge.is-verified {
+  color: var(--red);
+}
+.team-roster-actions {
+  padding-block: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+}
+.team-roster-actions .text-btn {
+  width: 190px;
+  max-width: 190px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  font-size: 11px;
+  line-height: 1.45;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+}
+.team-roster-actions .text-btn:hover:not(:disabled) {
+  border-color: var(--red);
+}
+.team-roster-remove {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.team-roster-remove:hover:not(:disabled) {
+  color: var(--red);
+  border-color: var(--red);
+}
+.team-roster-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.registration-team-players.team-roster-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.registration-team-players.team-roster-list > li {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+@media (max-width: 650px) {
+  .team-roster-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 0 12px;
+    padding: 0 12px 0 0;
+  }
+  .team-roster-photo {
+    grid-row: 1 / 3;
+    width: auto;
+    min-height: 118px;
+    align-self: stretch;
+  }
+  .team-roster-identity {
+    padding: 12px 0 6px;
+  }
+  .team-roster-photo svg {
+    width: 30px;
+    height: 40px;
+  }
+  .team-roster-row .team-roster-identity h3 {
+    font-size: 13px;
+    margin-bottom: 5px;
+  }
+  .team-roster-actions {
+    grid-row: 2;
+    padding: 0 0 12px;
+    grid-column: 2;
+    justify-content: flex-start;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .team-roster-actions .text-btn {
+    max-width: 100%;
+  }
+  .team-roster-actions:empty {
+    display: none;
+  }
+}

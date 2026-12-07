@@ -7,6 +7,37 @@ import {
   normalizeName,
 } from "../auth-validation";
 import { RegistrationError } from "./registration-model";
+export function teamDraftInput(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new RegistrationError("invalid");
+  const body = value as Record<string, unknown>;
+  const teamName = typeof body.teamName === "string" ? body.teamName.trim() : "";
+  if (teamName.length < 2 || teamName.length > 60 || /[\u0000-\u001f\u007f]/.test(teamName))
+    throw new RegistrationError("invalid");
+  const logoUrl = registrationImageUrl(body.logoUrl);
+  if (!logoUrl) throw new RegistrationError("logo");
+  if (!Array.isArray(body.invitations) || body.invitations.length > 6)
+    throw new RegistrationError("invalid");
+  const invitations = body.invitations.map((value) => {
+    if (!value || typeof value !== "object") throw new RegistrationError("invalid");
+    const entry = value as Record<string, unknown>;
+    const email = typeof entry.email === "string" ? normalizeEmail(entry.email) : "";
+    if (
+      email.length > 254 ||
+      !emailPattern.test(email) ||
+      !Number.isSafeInteger(entry.slot) ||
+      Number(entry.slot) < 0 ||
+      Number(entry.slot) > 6
+    )
+      throw new RegistrationError("invalid");
+    return { email, slot: Number(entry.slot) };
+  });
+  if (new Set(invitations.map((row) => row.email)).size !== invitations.length)
+    throw new RegistrationError("duplicateEmail");
+  if (new Set(invitations.map((row) => row.slot)).size !== invitations.length)
+    throw new RegistrationError("invalid");
+  return { teamName, logoUrl, invitations };
+}
 
 export type TeamRegistrationInput = {
   action: "team" | "solo";

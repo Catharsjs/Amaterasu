@@ -101,7 +101,7 @@ export function DeleteAccount({
       </button>
       <dialog
         ref={dialog}
-        className="profile-delete-dialog"
+        className="profile-delete-dialog confirmation-dialog"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         onCancel={(event) => {
@@ -140,7 +140,7 @@ export function DeleteAccount({
             </label>
           )}
           {error && <p role="alert">{error}</p>}
-          <div className="profile-delete-dialog-actions">
+          <div className="profile-delete-dialog-actions confirmation-actions">
             <button ref={cancel} type="button" disabled={busy} onClick={() => setStep(null)}>
               {en ? "Cancel" : "Скасувати"}
             </button>

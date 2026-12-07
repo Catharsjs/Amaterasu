@@ -83,7 +83,7 @@ export function DeleteContentButton({
       </button>
       <dialog
         ref={dialog}
-        className="cms-delete-dialog"
+        className="cms-delete-dialog confirmation-dialog"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         aria-modal="true"
@@ -97,7 +97,7 @@ export function DeleteContentButton({
           {t("Цю дію неможливо скасувати. Матеріал буде видалено із сайту.")}
         </p>
         {error && <p role="alert">{t(error)}</p>}
-        <div className="cms-delete-dialog-actions">
+        <div className="cms-delete-dialog-actions confirmation-actions">
           <button ref={cancel} type="button" disabled={busy} onClick={() => setOpen(false)}>
             {t("Скасувати")}
           </button>

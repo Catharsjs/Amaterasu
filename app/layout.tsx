@@ -11,6 +11,8 @@ import { getCurrentUser } from "./lib/auth";
 import { canAccessAdmin, canManageSection, canViewMembers, effectiveRole } from "./lib/access";
 import "./globals.css";
 import "./responsive.css";
+import "./form-controls.css";
+import "./confirmation.css";
 import "./brand-wordmark.css";
 
 export const metadata: Metadata = {

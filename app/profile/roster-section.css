@@ -1,0 +1,75 @@
+.team-editor-roster-sections {
+  display: grid;
+  gap: 16px;
+  margin-block: 24px;
+}
+.team-roster-section > h3 {
+  margin: 0;
+}
+.team-roster-section > h3 > button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 14px 0;
+  border: 0;
+  background: transparent;
+  color: var(--white);
+  font: inherit;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 15px;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.team-roster-section > h3 > button:hover:not(:disabled) {
+  color: var(--red);
+}
+.team-roster-section > h3 > button:focus-visible {
+  outline: 2px solid #d44848;
+  outline-offset: 3px;
+}
+.team-roster-section > h3 > button > svg {
+  flex-shrink: 0;
+  color: var(--red);
+  transform: rotate(-90deg);
+  transition: transform 260ms ease;
+}
+.team-roster-section[data-open="true"] > h3 > button > svg {
+  transform: rotate(0deg);
+}
+.team-roster-section-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 260ms ease,
+    opacity 200ms ease,
+    visibility 0s linear 260ms;
+}
+.team-roster-section[data-open="true"] > .team-roster-section-content {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.team-roster-section-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.team-roster-section .team-editor-roster {
+  margin: 0;
+  padding-top: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .team-roster-section-content,
+  .team-roster-section > h3 > button,
+  .team-roster-section > h3 > button > svg {
+    transition: none;
+  }
+}

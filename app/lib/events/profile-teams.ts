@@ -3,6 +3,8 @@ import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { getDb } from "../../../db";
 import {
   eventInvitations,
+  eventCommitments,
+  eventRegistrations,
   eventTeams,
   playerTeams,
   siteContent,
@@ -11,9 +13,12 @@ import {
 } from "../../../db/schema";
 import type { AuthUser } from "../auth";
 import { cleanupClosedInvitations, rosterReady } from "./team-management-server";
-import { registrationOpen } from "./registration-model";
+import { registrationOpen, replacementOpen } from "./registration-model";
 import { snapshotEvent } from "./registration-transaction";
 import { isTournament } from "../../events/event-detail-model";
+
+import { playerFromProfile, pendingPlayer } from "./player-profile";
+import { eventConsent } from "./event-consent";
 
 export async function profileTeams(user: AuthUser) {
   await cleanupClosedInvitations();
@@ -39,13 +44,27 @@ export async function profileTeams(user: AuthUser) {
     .orderBy(desc(playerTeams.updatedAt))
     .limit(100);
   const ids = teams.map((team) => team.id);
-  const members = ids.length
+  const rawMembers = ids.length
     ? await db
         .select({ member: teamMembers, account: users })
         .from(teamMembers)
         .leftJoin(users, eq(users.id, teamMembers.userId))
         .where(inArray(teamMembers.teamId, ids))
     : [];
+  const members = rawMembers.map((row) => ({
+    ...row,
+    member: {
+      ...row.member,
+      player:
+        row.member.status === "accepted" && row.account
+          ? playerFromProfile(row.account)
+          : pendingPlayer(row.member.email),
+    },
+  }));
+  const commitments = await db
+    .select()
+    .from(eventCommitments)
+    .where(eq(eventCommitments.userId, user.id));
   const entries = ids.length
     ? await db
         .select()
@@ -86,13 +105,35 @@ export async function profileTeams(user: AuthUser) {
     )
     .orderBy(desc(eventInvitations.createdAt))
     .limit(200);
+  const registrations = entries.length
+    ? await db
+        .select()
+        .from(eventRegistrations)
+        .where(
+          inArray(
+            eventRegistrations.teamId,
+            entries.map((row) => row.id),
+          ),
+        )
+    : [];
+  const membershipCount = new Set(ownMemberships.map((row) => row.teamId)).size;
   return {
+    membershipCount,
     viewer: {
       firstName: user.firstName,
       lastName: user.lastName,
       nickname: user.nickname,
       email: user.email,
+      photoUrl: user.photoUrl || "",
+      telegram: user.telegram || "",
+      discord: user.discord || "",
+      emailVerified: user.emailVerified === true,
     },
+    commitments: commitments.map((row) => ({
+      eventKey: row.eventKey,
+      teamKey: row.teamKey,
+      teamName: row.teamName,
+    })),
     events: events
       .filter((event) => registrationOpen(event.data))
       .map((event) => ({
@@ -100,6 +141,7 @@ export async function profileTeams(user: AuthUser) {
         name: String(event.data.name || ""),
         nameEn: String(event.data.nameEn || event.data.name || ""),
         tournament: isTournament(event.data),
+        rules: eventConsent(snapshotEvent(event)),
       })),
     teams: teams.map((team) => {
       const rows = members
@@ -112,6 +154,7 @@ export async function profileTeams(user: AuthUser) {
         name: team.name,
         logoUrl: team.logoUrl,
         captain,
+        captainSlot: rows.find((row) => row.member.userId === team.captainId)?.member.slot ?? 0,
         ready,
         roster: rows.map(({ member }) =>
           captain
@@ -128,6 +171,9 @@ export async function profileTeams(user: AuthUser) {
         members: rows.map(({ member, account }) => ({
           id: member.id,
           slot: member.slot,
+          captain: member.userId === team.captainId,
+          firstName: member.player.firstName,
+          lastName: member.player.lastName,
           nickname: member.player.nickname,
           photoUrl: member.player.photoUrl,
           status: member.status,
@@ -171,6 +217,32 @@ export async function profileTeams(user: AuthUser) {
                 status: invite.status,
               })),
               rulesCurrent: Boolean(unchangedRules),
+              replacementOpen:
+                entry.status === "confirmed" && !!event?.visible && replacementOpen(event.data),
+              roster: registrations
+                .filter((row) => row.teamId === entry.id)
+                .map((row) => ({
+                  id: row.id,
+                  nickname: row.playerSnapshot.nickname,
+                  reserve: row.playerSnapshot.reserve === true,
+                  noShow: row.playerSnapshot.noShow === true,
+                })),
+              availableReserves: rows
+                .filter(
+                  (row) =>
+                    row.member.slot >= 5 &&
+                    row.member.status === "accepted" &&
+                    row.account?.emailVerified &&
+                    !registrations.some(
+                      (item) => item.teamId === entry.id && item.userId === row.account?.id,
+                    ) &&
+                    !requests.some(
+                      (item) =>
+                        item.userId === row.account?.id &&
+                        ["accepted", "pending"].includes(item.status),
+                    ),
+                )
+                .map((row) => ({ id: row.member.id, nickname: row.member.player.nickname })),
             };
           }),
       };
@@ -185,11 +257,16 @@ export async function profileTeams(user: AuthUser) {
         eventName: "",
         status: member.status as string,
         reserve: member.slot >= 5,
-        player: member.player,
+        player: playerFromProfile(user),
+        canAccept: membershipCount < 4,
+        blockedTeam: "",
+        rules: eventConsent({}),
         open: true,
       })),
       ...eventRequests
-        .filter(({ request }) => request.slot !== 0)
+        .filter(
+          ({ request, team }) => request.userId !== team.captainId || request.status === "pending",
+        )
         .map(({ request, team }) => ({
           id: request.id,
           kind: "event" as const,
@@ -199,11 +276,35 @@ export async function profileTeams(user: AuthUser) {
           eventName: String(team.eventSnapshot.name || ""),
           status: request.status as string,
           reserve: request.slot >= 5,
-          player: request.player,
-          open:
-            team.status === "pending" &&
+          player: playerFromProfile(user),
+          rules: eventConsent(team.eventSnapshot),
+          blockedTeam:
+            commitments.find(
+              (row) => row.eventKey === team.eventKey && row.teamKey !== team.playerTeamId,
+            )?.teamName || "",
+          canAccept:
+            user.emailVerified === true &&
+            !commitments.some(
+              (row) => row.eventKey === team.eventKey && row.teamKey !== team.playerTeamId,
+            ) &&
             Boolean(
-              events.find((event) => event.id === team.eventKey && registrationOpen(event.data)),
+              events.find(
+                (event) =>
+                  event.id === team.eventKey &&
+                  eventConsent(snapshotEvent(event)).rulesHash ===
+                    eventConsent(team.eventSnapshot).rulesHash,
+              ),
+            ),
+          open:
+            (team.status === "pending" || (team.status === "confirmed" && request.replacement)) &&
+            Boolean(
+              events.find(
+                (event) =>
+                  event.id === team.eventKey &&
+                  (request.replacement
+                    ? replacementOpen(event.data)
+                    : registrationOpen(event.data)),
+              ),
             ),
         })),
     ],

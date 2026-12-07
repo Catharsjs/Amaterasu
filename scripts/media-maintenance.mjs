@@ -6,6 +6,7 @@ async function referenced(tx, file) {
     return (await tx`select id from users where avatar_key=${file} limit 1`).length > 0;
   const url = `/api/media/${file}`;
   const [result] = await tx`select (
+    exists(select 1 from users where photo_url=${url}) or
     exists(select 1 from site_content where position(${url} in data::text)>0) or
     exists(select 1 from news_posts where position(${url} in concat_ws(' ',image_url,body_uk,body_en))>0) or
     exists(select 1 from player_teams where logo_url=${url} or position(${url} in roster::text)>0) or

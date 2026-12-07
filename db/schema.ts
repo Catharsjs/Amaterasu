@@ -31,6 +31,9 @@ export const users = pgTable(
     lastName: text("last_name").notNull().default(""),
     nickname: text("nickname").notNull().default(""),
     avatarKey: text("avatar_key").notNull().default(""),
+    photoUrl: text("photo_url").notNull().default(""),
+    telegram: text("telegram").notNull().default(""),
+    discord: text("discord").notNull().default(""),
     mfaSecret: text("mfa_secret"),
     mfaPendingSecret: text("mfa_pending_secret"),
     mfaPendingExpires: timestamp("mfa_pending_expires", { withTimezone: true }),
@@ -289,6 +292,7 @@ export const teamMembers = pgTable(
       .notNull()
       .default("pending"),
     player: jsonb("player").$type<RegistrationPlayer>().notNull(),
+    joinedAt: timestamp("joined_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
@@ -303,6 +307,22 @@ export const teamInvitationLimits = pgTable("team_invitation_limits", {
   email: text("email").primaryKey(),
   sentAt: jsonb("sent_at").$type<number[]>().notNull(),
 });
+export const eventCommitments = pgTable(
+  "event_commitments",
+  {
+    id: serial("id").primaryKey(),
+    eventKey: integer("event_key").notNull(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // Permanent team identity survives cancellation/deletion; accepting is an explicit commitment.
+    teamKey: integer("team_key").notNull(),
+    teamName: text("team_name").notNull(),
+    rulesHash: text("rules_hash").notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("event_commitments_user_unique").on(table.eventKey, table.userId)],
+);
 
 export const eventTeams = pgTable(
   "event_teams",
@@ -348,6 +368,8 @@ export type EventPlayerSnapshot = {
   telegram?: string;
   photoUrl?: string;
   reserve?: boolean;
+  noShow?: boolean;
+  substitutedAt?: string;
 };
 export const eventInvitations = pgTable(
   "event_invitations",
@@ -360,6 +382,7 @@ export const eventInvitations = pgTable(
     email: text("email").notNull(),
     userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
     slot: integer("slot").notNull(),
+    replacement: boolean("replacement").notNull().default(false),
     status: text("status", { enum: ["pending", "accepted", "declined", "cancelled"] })
       .notNull()
       .default("pending"),

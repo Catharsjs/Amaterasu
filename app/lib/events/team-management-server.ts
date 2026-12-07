@@ -1,9 +1,11 @@
 import { createHmac } from "node:crypto";
 import "server-only";
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "../../../db";
 import {
   eventInvitations,
+  eventCommitments,
+  eventRegistrations,
   eventTeams,
   playerTeams,
   siteContent,
@@ -12,8 +14,13 @@ import {
   users,
 } from "../../../db/schema";
 import type { AuthUser } from "../auth";
-import { RegistrationError, registrationOpen, registrationSettings } from "./registration-model";
-import { teamRegistrationInput, type TeamRegistrationInput } from "./team-registration-model";
+import {
+  RegistrationError,
+  registrationOpen,
+  registrationSettings,
+  replacementOpen,
+} from "./registration-model";
+import { teamDraftInput, type TeamRegistrationInput } from "./team-registration-model";
 import {
   addPlayer,
   assertCapacity,
@@ -23,20 +30,51 @@ import {
   type Tx,
 } from "./registration-transaction";
 import type { RegistrationPlayer } from "../../../db/schema";
-function samePlayer(a: RegistrationPlayer, b: RegistrationPlayer) {
-  return (Object.keys(a) as (keyof RegistrationPlayer)[]).every((key) => a[key] === b[key]);
-}
-
-export async function verifiedUser(db: Tx, user: AuthUser) {
-  const [account] = await db
-    .select()
-    .from(users)
-    .where(and(eq(users.id, user.id), eq(users.emailVerified, true)))
-    .for("update");
+import { playerFromProfile, pendingPlayer, firstJoined } from "./player-profile";
+import { eventConsent, type ConsentProof } from "./event-consent";
+export async function accountUser(db: Tx, user: AuthUser) {
+  const [account] = await db.select().from(users).where(eq(users.id, user.id)).for("update");
   if (!account || account.email !== user.email) throw new RegistrationError("login", 401);
   return account;
 }
-async function ownedTeam(db: Tx, user: AuthUser, id: number) {
+export async function verifiedUser(db: Tx, user: AuthUser) {
+  const account = await accountUser(db, user);
+  if (!account.emailVerified) throw new RegistrationError("verifyEmail", 403);
+  return account;
+}
+export async function commitToTeam(
+  db: Tx,
+  eventKey: number,
+  userId: number,
+  teamKey: number,
+  teamName: string,
+  rulesHash: string,
+) {
+  await db
+    .insert(eventCommitments)
+    .values({ eventKey, userId, teamKey, teamName, rulesHash })
+    .onConflictDoNothing();
+  const result = await db
+    .update(eventCommitments)
+    .set({ rulesHash })
+    .where(
+      and(
+        eq(eventCommitments.eventKey, eventKey),
+        eq(eventCommitments.userId, userId),
+        eq(eventCommitments.teamKey, teamKey),
+      ),
+    )
+    .returning();
+  if (!result.length) throw new RegistrationError("committed", 409);
+}
+export function requireConsent(proof: ConsentProof | undefined, snapshot: Record<string, unknown>) {
+  if (proof?.acceptedRules !== true || proof.lockedConsent !== true)
+    throw new RegistrationError("consent");
+  const hash = eventConsent(snapshot).rulesHash;
+  if (proof.rulesHash !== hash) throw new RegistrationError("teamReady", 409);
+  return hash;
+}
+export async function ownedTeam(db: Tx, user: AuthUser, id: number) {
   const [team] = await db
     .select()
     .from(playerTeams)
@@ -46,12 +84,22 @@ async function ownedTeam(db: Tx, user: AuthUser, id: number) {
   return team;
 }
 export async function rosterRows(db: Tx, id: number) {
-  return db
+  const rows = await db
     .select({ member: teamMembers, account: users })
     .from(teamMembers)
     .leftJoin(users, eq(users.id, teamMembers.userId))
     .where(eq(teamMembers.teamId, id))
     .orderBy(asc(teamMembers.slot));
+  return rows.map((row) => ({
+    ...row,
+    member: {
+      ...row.member,
+      player:
+        row.member.status === "accepted" && row.account
+          ? playerFromProfile(row.account)
+          : pendingPlayer(row.member.email),
+    },
+  }));
 }
 export function rosterReady(rows: Awaited<ReturnType<typeof rosterRows>>) {
   return Array.from({ length: 5 }, (_, slot) => rows.find((row) => row.member.slot === slot)).every(
@@ -62,24 +110,62 @@ export function rosterReady(rows: Awaited<ReturnType<typeof rosterRows>>) {
   );
 }
 // The rolling recipient budget survives declined/deleted invitations and serializes across captains.
-async function invitationBudget(db: Tx, emails: string[]) {
+export async function invitationBudget(
+  db: Tx,
+  emails: string[],
+  senderId: number,
+  cooldown = false,
+) {
+  if (!emails.length) return;
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) throw new Error("AUTH_SECRET is required");
   const now = Date.now();
-  for (const address of [...new Set(emails)].sort()) {
-    const secret = process.env.AUTH_SECRET;
-    if (!secret) throw new Error("AUTH_SECRET is required");
-    const email = createHmac("sha256", secret).update(`invitation-budget:${address}`).digest("hex");
-    await db.insert(teamInvitationLimits).values({ email, sentAt: [] }).onConflictDoNothing();
-    const [budget] = await db
+  const keys = [
+    ...emails.map((email) => ({ label: email, amount: 1, maximum: 3, recipient: true, gap: 0 })),
+    { label: `sender:${senderId}`, amount: emails.length, maximum: 20, recipient: false, gap: 0 },
+    { label: "global", amount: emails.length, maximum: 500, recipient: false, gap: 0 },
+    ...(cooldown
+      ? emails.map((email) => ({
+          label: `cooldown:${senderId}:${email}`,
+          amount: 1,
+          maximum: 3,
+          recipient: true,
+          gap: 60000,
+        }))
+      : []),
+  ]
+    .map((bucket) => ({
+      ...bucket,
+      key: createHmac("sha256", secret).update(`invitation-budget:${bucket.label}`).digest("hex"),
+    }))
+    .sort((a, b) => a.key.localeCompare(b.key));
+  for (const bucket of keys) {
+    await db
+      .insert(teamInvitationLimits)
+      .values({ email: bucket.key, sentAt: [] })
+      .onConflictDoNothing();
+    const [row] = await db
       .select()
       .from(teamInvitationLimits)
-      .where(eq(teamInvitationLimits.email, email))
+      .where(eq(teamInvitationLimits.email, bucket.key))
       .for("update");
-    const times = budget.sentAt.filter((time) => time > now - 3600000);
-    if (times.length >= 3) throw new RegistrationError("invitations", 429);
+    const times = row.sentAt.filter((time) => time > now - 3600000);
+    if (times.length + bucket.amount > bucket.maximum)
+      throw new RegistrationError(
+        bucket.recipient
+          ? "invitations"
+          : bucket.label === "global"
+            ? "invitationGlobal"
+            : "invitationTotal",
+        429,
+      );
+    const retryAt = Math.max(0, ...times) + bucket.gap;
+    if (bucket.gap && retryAt > now)
+      throw new RegistrationError("invitationCooldown", 429, retryAt);
     await db
       .update(teamInvitationLimits)
-      .set({ sentAt: [...times, now] })
-      .where(eq(teamInvitationLimits.email, email));
+      .set({ sentAt: [...times, ...Array.from({ length: bucket.amount }, () => now)] })
+      .where(eq(teamInvitationLimits.email, bucket.key));
   }
 }
 export async function invalidatePending(db: Tx, teamId: number) {
@@ -109,7 +195,24 @@ export async function cleanupClosedInvitations() {
         .where(eq(siteContent.id, event.id))
         .for("update");
       if (current?.visible && registrationOpen(current.data)) continue;
-      await db.delete(eventInvitations).where(eq(eventInvitations.eventKey, event.id));
+      const [replacementEntry] = await db
+        .select()
+        .from(eventInvitations)
+        .where(and(eq(eventInvitations.eventKey, event.id), eq(eventInvitations.replacement, true)))
+        .limit(1);
+      if (replacementEntry && current?.visible && replacementOpen(current.data)) {
+        const pending = await db
+          .select({ id: eventTeams.id })
+          .from(eventTeams)
+          .where(and(eq(eventTeams.eventKey, event.id), eq(eventTeams.status, "pending")));
+        if (pending.length)
+          await db.delete(eventInvitations).where(
+            inArray(
+              eventInvitations.teamId,
+              pending.map((row) => row.id),
+            ),
+          );
+      } else await db.delete(eventInvitations).where(eq(eventInvitations.eventKey, event.id));
       await db
         .update(eventTeams)
         .set({ status: "cancelled" })
@@ -117,37 +220,61 @@ export async function cleanupClosedInvitations() {
     }
   });
 }
-export async function savePlayerTeam(user: AuthUser, body: unknown, id?: number) {
-  const input = teamRegistrationInput({ ...(body as object), action: "team", acceptedRules: true });
-  if (input.players[0].email !== user.email.toLowerCase()) throw new RegistrationError("invalid");
+export async function savePlayerTeam(
+  user: AuthUser,
+  body: unknown,
+  id?: number,
+  resendSlot?: number,
+) {
+  const input = teamDraftInput(body);
+  if (input.invitations.some((row) => row.email === user.email.toLowerCase()))
+    throw new RegistrationError("duplicateEmail");
   return getDb().transaction(async (db) => {
-    await verifiedUser(db, user);
+    const account = await accountUser(db, user);
     const existing = id ? await ownedTeam(db, user, id) : null;
-    const owned = await db
-      .select({ id: playerTeams.id })
-      .from(playerTeams)
-      .where(eq(playerTeams.captainId, user.id));
-    if (!existing && owned.length >= 10) throw new RegistrationError("teamReady", 409);
+    if (!existing) await assertTeamLimit(db, user.id);
     const previous = existing ? await rosterRows(db, existing.id) : [];
-    const newlyInvited = input.players.filter(
-      (player, slot) =>
-        slot !== 0 &&
-        !previous.some(
+    const captainSlot =
+      previous.find((row) => row.member.userId === user.id && row.member.status === "accepted")
+        ?.member.slot ?? 0;
+    if (input.invitations.some((row) => row.slot === captainSlot))
+      throw new RegistrationError("invalid");
+    if (existing) {
+      const protectedRows = await lockedNoShows(db, existing.id);
+      if (
+        protectedRows.some(
           (row) =>
-            row.member.email === player.email &&
-            row.member.slot === slot &&
-            row.member.status !== "declined" &&
-            samePlayer(row.member.player, player),
-        ),
+            !input.invitations.some((next) => next.email === row.playerSnapshot.email) &&
+            row.userId !== user.id,
+        )
+      )
+        throw new RegistrationError("rosterLocked", 409);
+    }
+    const newInvites = input.invitations.filter(
+      (row) =>
+        !previous.some(
+          (old) => old.member.email === row.email && old.member.status !== "declined",
+        ) ||
+        (row.slot === resendSlot &&
+          previous.some(
+            (old) => old.member.email === row.email && old.member.status === "pending",
+          )),
     );
+    if (newInvites.length && !account.emailVerified)
+      throw new RegistrationError("verifyEmail", 403);
     await invitationBudget(
       db,
-      newlyInvited.map((player) => player.email),
+      newInvites.map((row) => row.email),
+      user.id,
+      true,
+    );
+    const players = [{ slot: captainSlot, email: account.email }, ...input.invitations].sort(
+      (a, b) => a.slot - b.slot,
     );
     const values = {
       name: input.teamName,
       logoUrl: input.logoUrl,
-      roster: input.players,
+      roster: [] as RegistrationPlayer[],
       updatedAt: new Date(),
     };
     const [team] = existing
@@ -157,40 +284,53 @@ export async function savePlayerTeam(user: AuthUser, body: unknown, id?: number)
           .values({ ...values, captainId: user.id })
           .returning();
     if (existing) {
-      if (
-        existing.roster.length !== input.players.length ||
-        existing.roster.some((player, index) => !samePlayer(player, input.players[index])) ||
+      const changed =
         existing.name !== input.teamName ||
-        existing.logoUrl !== input.logoUrl
-      )
-        await invalidatePending(db, team.id);
+        existing.logoUrl !== input.logoUrl ||
+        previous.length !== players.length ||
+        previous.some(
+          (old) =>
+            !players.some(
+              (next) => next.email === old.member.email && next.slot === old.member.slot,
+            ),
+        );
+      if (changed) await invalidatePending(db, team.id);
       await db.delete(teamMembers).where(eq(teamMembers.teamId, team.id));
     }
     await db.insert(teamMembers).values(
-      input.players.map((player, slot) => {
+      players.map((row) => {
         const old = previous.find(
-          (row) =>
-            row.member.email === player.email &&
-            row.member.slot === slot &&
-            samePlayer(row.member.player, player) &&
-            row.member.status !== "declined",
+          (old) => old.member.email === row.email && old.member.status !== "declined",
         );
+        const captain = row.email === account.email;
         return {
+          id: old?.member.id,
           teamId: team.id,
-          email: player.email,
-          slot,
-          player,
-          userId: slot === 0 ? user.id : old?.member.userId || null,
-          status: slot === 0 ? ("accepted" as const) : old?.member.status || ("pending" as const),
+          email: row.email,
+          slot: row.slot,
+          userId: captain ? user.id : old?.member.userId || null,
+          status: captain ? ("accepted" as const) : old?.member.status || ("pending" as const),
+          joinedAt: captain ? old?.member.joinedAt || new Date() : old?.member.joinedAt || null,
+          createdAt: old?.member.createdAt || new Date(),
+          player: captain
+            ? playerFromProfile(account)
+            : old?.member.status === "accepted"
+              ? old.member.player
+              : pendingPlayer(row.email),
         };
       }),
     );
+    const rows = await rosterRows(db, team.id);
+    await db
+      .update(playerTeams)
+      .set({ roster: rows.map((row) => row.member.player) })
+      .where(eq(playerTeams.id, team.id));
     return { ok: true, id: team.id };
   });
 }
 export async function respondToTeam(user: AuthUser, id: number, accept: boolean) {
   return getDb().transaction(async (db) => {
-    await verifiedUser(db, user);
+    const account = await accountUser(db, user);
     const [candidate] = await db
       .select()
       .from(teamMembers)
@@ -203,16 +343,28 @@ export async function respondToTeam(user: AuthUser, id: number, accept: boolean)
       .where(eq(teamMembers.id, id))
       .for("update");
     if (!member || member.status !== "pending") throw new RegistrationError("invalid", 409);
+    if (accept) await assertTeamLimit(db, user.id);
     await db
       .update(teamMembers)
-      .set({ userId: user.id, status: accept ? "accepted" : "declined", updatedAt: new Date() })
+      .set({
+        userId: user.id,
+        status: accept ? "accepted" : "declined",
+        joinedAt: accept ? new Date() : null,
+        player: accept ? playerFromProfile(account) : pendingPlayer(member.email),
+        updatedAt: new Date(),
+      })
       .where(eq(teamMembers.id, id));
+    const updated = await rosterRows(db, candidate.teamId);
+    await db
+      .update(playerTeams)
+      .set({ roster: updated.map((row) => row.member.player) })
+      .where(eq(playerTeams.id, candidate.teamId));
     return { ok: true };
   });
 }
 export async function leaveOrDeleteTeam(user: AuthUser, id: number, remove: boolean) {
   return getDb().transaction(async (db) => {
-    await verifiedUser(db, user);
+    await accountUser(db, user);
     const [team] = await db.select().from(playerTeams).where(eq(playerTeams.id, id)).for("update");
     if (!team) throw new RegistrationError("notFound", 404);
     const rows = await rosterRows(db, id);
@@ -221,6 +373,31 @@ export async function leaveOrDeleteTeam(user: AuthUser, id: number, remove: bool
     );
     if (!own || (remove && team.captainId !== user.id))
       throw new RegistrationError("notFound", 404);
+    const protectedRows = await lockedNoShows(db, id);
+    if (protectedRows.some((row) => row.userId === user.id))
+      throw new RegistrationError("rosterLocked", 409);
+    const confirmed = await db
+      .select()
+      .from(eventTeams)
+      .where(and(eq(eventTeams.playerTeamId, id), eq(eventTeams.status, "confirmed")));
+    if (remove && confirmed.some((entry) => !tournamentFinished(entry.eventSnapshot))) {
+      const current = await db
+        .select()
+        .from(siteContent)
+        .where(
+          inArray(
+            siteContent.id,
+            confirmed.map((entry) => entry.eventKey),
+          ),
+        );
+      if (
+        confirmed.some((entry) => {
+          const event = current.find((event) => event.id === entry.eventKey);
+          return event && !tournamentFinished(event.data);
+        })
+      )
+        throw new RegistrationError("rosterLocked", 409);
+    }
     await invalidatePending(db, id);
     if (remove) {
       await db.delete(playerTeams).where(eq(playerTeams.id, id));
@@ -228,22 +405,19 @@ export async function leaveOrDeleteTeam(user: AuthUser, id: number, remove: bool
       await db.delete(teamMembers).where(eq(teamMembers.id, own.member.id));
       const rest = rows.filter((row) => row.member.id !== own.member.id);
       if (team.captainId === user.id) {
-        const successor = rest.find(
-          (row) =>
-            row.member.slot < 5 && row.member.status === "accepted" && row.account?.emailVerified,
-        );
+        const successor = firstJoined(rest);
         if (!successor) {
           await db.delete(playerTeams).where(eq(playerTeams.id, id));
           return { ok: true };
         }
         await db
-          .update(teamMembers)
-          .set({ slot: 0 })
-          .where(eq(teamMembers.id, successor.member.id));
-        await db
           .update(playerTeams)
           .set({ captainId: successor.account!.id })
           .where(eq(playerTeams.id, id));
+        await db
+          .update(eventTeams)
+          .set({ captainId: successor.account!.id })
+          .where(eq(eventTeams.playerTeamId, id));
       }
       const members = await rosterRows(db, id);
       await db
@@ -254,12 +428,18 @@ export async function leaveOrDeleteTeam(user: AuthUser, id: number, remove: bool
     return { ok: true };
   });
 }
-export async function inviteTeamToEvent(user: AuthUser, teamId: number, eventId: number) {
+export async function inviteTeamToEvent(
+  user: AuthUser,
+  teamId: number,
+  eventId: number,
+  proof?: ConsentProof,
+) {
   return getDb().transaction(async (db) => {
     await verifiedUser(db, user);
     const event = await lockEvent(db, eventId);
     if (registrationSettings(event.data).mode !== "team") throw new RegistrationError("invalid");
     const team = await ownedTeam(db, user, teamId);
+    const hash = requireConsent(proof, snapshotEvent(event));
     const rows = await rosterRows(db, teamId);
     if (!rosterReady(rows)) throw new RegistrationError("teamReady", 409);
     const [already] = await db
@@ -282,7 +462,8 @@ export async function inviteTeamToEvent(user: AuthUser, teamId: number, eventId:
     );
     await invitationBudget(
       db,
-      included.filter((row) => row.member.slot !== 0).map((row) => row.member.email),
+      included.filter((row) => row.account?.id !== user.id).map((row) => row.member.email),
+      user.id,
     );
     const old = await db
       .update(eventTeams)
@@ -316,6 +497,7 @@ export async function inviteTeamToEvent(user: AuthUser, teamId: number, eventId:
         eventSnapshot: snapshotEvent(event),
       })
       .returning();
+    await commitToTeam(db, eventId, user.id, teamId, team.name, hash);
     await db.insert(eventInvitations).values(
       included.map(({ member, account }) => ({
         eventKey: eventId,
@@ -323,7 +505,7 @@ export async function inviteTeamToEvent(user: AuthUser, teamId: number, eventId:
         email: member.email,
         userId: account!.id,
         slot: member.slot,
-        status: member.slot === 0 ? ("accepted" as const) : ("pending" as const),
+        status: account!.id === user.id ? ("accepted" as const) : ("pending" as const),
         player: member.player,
       })),
     );
@@ -335,9 +517,14 @@ function sameRules(a: Record<string, unknown>, b: Record<string, unknown>) {
     (key) => a[key] === b[key],
   );
 }
-export async function respondToInvitation(user: AuthUser, id: number, accept: boolean) {
+export async function respondToInvitation(
+  user: AuthUser,
+  id: number,
+  accept: boolean,
+  proof?: ConsentProof,
+) {
   return getDb().transaction(async (db) => {
-    await verifiedUser(db, user);
+    const account = accept ? await verifiedUser(db, user) : await accountUser(db, user);
     const [candidate] = await db
       .select()
       .from(eventInvitations)
@@ -349,7 +536,9 @@ export async function respondToInvitation(user: AuthUser, id: number, accept: bo
         ),
       );
     if (!candidate) throw new RegistrationError("notFound", 404);
-    const event = await lockEvent(db, candidate.eventKey);
+    const event = candidate.replacement
+      ? await lockReplacementEvent(db, candidate.eventKey)
+      : await lockEvent(db, candidate.eventKey);
     const [team] = await db
       .select()
       .from(eventTeams)
@@ -357,7 +546,7 @@ export async function respondToInvitation(user: AuthUser, id: number, accept: bo
       .for("update");
     if (
       !team ||
-      team.status !== "pending" ||
+      (team.status !== "pending" && !(team.status === "confirmed" && candidate.replacement)) ||
       !team.playerTeamId ||
       !sameRules(team.eventSnapshot, snapshotEvent(event))
     )
@@ -368,16 +557,42 @@ export async function respondToInvitation(user: AuthUser, id: number, accept: bo
         (row) =>
           row.member.userId === user.id &&
           row.member.status === "accepted" &&
-          row.member.slot === candidate.slot,
+          (candidate.replacement ? row.member.slot >= 5 : row.member.slot === candidate.slot),
       )
     )
       throw new RegistrationError("notFound", 404);
+    if (accept)
+      await commitToTeam(
+        db,
+        event.id,
+        user.id,
+        team.playerTeamId,
+        team.name,
+        requireConsent(proof, snapshotEvent(event)),
+      );
     const [updated] = await db
       .update(eventInvitations)
-      .set({ status: accept ? "accepted" : "declined" })
+      .set({ status: accept ? "accepted" : "declined", player: playerFromProfile(account) })
       .where(and(eq(eventInvitations.id, id), eq(eventInvitations.status, "pending")))
       .returning();
     if (!updated) throw new RegistrationError("invalid", 409);
+    if (accept && candidate.replacement && team.status === "confirmed") {
+      const existing = await db
+        .select()
+        .from(eventRegistrations)
+        .where(eq(eventRegistrations.teamId, team.id));
+      if (existing.length >= 7) throw new RegistrationError("rosterLocked", 409);
+      await assertFree(db, event.id, [account.email]);
+      await addPlayer(
+        db,
+        event.id,
+        playerFromProfile(account),
+        snapshotEvent(event),
+        team.captainId,
+        team.id,
+        true,
+      );
+    }
     return { ok: true, status: accept ? "accepted" : "declined" };
   });
 }
@@ -439,6 +654,21 @@ export async function submitTeamRegistration(
     );
     if (included.filter((row) => row.member.slot < 5).length !== 5)
       throw new RegistrationError("teamReady", 409);
+    const commitments = await db
+      .select()
+      .from(eventCommitments)
+      .where(and(eq(eventCommitments.eventKey, eventId), eq(eventCommitments.teamKey, team.id)));
+    if (
+      included.some(
+        (row) =>
+          !commitments.some(
+            (lock) =>
+              lock.userId === row.account?.id &&
+              lock.rulesHash === eventConsent(snapshot).rulesHash,
+          ),
+      )
+    )
+      throw new RegistrationError("consent", 409);
     await assertFree(
       db,
       eventId,
@@ -455,30 +685,6 @@ export async function submitTeamRegistration(
       .update(eventInvitations)
       .set({ status: "cancelled" })
       .where(and(eq(eventInvitations.teamId, entry.id), eq(eventInvitations.status, "pending")));
-    // Acceptance is tied to a single confirmed team; competing pending requests cannot block it.
-    const others = await db
-      .select({ id: eventTeams.id })
-      .from(eventTeams)
-      .where(
-        and(
-          eq(eventTeams.eventKey, eventId),
-          eq(eventTeams.status, "pending"),
-          ne(eventTeams.id, entry.id),
-        ),
-      );
-    if (others.length)
-      await db.delete(eventInvitations).where(
-        and(
-          inArray(
-            eventInvitations.teamId,
-            others.map((row) => row.id),
-          ),
-          inArray(
-            eventInvitations.email,
-            included.map((row) => row.member.email),
-          ),
-        ),
-      );
     return { ok: true, status: "confirmed", teamId: entry.id };
   });
 }
@@ -494,4 +700,40 @@ export async function cancelTeamEntry(user: AuthUser, teamId: number) {
     await db.delete(eventInvitations).where(eq(eventInvitations.teamId, teamId));
     return { ok: true };
   });
+}
+
+export async function assertTeamLimit(db: Tx, userId: number) {
+  const memberships = await db
+    .select({ teamId: teamMembers.teamId })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.userId, userId), eq(teamMembers.status, "accepted")));
+  if (new Set(memberships.map((row) => row.teamId)).size >= 4)
+    throw new RegistrationError("teamLimit", 409);
+}
+export function tournamentFinished(data: Record<string, unknown>) {
+  return ["finished", "cancelled"].includes(String(data.status));
+}
+export async function lockedNoShows(db: Tx, teamId: number) {
+  const entries = await db
+    .select({ entry: eventTeams, event: siteContent })
+    .from(eventTeams)
+    .innerJoin(siteContent, eq(siteContent.id, eventTeams.eventKey))
+    .where(and(eq(eventTeams.playerTeamId, teamId), eq(eventTeams.status, "confirmed")));
+  const active = entries
+    .filter((row) => !tournamentFinished(row.event.data))
+    .map((row) => row.entry.id);
+  if (!active.length) return [];
+  return (
+    await db.select().from(eventRegistrations).where(inArray(eventRegistrations.teamId, active))
+  ).filter((row) => row.playerSnapshot.noShow);
+}
+export async function lockReplacementEvent(db: Tx, id: number) {
+  const [event] = await db
+    .select()
+    .from(siteContent)
+    .where(and(eq(siteContent.id, id), eq(siteContent.kind, "events")))
+    .for("update");
+  if (!event?.visible) throw new RegistrationError("notFound", 404);
+  if (!replacementOpen(event.data)) throw new RegistrationError("replacementClosed", 409);
+  return event;
 }

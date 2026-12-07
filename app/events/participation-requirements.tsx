@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { FormattedText } from "../lib/cms/content-views";
 
 export function ParticipationRequirements({
@@ -10,11 +10,12 @@ export function ParticipationRequirements({
   en: boolean;
   children?: ReactNode;
 }) {
+  const headingId = useId();
   if (!text) return null;
   return (
-    <section className="event-participation-block" aria-labelledby="event-participation-title">
+    <section className="event-participation-block" aria-labelledby={headingId}>
       <div className="event-detail-section-label">
-        <h2 id="event-participation-title">{en ? "Participation requirements" : "Умови участі"}</h2>
+        <h2 id={headingId}>{en ? "Participation requirements" : "Умови участі"}</h2>
       </div>
       <FormattedText text={text} />
       {children}

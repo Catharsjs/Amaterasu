@@ -1,4 +1,4 @@
-import { registrationOpen } from "./registration-window.generated.mjs";
+import { registrationOpen, replacementOpen } from "./registration-window.generated.mjs";
 export async function cleanupEventInvitations(client) {
   return client.begin(async (tx) => {
     const candidates =
@@ -8,7 +8,10 @@ export async function cleanupEventInvitations(client) {
       const [event] =
         await tx`select data, visible from site_content where id = ${id} and kind = 'events' for update`;
       if (event?.visible && registrationOpen(event.data)) continue;
-      const result = await tx`delete from event_invitations where event_key = ${id}`;
+      const result =
+        event?.visible && replacementOpen(event.data)
+          ? await tx`delete from event_invitations where event_key = ${id} and (replacement=false or team_id in (select id from event_teams where status<>'confirmed'))`
+          : await tx`delete from event_invitations where event_key = ${id}`;
       removed += result.count;
       await tx`update event_teams set status = 'cancelled' where event_key = ${id} and status = 'pending'`;
     }

@@ -5,6 +5,7 @@ const selected = new Set([
   "eventStartTime",
   "eventRegistrationDeadline",
   "registrationOpen",
+  "replacementOpen",
   "isTournament",
 ]);
 const stages = fs.readFileSync("app/lib/events/event-stages.ts", "utf8");

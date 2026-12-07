@@ -18,6 +18,10 @@ export type AuthUser = {
   lastName: string;
   nickname: string;
   avatarKey: string;
+  photoUrl?: string;
+  telegram?: string;
+  discord?: string;
+  emailVerified?: boolean;
   role: StoredRole;
   sessionId?: string;
   mfaVerifiedAt?: Date | null;
@@ -87,6 +91,10 @@ export async function getCurrentUser(
       lastName: users.lastName,
       nickname: users.nickname,
       avatarKey: users.avatarKey,
+      photoUrl: users.photoUrl,
+      telegram: users.telegram,
+      discord: users.discord,
+      emailVerified: users.emailVerified,
       role: users.role,
       sessionId: sessions.id,
       mfaVerifiedAt: sessions.mfaVerifiedAt,

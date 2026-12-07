@@ -28,12 +28,27 @@ export default async function ProfilePage({
           nickname: "Amaterasu",
           avatarKey: "",
           role: "user",
+          emailVerified: true,
         }}
       />
     );
   }
   const user = await requireUser("/profile");
-  const { id, publicId, email, displayName, firstName, lastName, nickname, avatarKey, role } = user;
+  const {
+    id,
+    publicId,
+    email,
+    displayName,
+    firstName,
+    lastName,
+    nickname,
+    avatarKey,
+    role,
+    photoUrl,
+    telegram,
+    discord,
+    emailVerified,
+  } = user;
   return (
     <ProfileClient
       initialTab={query.tab}
@@ -47,6 +62,10 @@ export default async function ProfilePage({
         nickname,
         avatarKey,
         role,
+        photoUrl,
+        telegram,
+        discord,
+        emailVerified,
       }}
     />
   );

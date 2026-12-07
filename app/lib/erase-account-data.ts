@@ -1,3 +1,4 @@
+import { firstJoined } from "./events/player-profile";
 import "server-only";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import {
@@ -103,17 +104,13 @@ export async function eraseAccountData(tx: Tx, user: AuthUser) {
       .orderBy(asc(teamMembers.slot));
     let captainId = team.captainId;
     if (captainId === user.id) {
-      const successor = remaining.find(
-        (row) =>
-          row.member.slot < 5 && row.member.status === "accepted" && row.account?.emailVerified,
-      );
+      const successor = firstJoined(remaining);
       if (!successor) {
         await tx.delete(playerTeams).where(eq(playerTeams.id, team.id));
         continue;
       }
       captainId = successor.account!.id;
-      await tx.update(teamMembers).set({ slot: 0 }).where(eq(teamMembers.id, successor.member.id));
-      successor.member.slot = 0;
+      await tx.update(eventTeams).set({ captainId }).where(eq(eventTeams.playerTeamId, team.id));
     }
     await tx
       .update(playerTeams)

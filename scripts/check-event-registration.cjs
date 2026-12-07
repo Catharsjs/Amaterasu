@@ -6,7 +6,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 const { PGlite } = require("@electric-sql/pglite");
 const { drizzle } = require("drizzle-orm/pglite");
-const { eq } = require("drizzle-orm");
+const { eq, inArray } = require("drizzle-orm");
 let database,
   identity = null;
 const origin = "https://registration.test";
@@ -129,8 +129,28 @@ async function main() {
           [entry.id, legacyPlayer.email, mate.id, JSON.stringify(legacyPlayer)],
         );
       }
+      if (name.startsWith("0019_")) {
+        const [legacy] = (
+          await client.query("SELECT id,captain_id FROM player_teams WHERE name='Legacy team'")
+        ).rows;
+        const [confirmed] = (
+          await client.query(
+            "INSERT INTO event_teams (event_key,player_team_id,name,roster_size,status,event_snapshot) VALUES (99998,$1,'Legacy confirmed',5,'confirmed','{}') RETURNING id",
+            [legacy.id],
+          )
+        ).rows;
+        await client.query(
+          "INSERT INTO event_registrations (event_key,user_id,team_id,mode,game,player_snapshot,event_snapshot,rules_hash) VALUES (99998,$1,$2,'team','dota2','{}','{}','legacy-rules')",
+          [legacy.captain_id, confirmed.id],
+        );
+      }
       await client.exec(fs.readFileSync(path.join("drizzle-pg", name), "utf8"));
     }
+    const legacyCommitment = (
+      await client.query("SELECT team_name,rules_hash FROM event_commitments WHERE event_key=99998")
+    ).rows;
+    assert.equal(legacyCommitment.length, 1);
+    assert.equal(legacyCommitment[0].rules_hash, "legacy-rules");
     const migrated = await client.query(
       "SELECT status FROM team_members WHERE email LIKE 'legacy-%' ORDER BY slot",
     );
@@ -158,7 +178,7 @@ async function main() {
     const people = await database
       .insert(schema.users)
       .values(
-        Array.from({ length: 18 }, (_, index) => ({
+        Array.from({ length: 90 }, (_, index) => ({
           email: `player${index}@example.test`,
           firstName: "Player",
           lastName: "Test",
@@ -230,14 +250,53 @@ async function main() {
           .from(schema.eventInvitations)
           .where(eq(schema.eventInvitations.eventKey, event.id))
       ).sort((a, b) => a.slot - b.slot);
+    const eventConsent = load("app/lib/events/event-consent.ts").eventConsent;
+    const snapshotEvent = load("app/lib/events/registration-transaction.ts").snapshotEvent;
     const respond = async (user, id, action = "accept", consent = true) => {
       identity = user;
-      return profileApi.POST(request({ id, action, acceptedRules: consent }));
+      const [invitation] = await database
+        .select()
+        .from(schema.eventInvitations)
+        .where(eq(schema.eventInvitations.id, id));
+      const [team] = invitation
+        ? await database
+            .select()
+            .from(schema.eventTeams)
+            .where(eq(schema.eventTeams.id, invitation.teamId))
+        : [];
+      return profileApi.POST(
+        request({
+          id,
+          action,
+          acceptedRules: consent,
+          lockedConsent: consent,
+          rulesHash: team ? eventConsent(team.eventSnapshot).rulesHash : "",
+        }),
+      );
     };
     const budget = () => database.delete(schema.authRateLimits);
 
     const call = async (user, payload) => {
       identity = user;
+      if (payload.action === "save" && payload.players && !payload.invitations)
+        payload = {
+          ...payload,
+          invitations: payload.players
+            .slice(1)
+            .map((player, index) => ({ slot: index + 1, email: player.email })),
+        };
+      // Existing scenarios isolate hourly budgets. Raw route tests below cover the minute cooldown.
+      if (user && payload.invitations?.length) {
+        const keys = payload.invitations.map((row) =>
+          require("node:crypto")
+            .createHmac("sha256", "registration-test-only-secret-".repeat(3))
+            .update(`invitation-budget:cooldown:${user.id}:${row.email.toLowerCase()}`)
+            .digest("hex"),
+        );
+        await database
+          .delete(schema.teamInvitationLimits)
+          .where(inArray(schema.teamInvitationLimits.email, keys));
+      }
       return profileApi.POST(request(payload));
     };
     const create = (user, start, name, extra = {}) =>
@@ -252,7 +311,14 @@ async function main() {
       }
     };
     const invite = async (user, id, event) =>
-      call(user, { action: "invite-event", id, eventId: event.id });
+      call(user, {
+        action: "invite-event",
+        id,
+        eventId: event.id,
+        acceptedRules: true,
+        lockedConsent: true,
+        rulesHash: eventConsent(snapshotEvent(event)).rulesHash,
+      });
     const acceptEvent = async (event, id) => {
       for (const invitation of (await invites(event)).filter(
         (row) => row.teamId === id && row.status === "pending",
@@ -348,39 +414,73 @@ async function main() {
       404,
       "Only captain can submit",
     );
-    await acceptEvent(event, entryA);
-    await acceptEvent(event, entryB);
-    identity = people[7];
-    profile = await (await profileApi.GET()).json();
-    assert.equal(
-      profile.teams.find((row) => row.id === secondId).entries.find((row) => row.id === entryB)
-        .ready,
-      true,
+    const firstEventInvite = (await invites(event)).find(
+      (row) => row.teamId === entryA && row.email === people[1].email,
     );
-    // Confirmation does not silently submit: the captain explicitly accepts rules in registration.
-    assert.equal((await entries(event)).length, 0);
+    assert.equal((await respond(people[1], firstEventInvite.id, "accept", false)).status, 400);
     assert.equal(
       (
-        await post(event, people[7], {
-          action: "team",
-          sourceTeamId: secondId,
-          acceptedRules: false,
+        await call(people[1], {
+          action: "accept",
+          id: firstEventInvite.id,
+          acceptedRules: true,
+          lockedConsent: true,
+          rulesHash: "stale",
         })
       ).status,
-      400,
-    );
-    assert.equal((await finalize(event, people[7], secondId)).status, 200);
-    assert.equal((await entries(event)).length, 5);
-    assert.equal(
-      (await finalize(event, people[0], firstId)).status,
       409,
-      "A participant cannot register with two teams",
+    );
+    assert.equal(
+      (
+        await database
+          .select()
+          .from(schema.eventCommitments)
+          .where(eq(schema.eventCommitments.userId, people[1].id))
+      ).length,
+      0,
+      "Failed consent never creates a commitment",
+    );
+    await acceptEvent(event, entryA);
+    const competing = (await invites(event)).find(
+      (row) => row.teamId === entryB && row.email === people[1].email,
+    );
+    assert.equal(
+      (await respond(people[1], competing.id)).status,
+      409,
+      "First acceptance binds player to their team",
+    );
+    identity = people[1];
+    profile = await (await profileApi.GET()).json();
+    const blocked = profile.requests.find((row) => row.id === competing.id && row.kind === "event");
+    assert.equal(blocked.canAccept, false);
+    assert.equal(blocked.blockedTeam, "Original");
+    assert.equal((await entries(event)).length, 0, "Acceptance does not silently register team");
+    assert.equal((await finalize(event, people[0], firstId)).status, 200);
+    assert.equal((await finalize(event, people[7], secondId)).status, 409);
+    assert.equal((await entries(event)).length, 5);
+    identity = people[1];
+    assert.ok(
+      (await (await profileApi.GET()).json()).requests.some((row) => row.id === competing.id),
+      "Competing invitation stays visible after registration",
     );
     identity = null;
     const publicView = await (await api.GET(new Request(origin), context(event.id))).json();
     assert.ok(!JSON.stringify(publicView).includes("@example.test"));
     // A separate event verifies atomic capacity checks after every consent is ready.
     await clearBudgets();
+    const secondRoster = [player(people[7]), player(people[6]), ...people.slice(8, 11).map(player)];
+    assert.equal(
+      (
+        await call(people[7], {
+          ...body(7, 5, "Competing"),
+          id: secondId,
+          players: secondRoster,
+          action: "save",
+        })
+      ).status,
+      200,
+    );
+    await acceptMembers(secondId);
     const race = await createEvent({ participantCount: "1" });
     const a = await (await invite(people[0], firstId, race)).json();
     const b = await (await invite(people[7], secondId, race)).json();
@@ -472,8 +572,30 @@ async function main() {
     assert.equal((await call(people[2], { action: "leave", id: firstId })).status, 200);
     identity = people[2];
     assert.equal((await (await profileApi.GET()).json()).teams.length, 0);
+    assert.equal(
+      (await call(people[1], { action: "delete", id: firstId })).status,
+      409,
+      "Active tournament teams cannot be deleted",
+    );
+    await database
+      .update(schema.siteContent)
+      .set({ data: { ...event.data, status: "finished" } })
+      .where(eq(schema.siteContent.id, event.id));
+    await database
+      .update(schema.siteContent)
+      .set({ data: { ...race.data, status: "finished" } })
+      .where(eq(schema.siteContent.id, race.id));
     assert.equal((await call(people[1], { action: "delete", id: firstId })).status, 200);
     assert.equal((await teamRows(firstId)).length, 0);
+    assert.ok(
+      (
+        await database
+          .select()
+          .from(schema.eventCommitments)
+          .where(eq(schema.eventCommitments.userId, people[1].id))
+      ).some((row) => row.teamKey === firstId),
+      "Leaving and deleting the team cannot erase tournament commitments",
+    );
     // Three invitations per recipient per rolling hour; deleting teams cannot reset the budget.
     await clearBudgets();
     const rateIds = [];
@@ -482,7 +604,7 @@ async function main() {
       assert.equal(r.status, 200);
       rateIds.push((await r.json()).id);
     }
-    assert.equal((await create(people[11], 11, "Fourth")).status, 429);
+    assert.equal((await create(people[11], 11, "Fourth")).status, 409);
     assert.equal((await call(people[11], { action: "delete", id: rateIds[0] })).status, 200);
     assert.equal((await create(people[11], 11, "Still blocked")).status, 429);
     await database.update(schema.teamInvitationLimits).set({ sentAt: [Date.now() - 3600001] });
@@ -549,6 +671,517 @@ async function main() {
       (await entries(race)).length,
       5,
       "Cleanup preserves confirmed participation history",
+    );
+    // Email-only drafts, authoritative profile fields and profile-owned uploads.
+    await clearBudgets();
+    const draft = (user, name, invitations = []) =>
+      call(user, { action: "save", teamName: name, logoUrl: body().logoUrl, invitations });
+    const emptyTeam = await draft(people[5], "Captain only");
+    assert.equal(emptyTeam.status, 200);
+    const emptyId = (await emptyTeam.json()).id;
+    assert.equal((await teamRows(emptyId)).length, 1);
+    const edited = await call(people[5], {
+      action: "save",
+      id: emptyId,
+      teamName: "Captain only",
+      logoUrl: body().logoUrl,
+      invitations: [{ slot: 1, email: people[6].email.toUpperCase() }],
+      players: [{ firstName: "Forged" }],
+    });
+    assert.equal(edited.status, 200);
+    let pending = (await teamRows(emptyId)).find((row) => row.slot === 1);
+    assert.equal(pending.player.firstName, "");
+    await call(people[6], { action: "team-accept", id: pending.id });
+    assert.equal(
+      (await teamRows(emptyId)).find((row) => row.slot === 1).player.nickname,
+      people[6].nickname,
+    );
+    const ownPhoto = "22222222-2222-4222-8222-222222222222.png";
+    await database
+      .insert(schema.mediaAssets)
+      .values({ file: ownPhoto, ownerId: people[6].id, bytes: 100 });
+    const userProfile = load("app/api/profile/route.ts");
+    const patch = async (user, values) => {
+      identity = user;
+      return userProfile.PATCH(
+        new Request(origin + "/api/profile", {
+          method: "PATCH",
+          headers: { Origin: origin, "Content-Type": "application/json" },
+          body: JSON.stringify({ ...player(user), ...values }),
+        }),
+      );
+    };
+    assert.equal(
+      (await patch(people[6], { photoUrl: "https://external.test/photo.png" })).status,
+      400,
+    );
+    assert.equal((await patch(people[5], { photoUrl: "/api/media/" + ownPhoto })).status, 400);
+    assert.equal(
+      (
+        await patch(people[6], {
+          firstName: "Updated",
+          photoUrl: "/api/media/" + ownPhoto,
+          telegram: "@ownhandle",
+          discord: "ownhandle",
+        })
+      ).status,
+      200,
+    );
+    pending = (await teamRows(emptyId)).find((row) => row.slot === 1);
+    assert.equal(pending.player.firstName, "Updated");
+    assert.equal(pending.player.telegram, "@ownhandle");
+    assert.equal(pending.player.photoUrl, "/api/media/" + ownPhoto);
+    assert.equal((await patch(people[6], { discord: "x".repeat(101) })).status, 400);
+
+    // Unverified accounts can join a team, but cannot invite others or play an event.
+    await clearBudgets();
+    await database
+      .update(schema.users)
+      .set({ emailVerified: false })
+      .where(eq(schema.users.id, people[50].id));
+    const unverified = { ...people[50], emailVerified: false };
+    assert.equal((await draft(unverified, "Unverified captain")).status, 200);
+    assert.equal(
+      (await draft(unverified, "Cannot invite", [{ slot: 1, email: people[51].email }])).status,
+      403,
+    );
+    const joining = await draft(people[51], "Join without verified email", [
+      { slot: 1, email: unverified.email },
+    ]);
+    const joiningId = (await joining.json()).id;
+    const unverifiedInvite = (await teamRows(joiningId)).find((row) => row.slot === 1);
+    assert.equal(
+      (await call(unverified, { action: "team-accept", id: unverifiedInvite.id })).status,
+      200,
+    );
+
+    // Join time, rather than roster slot, controls captain succession, including reserves.
+    await clearBudgets();
+    const succession = await draft(people[45], "Succession", [
+      { slot: 5, email: people[46].email },
+      { slot: 1, email: people[47].email },
+    ]);
+    const successionId = (await succession.json()).id;
+    let rows = await teamRows(successionId);
+    await call(people[46], { action: "team-accept", id: rows.find((row) => row.slot === 5).id });
+    await database
+      .update(schema.teamMembers)
+      .set({ joinedAt: new Date(Date.now() - 10000) })
+      .where(eq(schema.teamMembers.id, rows.find((row) => row.slot === 5).id));
+    await call(people[47], { action: "team-accept", id: rows.find((row) => row.slot === 1).id });
+    await call(people[45], { action: "leave", id: successionId });
+    assert.equal(
+      (
+        await database
+          .select()
+          .from(schema.playerTeams)
+          .where(eq(schema.playerTeams.id, successionId))
+      )[0].captainId,
+      people[46].id,
+    );
+    assert.equal((await call(people[47], { action: "delete", id: successionId })).status, 404);
+    assert.equal((await call(people[46], { action: "delete", id: successionId })).status, 200);
+
+    // Sender totals apply across different teams and unrelated recipient emails.
+    await clearBudgets();
+    for (let group = 0; group < 3; group++) {
+      const result = await draft(
+        people[41],
+        `Sender budget ${group}`,
+        people
+          .slice(20 + group * 6, 26 + group * 6)
+          .map((person, index) => ({ slot: index + 1, email: person.email })),
+      );
+      assert.equal(result.status, 200);
+    }
+    const lastBudget = await draft(people[41], "Sender last", [
+      { slot: 1, email: people[38].email },
+      { slot: 2, email: people[39].email },
+    ]);
+    assert.equal(lastBudget.status, 200);
+    const lastBudgetId = (await lastBudget.json()).id;
+    assert.equal(
+      (
+        await call(people[41], {
+          action: "save",
+          id: lastBudgetId,
+          teamName: "Sender last",
+          logoUrl: body().logoUrl,
+          invitations: [
+            { slot: 1, email: people[38].email },
+            { slot: 2, email: people[39].email },
+            { slot: 3, email: people[40].email },
+          ],
+        })
+      ).status,
+      429,
+    );
+    await clearBudgets();
+    const globalKey = require("node:crypto")
+      .createHmac("sha256", "registration-test-only-secret-".repeat(3))
+      .update("invitation-budget:global")
+      .digest("hex");
+    await database
+      .insert(schema.teamInvitationLimits)
+      .values({ email: globalKey, sentAt: Array(500).fill(Date.now()) });
+    assert.equal(
+      (await draft(people[44], "Global blocked", [{ slot: 1, email: people[43].email }])).status,
+      429,
+    );
+    assert.equal(
+      (
+        await database
+          .select()
+          .from(schema.playerTeams)
+          .where(eq(schema.playerTeams.captainId, people[44].id))
+      ).length,
+      0,
+      "Rate limit rejection rolls back the entire draft",
+    );
+    // Four memberships total (captain and player), including concurrent accept/create attempts.
+    await clearBudgets();
+    const limitIds = [];
+    for (let i = 0; i < 3; i++) {
+      const result = await draft(people[60], `Limit ${i}`);
+      assert.equal(result.status, 200);
+      limitIds.push((await result.json()).id);
+    }
+    const joinIds = [];
+    for (const index of [61, 62, 63]) {
+      const result = await draft(people[index], `Invitation ${index}`, [
+        { slot: 1, email: people[60].email },
+      ]);
+      assert.equal(result.status, 200);
+      const teamId = (await result.json()).id;
+      joinIds.push((await teamRows(teamId)).find((row) => row.email === people[60].email).id);
+    }
+    assert.equal((await call(people[60], { action: "team-accept", id: joinIds[0] })).status, 200);
+    assert.equal((await draft(people[60], "Fifth team")).status, 409);
+    assert.equal((await call(people[60], { action: "team-accept", id: joinIds[1] })).status, 409);
+    identity = people[60];
+    let limitProfile = await (await profileApi.GET()).json();
+    assert.equal(limitProfile.membershipCount, 4);
+    assert.equal(
+      limitProfile.requests.find((row) => row.kind === "team" && row.id === joinIds[1]).canAccept,
+      false,
+    );
+    await call(people[60], { action: "leave", id: limitIds[0] });
+    const concurrent = await Promise.allSettled(
+      joinIds.slice(1).map((id) => management.respondToTeam(people[60], id, true)),
+    );
+    assert.equal(
+      concurrent.filter((row) => row.status === "fulfilled").length,
+      1,
+      "Concurrent acceptance cannot exceed 4 teams",
+    );
+    assert.equal(
+      (
+        await call(people[61], {
+          action: "save",
+          teamName: "Duplicate",
+          logoUrl: body().logoUrl,
+          invitations: [
+            { slot: 1, email: "DUP@example.test" },
+            { slot: 2, email: "dup@example.test" },
+          ],
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await call(people[61], {
+          action: "save",
+          teamName: "Self duplicate",
+          logoUrl: body().logoUrl,
+          invitations: [{ slot: 1, email: people[61].email.toUpperCase() }],
+        })
+      ).status,
+      400,
+    );
+
+    // A newly recruited reserve must join the team, consent to the event, then be swapped.
+    await clearBudgets();
+    const replacementTeam = await create(people[65], 65, "Replacement team");
+    assert.equal(replacementTeam.status, 200);
+    const replacementTeamId = (await replacementTeam.json()).id;
+    await acceptMembers(replacementTeamId);
+    const replacementEvent = await createEvent();
+    const replacementEntry = await (
+      await invite(people[65], replacementTeamId, replacementEvent)
+    ).json();
+    await acceptEvent(replacementEvent, replacementEntry.id);
+    assert.equal((await finalize(replacementEvent, people[65], replacementTeamId)).status, 200);
+    const invitations = people
+      .slice(66, 70)
+      .map((person, index) => ({ slot: index + 1, email: person.email }));
+    invitations.push({ slot: 5, email: people[70].email });
+    assert.equal(
+      (
+        await call(people[65], {
+          action: "save",
+          id: replacementTeamId,
+          teamName: "Replacement team",
+          logoUrl: body().logoUrl,
+          invitations,
+        })
+      ).status,
+      200,
+    );
+    const reserveMember = (await teamRows(replacementTeamId)).find((row) => row.slot === 5);
+    assert.equal(
+      (
+        await call(people[65], {
+          action: "invite-reserve",
+          id: replacementEntry.id,
+          memberId: reserveMember.id,
+        })
+      ).status,
+      409,
+      "Team membership must precede tournament invitation",
+    );
+    await call(people[70], { action: "team-accept", id: reserveMember.id });
+    assert.equal(
+      (
+        await call(people[65], {
+          action: "invite-reserve",
+          id: replacementEntry.id,
+          memberId: reserveMember.id,
+        })
+      ).status,
+      200,
+    );
+    await database
+      .update(schema.siteContent)
+      .set({
+        data: {
+          ...replacementEvent.data,
+          stageRegistrationCloseDate: "2000-01-01",
+          stageRegistrationCloseTime: "12:00",
+        },
+      })
+      .where(eq(schema.siteContent.id, replacementEvent.id));
+    identity = people[70];
+    let replacementProfile = await (await profileApi.GET()).json();
+    const reserveRequest = replacementProfile.requests.find(
+      (row) => row.kind === "event" && row.eventKey === replacementEvent.id,
+    );
+    assert.ok(
+      reserveRequest.open,
+      "Replacement invitations survive the normal registration deadline",
+    );
+    await cleanupEventInvitations({ begin: async (callback) => callback(tagged) });
+    assert.ok(
+      (await invites(replacementEvent)).some((row) => row.id === reserveRequest.id),
+      "Maintenance preserves valid replacement invitations",
+    );
+    assert.equal((await respond(people[70], reserveRequest.id, "accept", false)).status, 400);
+    assert.equal((await respond(people[70], reserveRequest.id)).status, 200);
+    const registered = await entries(replacementEvent);
+    const absent = registered.find((row) => row.userId === people[66].id),
+      reservePlayer = registered.find((row) => row.userId === people[70].id);
+    assert.equal(reservePlayer.playerSnapshot.reserve, true);
+    assert.equal(registered.filter((row) => !row.playerSnapshot.reserve).length, 5);
+    assert.equal(
+      (
+        await call(people[67], {
+          action: "swap-event",
+          id: replacementEntry.id,
+          starterId: absent.id,
+          reserveId: reservePlayer.id,
+        })
+      ).status,
+      404,
+    );
+    assert.equal(
+      (
+        await call(people[65], {
+          action: "swap-event",
+          id: replacementEntry.id,
+          starterId: absent.id,
+          reserveId: reservePlayer.id,
+        })
+      ).status,
+      200,
+    );
+    let afterSwap = await entries(replacementEvent);
+    assert.equal(afterSwap.find((row) => row.id === absent.id).playerSnapshot.noShow, true);
+    assert.equal(afterSwap.find((row) => row.id === absent.id).playerSnapshot.reserve, true);
+    assert.equal(afterSwap.filter((row) => !row.playerSnapshot.reserve).length, 5);
+    assert.equal(
+      (await call(people[66], { action: "leave", id: replacementTeamId })).status,
+      409,
+      "No-show remains a reserve until tournament end",
+    );
+    assert.equal(
+      (
+        await call(people[65], {
+          action: "save",
+          id: replacementTeamId,
+          teamName: "Replacement team",
+          logoUrl: body().logoUrl,
+          invitations: invitations.filter((row) => row.email !== people[66].email),
+        })
+      ).status,
+      409,
+      "Captain cannot remove the locked no-show",
+    );
+    assert.equal(
+      (
+        await call(people[65], {
+          action: "swap-event",
+          id: replacementEntry.id,
+          starterId: reservePlayer.id,
+          reserveId: absent.id,
+        })
+      ).status,
+      400,
+      "A locked no-show cannot return as an eligible substitute",
+    );
+    const captainRows = await teamRows(replacementTeamId);
+    assert.equal(
+      (
+        await call(people[67], {
+          action: "transfer-captain",
+          id: replacementTeamId,
+          memberId: reserveMember.id,
+        })
+      ).status,
+      404,
+    );
+    await database
+      .update(schema.users)
+      .set({ emailVerified: false })
+      .where(eq(schema.users.email, reserveMember.email));
+    assert.equal(
+      (
+        await call(people[65], {
+          action: "transfer-captain",
+          id: replacementTeamId,
+          memberId: reserveMember.id,
+        })
+      ).status,
+      403,
+      "Captain transfer requires the target's verified email",
+    );
+    await database
+      .update(schema.users)
+      .set({ emailVerified: true })
+      .where(eq(schema.users.email, reserveMember.email));
+    assert.equal(
+      (
+        await call(people[65], {
+          action: "transfer-captain",
+          id: replacementTeamId,
+          memberId: reserveMember.id,
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (await teamRows(replacementTeamId)).find((row) => row.id === reserveMember.id).slot,
+      5,
+      "Captain transfer does not change positions",
+    );
+    assert.equal(
+      (
+        await call(people[65], {
+          action: "swap-team",
+          id: replacementTeamId,
+          starterId: captainRows.find((row) => row.slot === 0).id,
+          reserveId: reserveMember.id,
+        })
+      ).status,
+      404,
+      "Previous captain loses permissions",
+    );
+    assert.equal(
+      (
+        await call(people[70], {
+          action: "swap-team",
+          id: replacementTeamId,
+          starterId: captainRows.find((row) => row.slot === 0).id,
+          reserveId: reserveMember.id,
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (await entries(replacementEvent)).find((row) => row.id === absent.id).playerSnapshot.noShow,
+      true,
+      "Global changes do not rewrite tournament lineups",
+    );
+    await database
+      .update(schema.siteContent)
+      .set({ data: { ...replacementEvent.data, startDate: "2000-01-01" } })
+      .where(eq(schema.siteContent.id, replacementEvent.id));
+    assert.equal(
+      (
+        await call(people[70], {
+          action: "swap-event",
+          id: replacementEntry.id,
+          starterId: reservePlayer.id,
+          reserveId: absent.id,
+        })
+      ).status,
+      409,
+      "Substitution closes at tournament start",
+    );
+    await database
+      .update(schema.siteContent)
+      .set({ data: { ...replacementEvent.data, status: "finished" } })
+      .where(eq(schema.siteContent.id, replacementEvent.id));
+    assert.equal((await call(people[66], { action: "leave", id: replacementTeamId })).status, 200);
+    // Real invite-card endpoint: persistence, minute cooldown and hourly attempts.
+    await clearBudgets();
+    identity = people[80];
+    const invitationBody = {
+      action: "invite-player",
+      slot: 1,
+      teamName: "Card invitations",
+      logoUrl: body().logoUrl,
+      invitations: [{ slot: 1, email: people[81].email }],
+    };
+    const firstCardInvite = await profileApi.POST(request(invitationBody));
+    assert.equal(firstCardInvite.status, 200);
+    invitationBody.id = (await firstCardInvite.json()).id;
+    let cooldownResponse = await profileApi.POST(request(invitationBody));
+    assert.equal(cooldownResponse.status, 429);
+    const cooldownError = await cooldownResponse.json();
+    assert.equal(cooldownError.code, "invitationCooldown");
+    assert.ok(cooldownError.retryAt > Date.now());
+    assert.ok(Number(cooldownResponse.headers.get("Retry-After")) > 0);
+    const cooldownKey = require("node:crypto")
+      .createHmac("sha256", "registration-test-only-secret-".repeat(3))
+      .update(`invitation-budget:cooldown:${people[80].id}:${people[81].email}`)
+      .digest("hex");
+    for (let sent = 1; sent < 3; sent++) {
+      await database
+        .update(schema.teamInvitationLimits)
+        .set({ sentAt: Array(sent).fill(Date.now() - 60001) })
+        .where(eq(schema.teamInvitationLimits.email, cooldownKey));
+      assert.equal((await profileApi.POST(request(invitationBody))).status, 200);
+    }
+    await database
+      .update(schema.teamInvitationLimits)
+      .set({ sentAt: Array(3).fill(Date.now() - 60001) })
+      .where(eq(schema.teamInvitationLimits.email, cooldownKey));
+    cooldownResponse = await profileApi.POST(request(invitationBody));
+    assert.equal(cooldownResponse.status, 429);
+    assert.equal((await cooldownResponse.json()).code, "invitations");
+    assert.equal(
+      (await teamRows(invitationBody.id)).length,
+      2,
+      "Resends never duplicate teams or players",
+    );
+    console.log(
+      "PASS: card invitations, durable 60-second cooldown, Retry-After, three sends/hour and safe resends.",
+    );
+    console.log(
+      "PASS: four-team cap, concurrent invitation acceptance, duplicate emails, explicit captain transfer, recruitment then event consent, replacement deadline/cleanup, atomic no-show substitution, permanent event commitment and independent tournament/global lineups.",
+    );
+    console.log(
+      "PASS: email-only teams, profile ownership and propagation, optional contacts/photo, unverified membership, earliest-joined succession, separate rules/lock consent, immutable per-event team commitments and sender/recipient/global invitation limits.",
     );
     console.log(
       "PASS: independent team membership, multiple invitations, rolling recipient quota, verified email, two-stage tournament consent, captain-only finalization, atomic capacity, leave/transfer/delete, contact privacy, account reincarnation isolation and closed-event cleanup.",

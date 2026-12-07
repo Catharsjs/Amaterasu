@@ -58,7 +58,15 @@ export function publicRegistrationRows(
 
 export function registrationResponseError(error: unknown) {
   if (error instanceof RegistrationError)
-    return Response.json({ error: error.message, code: error.code }, { status: error.status });
+    return Response.json(
+      { error: error.message, code: error.code, retryAt: error.retryAt },
+      {
+        status: error.status,
+        headers: error.retryAt
+          ? { "Retry-After": String(Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000))) }
+          : undefined,
+      },
+    );
   const databaseError = error as { code?: string; cause?: { code?: string } };
   if (databaseError?.code === "23505" || databaseError?.cause?.code === "23505")
     return Response.json(

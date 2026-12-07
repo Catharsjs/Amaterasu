@@ -183,6 +183,16 @@ async function main() {
       avatar,
     );
     await client.exec("drop trigger reject_media on media_assets; drop function reject_media();");
+    const profilePhoto = await storeOwnedMedia(clean.bytes, "png", user);
+    const profilePhotoName = profilePhoto.split("/").at(-1);
+    await database
+      .update(schema.users)
+      .set({ photoUrl: profilePhoto })
+      .where(eq(schema.users.id, user.id));
+    await database
+      .update(schema.mediaAssets)
+      .set({ createdAt: new Date(Date.now() - 8 * 86400000) })
+      .where(eq(schema.mediaAssets.file, profilePhotoName));
     const orphan = await storeOwnedMedia(clean.bytes, "png", user);
     const orphanName = orphan.split("/").at(-1);
     await database
@@ -211,6 +221,10 @@ async function main() {
     assert.ok(
       fs.existsSync(path.join(root, "content", name)),
       "Published files must survive cleanup",
+    );
+    assert.ok(
+      fs.existsSync(path.join(root, "content", profilePhotoName)),
+      "Profile-only photos must survive cleanup",
     );
     assert.ok(
       !fs.existsSync(path.join(root, "content", orphanName)),

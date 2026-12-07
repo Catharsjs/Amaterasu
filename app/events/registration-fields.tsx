@@ -4,7 +4,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { RegistrationPlayer } from "../../db/schema";
 import { ImageCropper, imagePresets } from "../admin/image-crop";
 import { loadCropImage, releaseCropImage } from "../admin/crop-source";
-import "./registration-crop.css";
 
 export function RegistrationImage({
   value,
@@ -14,6 +13,9 @@ export function RegistrationImage({
   onBusy,
   preset = "portrait",
   required = false,
+  showRequirement = true,
+  compact = false,
+  previewUpload,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -22,6 +24,9 @@ export function RegistrationImage({
   onBusy: (delta: number) => void;
   preset?: "logo" | "portrait";
   required?: boolean;
+  showRequirement?: boolean;
+  compact?: boolean;
+  previewUpload?: (file: File) => Promise<string>;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -66,6 +71,10 @@ export function RegistrationImage({
     onBusy(1);
     setError("");
     try {
+      if (previewUpload) {
+        onChange(await previewUpload(file));
+        return;
+      }
       const response = await fetch("/api/profile/team-media", {
         method: "POST",
         headers: { "Content-Type": file.type },
@@ -83,12 +92,19 @@ export function RegistrationImage({
   }
   return (
     <div className="registration-image-field">
-      <span>
-        {label}{" "}
-        <small>
-          {required ? (en ? "required" : "обов’язково") : en ? "optional" : "необов’язково"}
-        </small>
-      </span>
+      {!compact && preset !== "logo" && (
+        <span>
+          {label}{" "}
+          {showRequirement && (
+            <small
+              className={required ? "registration-required" : undefined}
+              aria-label={required ? (en ? "required" : "обов’язково") : undefined}
+            >
+              {required ? "*" : en ? "optional" : "необов’язково"}
+            </small>
+          )}
+        </span>
+      )}
       <div className={`registration-image-picker registration-image-picker-${preset}`}>
         <div
           className="registration-image-frame"
@@ -104,7 +120,18 @@ export function RegistrationImage({
             />
           ) : (
             <span className="registration-image-placeholder">
-              <span>{label}</span>
+              <span>
+                {label}
+                {preset === "logo" && required && (
+                  <small
+                    className="registration-required"
+                    aria-label={en ? "required" : "обов’язково"}
+                  >
+                    {" "}
+                    *
+                  </small>
+                )}
+              </span>
               <small>
                 {dimensions.width} × {dimensions.height} px ({dimensions.ratio})
               </small>
@@ -121,9 +148,21 @@ export function RegistrationImage({
             ? en
               ? "Uploading…"
               : "Завантаження…"
-            : en
-              ? "Upload image"
-              : "Завантажити зображення"}
+            : preset === "logo"
+              ? en
+                ? "Upload"
+                : "Завантажити"
+              : compact
+                ? value
+                  ? en
+                    ? "Change"
+                    : "Змінити"
+                  : en
+                    ? "Add photo"
+                    : "Додати фото"
+                : en
+                  ? "Upload image"
+                  : "Завантажити зображення"}
         </button>
         <input
           ref={input}
@@ -145,11 +184,17 @@ export function RegistrationImage({
             disabled={busy}
             onClick={() => onChange("")}
           >
-            {en ? "Remove image" : "Прибрати зображення"}
+            {compact || preset === "logo"
+              ? en
+                ? "Remove"
+                : "Прибрати"
+              : en
+                ? "Remove image"
+                : "Прибрати зображення"}
           </button>
         )}
       </div>
-      <small>PNG, JPG, WebP · {en ? "up to 10 MB" : "до 10 МБ"}</small>
+      {!compact && <small>PNG, JPG, WebP · {en ? "up to 10 MB" : "до 10 МБ"}</small>}
       {error && <p role="alert">{error}</p>}
       {cropImage && (
         <ImageCropper
@@ -170,6 +215,7 @@ export function RegistrationFields({
   en,
   onBusy,
   required = true,
+  previewUpload,
 }: {
   player: RegistrationPlayer;
   onChange: (player: Partial<RegistrationPlayer>) => void;
@@ -177,6 +223,7 @@ export function RegistrationFields({
   en: boolean;
   onBusy: (delta: number) => void;
   required?: boolean;
+  previewUpload?: (file: File) => Promise<string>;
 }) {
   const id = useId();
   const fields = [
@@ -217,6 +264,7 @@ export function RegistrationFields({
         ))}
       </div>
       <RegistrationImage
+        previewUpload={previewUpload}
         label={en ? "Player photo" : "Фотографія гравця"}
         value={player.photoUrl}
         en={en}

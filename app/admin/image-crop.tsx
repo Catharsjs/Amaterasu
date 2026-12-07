@@ -1,4 +1,5 @@
 "use client";
+import "./image-crop.css";
 import { useAdminTranslation } from "./admin-i18n";
 import { useEffect, useRef, useState } from "react";
 import { partnerSliderSize } from "../lib/cms/partner-slider";

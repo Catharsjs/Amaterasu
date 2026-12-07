@@ -24,6 +24,9 @@ let nicknameConflict = false;
 const navigations = [];
 const mediaWrites = [];
 const mediaFiles = new Map();
+const fakeTeamMembers = { teamId: "teamId", userId: "userId", status: "status" };
+const fakePlayerTeams = { id: "id" };
+const fakeMediaAssets = { file: "file", ownerId: "ownerId" };
 const fakeEventRegistrations = { id: "id", eventKey: "eventKey" };
 const removedAvatars = [];
 let adminUrl = "/admin/news";
@@ -98,6 +101,15 @@ const fakeDb = {
   }),
   select: (fields) => ({
     from: (table) => {
+      if ([fakeTeamMembers, fakePlayerTeams, fakeMediaAssets].includes(table)) {
+        const query = {
+          where: () => query,
+          orderBy: () => query,
+          for: () => query,
+          then: (resolve) => Promise.resolve([]).then(resolve),
+        };
+        return query;
+      }
       if (table === fakeEventRegistrations) return { where: () => ({ limit: async () => [] }) };
       if (table === "content" && sliderDbRecords) {
         let rows = sliderDbRecords;
@@ -255,6 +267,7 @@ function load(file) {
     },
   }).outputText;
   const localRequire = (name) => {
+    if (name.endsWith("/confirmation")) return { confirmAction: async () => true };
     // Raster decoding/quota integration is exercised against real files and SQL separately.
     if (name.endsWith("/cms/safe-image"))
       return { safeImage: async (bytes) => ({ bytes, width: 320, height: 320 }) };
@@ -365,6 +378,9 @@ function load(file) {
         siteContent: "content",
         eventRegistrations: fakeEventRegistrations,
         users: fakeUsers,
+        teamMembers: fakeTeamMembers,
+        playerTeams: fakePlayerTeams,
+        mediaAssets: fakeMediaAssets,
         adminAuditLogs: "audit",
       };
     if (name.endsWith(".css")) return {};
@@ -3287,16 +3303,17 @@ assert.equal(
     role: "user",
   };
   const oldEffect = reactMock.useEffect;
-  let profileEffectDeps,
-    profileCleanup,
-    profileReads = 0,
+  const profileEffects = [];
+  let profileEffectCursor = 0;
+  let profileReads = 0,
     profileWrites = 0,
     finishProfileWrite;
   reactMock.useEffect = (effect, deps) => {
-    if (!profileEffectDeps || deps.some((value, index) => value !== profileEffectDeps[index])) {
-      profileCleanup?.();
-      profileEffectDeps = deps;
-      profileCleanup = effect();
+    const index = profileEffectCursor++;
+    const previous = profileEffects[index];
+    if (!previous || deps.some((value, index) => value !== previous.deps[index])) {
+      previous?.cleanup?.();
+      profileEffects[index] = { deps, cleanup: effect() };
     }
   };
   testFetch = async (url, options) => {
@@ -3313,6 +3330,7 @@ assert.equal(
   interfaceLanguage = "uk";
   const renderProfile = () => {
     cursor = 0;
+    profileEffectCursor = 0;
     return Profile({ identity });
   };
   renderProfile();
@@ -3320,7 +3338,29 @@ assert.equal(
   let profileTree = renderProfile();
   const profileSubmit = (tree) =>
     all(tree, (node) => node.type === "button" && node.props.type === "submit")[0];
+  assert.equal(profileSubmit(profileTree), undefined);
+  const profileForm = (tree) => all(tree, (node) => node.type === "form")[0];
+  assert.equal(profileForm(profileTree).props.hidden, true);
+  assert.equal(
+    all(profileTree, (node) => node.type === "input" && node.props.autoComplete === "given-name")[0]
+      .props.disabled,
+    true,
+  );
+  await profileForm(profileTree).props.onSubmit({ preventDefault() {} });
+  assert.equal(profileWrites, 0, "Read-only profiles cannot submit");
+  const openProfileEditor = () => {
+    all(
+      profileTree,
+      (node) => node.type === "button" && node.props.className === "account-primary",
+    )[0].props.onClick();
+    profileTree = renderProfile();
+  };
+  openProfileEditor();
+  assert.equal(profileForm(profileTree).props.hidden, false);
   assert.equal(profileSubmit(profileTree).props.disabled, true);
+  const profileToolbar = all(profileTree, (node) => node.props.className === "profile-toolbar")[0];
+  assert.equal(profileSubmit(profileToolbar).props.form, "profile-details-form");
+  assert.equal(all(profileToolbar, (node) => node.props.className === "profile-tabs").length, 1);
   all(
     profileTree,
     (node) => node.type === "input" && node.props.autoComplete === "given-name",
@@ -3335,16 +3375,30 @@ assert.equal(
   profileTabButtons[1].props.onClick();
   profileTree = renderProfile();
   assert.equal(
-    all(profileTree, (node) => node.props.className === "profile-fields-four")[0].props.hidden,
+    all(profileTree, (node) => node.props.className === "profile-reference")[0].props.hidden,
     true,
   );
   assert.equal(
-    all(profileTree, (node) =>
-      String(node.props.className || "").includes("profile-integrations-section"),
-    )[0].props.hidden,
-    false,
+    all(
+      profileTree,
+      (node) => node.type === load("app/profile/profile-empty-state.tsx").ProfileEmptyState,
+    )[0].props.kind,
+    "integrations",
   );
   profileTabButtons[0].props.onClick();
+  profileTree = renderProfile();
+  assert.equal(profileForm(profileTree).props.hidden, true, "Tabs return to the profile card");
+  assert.equal(
+    all(profileTree, (node) => node.type === "input" && node.props.autoComplete === "given-name")[0]
+      .props.value,
+    "Anna",
+    "Tab navigation discards unsaved profile changes",
+  );
+  openProfileEditor();
+  all(
+    profileTree,
+    (node) => node.type === "input" && node.props.autoComplete === "given-name",
+  )[0].props.onChange({ target: { value: "Edited" } });
   profileTree = renderProfile();
   interfaceLanguage = "en";
   profileTree = renderProfile();
@@ -3393,6 +3447,9 @@ assert.equal(
     preventDefault: () => {},
   });
   profileTree = renderProfile();
+  assert.equal(profileSubmit(profileTree), undefined);
+  assert.equal(profileForm(profileTree).props.hidden, true);
+  openProfileEditor();
   assert.equal(profileSubmit(profileTree).props.disabled, true);
   all(
     profileTree,
@@ -3411,7 +3468,7 @@ assert.equal(
       .props["aria-invalid"],
     true,
   );
-  profileCleanup?.();
+  profileEffects.forEach((effect) => effect.cleanup?.());
   reactMock.useEffect = oldEffect;
   interfaceLanguage = "uk";
   const { DeleteAccount } = load("app/profile/delete-account.tsx");
@@ -5307,36 +5364,314 @@ assert.equal(
       selector.teamUnavailableReason({ ...readyTeam, entries: [] }, 23, true).includes("Send"),
     );
     const { TeamEditor } = load("app/profile/team-editor.tsx");
-    const blank = load("app/lib/events/team-registration-model.ts").emptyRegistrationPlayer;
-    state = ["New team", "/logo.png", 0, [...roster, blank(), blank()], ""];
+    state = ["New team", "/logo.png", 0, [roster[1].email, "", "", "", "", ""], ""];
     const teamSaves = [];
     const renderTeamEditor = () => {
       cursor = 0;
       return TeamEditor({
         data: { viewer: roster[0] },
-        en: false,
+        en: true,
         busy: false,
         onSave: async (body) => {
           teamSaves.push(body);
           return true;
         },
+        onInvite: async () => ({ ok: true, id: 701 }),
         onCancel() {},
       });
     };
     let editorTree = renderTeamEditor();
-    const teamFields = all(editorTree, (node) => node.type === RegistrationFields);
-    assert.equal(teamFields.length, 7);
-    assert.equal(teamFields[0].props.emailLocked, true);
-    assert.ok(teamFields.slice(0, 5).every((node) => node.props.required));
-    assert.ok(teamFields.slice(5).every((node) => !node.props.required));
-    teamFields[1].props.onChange({ discord: "changed-contact" });
-    editorTree = renderTeamEditor();
-    assert.equal(state[3][1].firstName, "Anna");
+    assert.equal(
+      all(editorTree, (node) => node.type === RegistrationFields).length,
+      0,
+      "Captain cannot edit another player's personal data",
+    );
+    assert.equal(
+      all(editorTree, (node) => node.type === "input" && node.props.type === "email").length,
+      0,
+    );
     await all(editorTree, (node) => node.type === "form")[0].props.onSubmit({
       preventDefault() {},
+      currentTarget: { querySelector: () => null },
     });
     assert.equal(teamSaves[0].action, "save");
-    assert.equal(teamSaves[0].players.length, 5);
+    assert.equal(teamSaves[0].players, undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(teamSaves[0].invitations)), [
+      { email: roster[1].email, slot: 1 },
+    ]);
+    let focused = false,
+      reported = false;
+    await all(editorTree, (node) => node.type === "form")[0].props.onSubmit({
+      preventDefault() {},
+      currentTarget: {
+        querySelector: () => ({
+          focus() {
+            focused = true;
+          },
+          reportValidity() {
+            reported = true;
+          },
+        }),
+      },
+    });
+    assert.equal(teamSaves.length, 1);
+    assert.ok(focused && reported);
+    assert.ok(all(renderTeamEditor(), (node) => node.props.role === "alert").length);
+    const { TeamRosterRow } = load("app/profile/team-roster-row.tsx");
+    const { TeamInviteDialog } = load("app/profile/team-invite-dialog.tsx");
+    const rosterCards = all(renderTeamEditor(), (node) => node.type === TeamRosterRow);
+    assert.equal(rosterCards.length, 7);
+    assert.equal(rosterCards[0].props.player.nickname, roster[0].nickname);
+    assert.equal(rosterCards[0].props.role, "captain");
+    rosterCards[2].props.onInvite();
+    let inviteDialog = all(renderTeamEditor(), (node) => node.type === TeamInviteDialog)[0];
+    assert.ok(inviteDialog);
+    assert.equal(
+      (await inviteDialog.props.onInvite(roster[1].email)).ok,
+      false,
+      "Duplicate recipients are rejected before sending",
+    );
+    assert.equal((await inviteDialog.props.onInvite("new-player@example.test")).ok, true);
+    inviteDialog.props.onClose();
+    await all(renderTeamEditor(), (node) => node.type === "form")[0].props.onSubmit({
+      preventDefault() {},
+      currentTarget: { querySelector: () => null },
+    });
+    assert.equal(teamSaves.at(-1).id, 701, "Saving after invitation updates the same draft team");
+    state = [false];
+    cursor = 0;
+    const noTeams = selector.TeamSelector({ teams: [], eventId: 23, en: true, onChange() {} });
+    assert.ok(text(noTeams).includes("Create a team"));
+    assert.ok(all(noTeams, (node) => node.props.href === "/profile?tab=teams").length);
+    state = [false];
+    cursor = 0;
+    const incomplete = selector.TeamSelector({
+      teams: [{ ...readyTeam, members: readyTeam.members.slice(0, 2) }],
+      eventId: 23,
+      en: true,
+      onChange() {},
+    });
+    assert.ok(text(incomplete).includes("Invite players to the team"));
+    const confirmedRow = TeamRosterRow({
+      player: roster[1],
+      role: "player",
+      status: "accepted",
+      verified: true,
+      en: true,
+      onTransfer() {},
+    });
+    assert.ok(text(confirmedRow).includes("Anna"));
+    assert.ok(text(confirmedRow).includes("Player1"));
+    assert.ok(all(confirmedRow, (node) => node.props["aria-label"] === "Email verified").length);
+    assert.ok(
+      all(confirmedRow, (node) => node.type === "button" && text(node) === "Make captain").length,
+    );
+    let captainTransfers = 0;
+    for (const status of ["empty", "pending", "accepted"]) {
+      const row = TeamRosterRow({
+        player: {},
+        role: "player",
+        status,
+        verified: false,
+        en: true,
+        onInvite() {},
+        onTransfer() {
+          captainTransfers++;
+        },
+      });
+      const transfer = all(
+        row,
+        (node) => node.type === "button" && text(node) === "Make captain",
+      )[0];
+      assert.equal(transfer.props.disabled, true);
+      await transfer.props.onClick();
+    }
+    assert.equal(captainTransfers, 0, "Only joined players with verified email can become captain");
+    const joinedControls = TeamRosterRow({
+      player: roster[1],
+      role: "player",
+      status: "accepted",
+      verified: true,
+      en: true,
+      onRemove() {},
+      onTransfer() {
+        captainTransfers++;
+      },
+    });
+    const joinedButtons = all(joinedControls, (node) => node.type === "button");
+    assert.deepEqual(
+      joinedButtons.map((node) => text(node)),
+      ["Kick player", "Make captain"],
+    );
+    assert.equal(joinedButtons[1].props.disabled, false);
+    await joinedButtons[1].props.onClick();
+    assert.equal(captainTransfers, 1);
+    const pendingRow = TeamRosterRow({
+      player: { email: roster[1].email },
+      role: "reserve",
+      status: "pending",
+      en: true,
+      onInvite() {},
+    });
+    assert.equal(
+      all(pendingRow, (node) => node.props.className?.includes("team-account-badge")).length,
+      0,
+    );
+    assert.equal(
+      all(pendingRow, (node) => node.type === "button" && text(node) === "Make captain").length,
+      0,
+      "Pending players cannot become captain",
+    );
+    state = [
+      "Team Alpha",
+      "/logo.png",
+      0,
+      [...roster.slice(1).map((player) => player.email), "", ""],
+      "",
+      false,
+      9,
+      null,
+    ];
+    cursor = 0;
+    const transferred = [],
+      closed = [],
+      leftTeams = [],
+      deletedTeamIds = [];
+    const existingEditor = TeamEditor({
+      data: { viewer: roster[0], teams: [readyTeam] },
+      team: readyTeam,
+      en: true,
+      busy: false,
+      onSave: async () => true,
+      onLeave: async (teamId) => {
+        leftTeams.push(teamId);
+        return true;
+      },
+      onDelete: async (teamId) => {
+        deletedTeamIds.push(teamId);
+        return true;
+      },
+      onTransfer: async (memberId, teamId) => {
+        transferred.push([memberId, teamId]);
+        return true;
+      },
+      onCancel: () => closed.push(true),
+    });
+    const { RosterSection } = load("app/profile/roster-section.tsx");
+    const lineupSections = all(existingEditor, (node) => node.type === RosterSection);
+    assert.equal(lineupSections.length, 2);
+    assert.equal(lineupSections[0].props.defaultOpen, true);
+    assert.equal(lineupSections[1].props.defaultOpen, undefined);
+    assert.equal(all(lineupSections[0], (node) => node.type === TeamRosterRow).length, 5);
+    assert.equal(all(lineupSections[1], (node) => node.type === TeamRosterRow).length, 2);
+    const memberRows = all(existingEditor, (node) => node.type === TeamRosterRow);
+    assert.equal(memberRows[1].props.status, "accepted");
+    assert.equal(typeof memberRows[1].props.onTransfer, "function");
+    await memberRows[1].props.onTransfer();
+    assert.deepEqual(transferred, [[2, 9]]);
+    assert.equal(closed.length, 1, "The editor closes once captain permissions are transferred");
+    const footer = all(
+      existingEditor,
+      (node) => node.props.className === "profile-details-actions team-editor-actions",
+    )[0];
+    const footerButtons = all(footer, (node) => node.type === "button");
+    assert.deepEqual(
+      footerButtons.map((node) => text(node)),
+      ["Leave", "Delete", "Cancel", "Save"],
+    );
+    assert.ok(
+      footerButtons
+        .slice(0, 2)
+        .every((node) => node.props.className.includes("team-editor-secondary")),
+    );
+    await footerButtons[0].props.onClick();
+    assert.deepEqual(leftTeams, [9]);
+    await footerButtons[1].props.onClick();
+    assert.deepEqual(deletedTeamIds, [9]);
+    cursor = 0;
+    const nonCaptainEditor = TeamEditor({
+      data: { viewer: roster[0], teams: [{ ...readyTeam, captain: false }] },
+      team: { ...readyTeam, captain: false },
+      en: true,
+      busy: false,
+      onSave: async () => true,
+      onDelete: async () => true,
+      onCancel() {},
+    });
+    assert.equal(
+      all(nonCaptainEditor, (node) => node.type === "button" && text(node) === "Delete").length,
+      0,
+    );
+
+    const { TeamSummaryCard } = load("app/profile/team-summary-card.tsx");
+    const opened = [],
+      deleted = [];
+    const summary = TeamSummaryCard({
+      team: readyTeam,
+      en: true,
+      busy: false,
+      onOpen: () => opened.push(true),
+      onDelete: () => deleted.push(true),
+    });
+    assert.ok(text(summary).includes("Full roster"));
+    all(summary, (node) => node.props.className === "profile-team-summary-edit")[0].props.onClick();
+    all(
+      summary,
+      (node) => node.props.className === "profile-team-summary-delete",
+    )[0].props.onClick();
+    assert.equal(opened.length, 1);
+    assert.equal(deleted.length, 1);
+    const memberSummary = TeamSummaryCard({
+      team: { ...readyTeam, captain: false, ready: false },
+      en: true,
+      busy: false,
+      onOpen() {},
+      onDelete() {},
+    });
+    assert.ok(text(memberSummary).includes("Forming a team"));
+    assert.equal(
+      all(memberSummary, (node) => node.props.className === "profile-team-summary-delete").length,
+      0,
+    );
+    const listData = {
+      viewer: roster[0],
+      teams: Array.from({ length: 4 }, (_, index) => ({ ...readyTeam, id: 9 + index })),
+      requests: [],
+      events: [],
+      commitments: [],
+      membershipCount: 4,
+    };
+    state = [listData, "", false, null, {}, 0, {}];
+    cursor = 0;
+    const compactTeams = TeamPanels({ tab: "teams", en: true, onPending() {} });
+    const summaries = all(compactTeams, (node) => node.type === TeamSummaryCard);
+    assert.equal(summaries.length, 4);
+    assert.equal(all(compactTeams, (node) => node.type === TeamEditor).length, 0);
+    assert.equal(
+      all(compactTeams, (node) => node.type === selector.TeamPlayerCards).length,
+      0,
+      "The team list contains compact summaries only",
+    );
+    summaries[0].props.onOpen();
+    cursor = 0;
+    const openTeam = TeamPanels({ tab: "teams", en: true, onPending() {} });
+    const openEditor = all(openTeam, (node) => node.type === TeamEditor)[0];
+    assert.ok(openEditor, "Edit opens the matching team editor");
+    assert.ok(!text(openEditor.props.children).includes("Send tournament invitations"));
+    assert.equal(all(openEditor.props.children, (node) => node.type === "select").length, 0);
+    assert.ok(
+      all(openEditor.props.children, (node) => node.props.href === "/events/23/register").length,
+      "Tournament registration remains available inside editing",
+    );
+    state = [{ ...listData, teams: [{ ...readyTeam, captain: false }] }, "", false, 9, {}, 0, {}];
+    cursor = 0;
+    const readonlyTeam = TeamPanels({ tab: "teams", en: true, onPending() {} });
+    assert.equal(
+      all(readonlyTeam, (node) => node.type === TeamEditor).length,
+      0,
+      "Non-captains cannot open an editing form",
+    );
+    assert.equal(all(readonlyTeam, (node) => node.type === selector.TeamPlayerCards).length, 1);
     const selectedTeams = [];
     state = [true];
     cursor = 0;
@@ -5449,8 +5784,18 @@ assert.equal(
       status: "pending",
       kind: "event",
       open: true,
+      canAccept: true,
+      blockedTeam: "",
+      rules: { rulesHash: "test", conditionsUk: "Requirements", regulationsUk: "Regulations" },
     };
-    state = [{ teams: [], requests: [invitation] }, "", false, null, {}, {}, 0];
+    state = [
+      { viewer: { ...roster[0], emailVerified: true }, teams: [], requests: [invitation] },
+      "",
+      false,
+      null,
+      {},
+      0,
+    ];
     const renderRequests = () => {
       cursor = 0;
       return TeamPanels({ tab: "requests", en: false, onPending() {} });
@@ -5461,18 +5806,89 @@ assert.equal(
         .disabled,
       true,
     );
-    all(
-      requestTree,
-      (node) => node.type === "input" && node.props.type === "checkbox",
-    )[0].props.onChange({ target: { checked: true } });
+    const { TournamentConsent } = load("app/profile/tournament-consent.tsx");
+    const eventConsent = all(requestTree, (node) => node.type === TournamentConsent)[0];
+    eventConsent.props.onAccepted(true);
+    requestTree = renderRequests();
+    assert.equal(
+      all(
+        requestTree,
+        (node) =>
+          node.type === "button" &&
+          text(node) === "\u041f\u0440\u0438\u0439\u043d\u044f\u0442\u0438",
+      )[0].props.disabled,
+      true,
+      "Lock consent is separately required",
+    );
+    eventConsent.props.onLocked(true);
     requestTree = renderRequests();
     assert.equal(
       all(requestTree, (node) => node.type === "button" && text(node) === "Прийняти")[0].props
         .disabled,
       false,
     );
+    state = [];
+    const renderPreviewTeams = () => {
+      cursor = 0;
+      return TeamPanels({
+        tab: "teams",
+        en: false,
+        preview: true,
+        viewer: roster[0],
+        onPending() {},
+      });
+    };
+    let previewTree = renderPreviewTeams();
+    const createTeamButton = all(
+      previewTree,
+      (node) => node.type === "button" && node.props.className === "account-primary",
+    )[0];
+    assert.equal(
+      createTeamButton.props.disabled,
+      false,
+      "Creating the first team must be available in preview",
+    );
+    createTeamButton.props.onClick();
+    previewTree = renderPreviewTeams();
+    const previewEditor = all(previewTree, (node) => node.type === TeamEditor)[0];
+    assert.ok(previewEditor, "The create action must open the editor");
+    let previewNetwork = 0;
+    testFetch = async () => {
+      previewNetwork++;
+      throw new Error("Preview must not call authenticated write endpoints");
+    };
+    const localLogo = await previewEditor.props.previewUpload(
+      new File(["cropped"], "logo.png", { type: "image/png" }),
+    );
+    assert.equal(
+      await previewEditor.props.onSave({
+        action: "save",
+        teamName: "Local team",
+        logoUrl: localLogo,
+        invitations: roster
+          .slice(1)
+          .map((player, index) => ({ email: player.email, slot: index + 1 })),
+      }),
+      true,
+    );
+    assert.equal(state[0].teams.length, 1);
+    assert.equal(state[0].teams[0].logoUrl, localLogo);
+    assert.equal(state[0].requests.length, 0);
+    assert.equal(previewNetwork, 0, "Preview teams and media remain local");
+    URL.revokeObjectURL(localLogo);
+    state = [null, "", false, null, {}, 0];
+    cursor = 0;
+    const loadingTeams = TeamPanels({ tab: "teams", en: false, viewer: roster[0], onPending() {} });
+    assert.equal(
+      all(
+        loadingTeams,
+        (node) => node.type === "button" && node.props.className === "account-primary",
+      )[0].props.disabled,
+      false,
+      "A known profile can open the form before the team list finishes loading",
+    );
     console.log(
-      "PASS: registration field order, captain email lock, 5+2 lineup controls, stable edits, duplicate-submit guard, pending status and invitation consent.",
+      "PASS: registration fields, team selection, invitation consent and creating the first team in preview without backend writes.",
     );
   }
 })().catch((error) => {

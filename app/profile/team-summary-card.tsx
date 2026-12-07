@@ -1,0 +1,62 @@
+﻿"use client";
+import Image from "next/image";
+import type { ProfileTeamData } from "./team-panels";
+export function TeamSummaryCard({
+  team,
+  en,
+  busy,
+  onOpen,
+  onDelete,
+}: {
+  team: ProfileTeamData["teams"][number];
+  en: boolean;
+  busy: boolean;
+  onOpen: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <article className="profile-team-summary">
+      <div className="profile-team-summary-main">
+        <div className="profile-team-summary-logo">
+          {team.logoUrl ? (
+            <Image src={team.logoUrl} alt={team.name} width={160} height={160} unoptimized />
+          ) : (
+            <span aria-hidden="true">◯</span>
+          )}
+        </div>
+        <div className="profile-team-summary-copy">
+          <h3>{team.name}</h3>
+          <p className={`profile-team-summary-status${team.ready ? " is-complete" : ""}`}>
+            {team.ready
+              ? en
+                ? "Full roster"
+                : "В повному складі"
+              : en
+                ? "Forming a team"
+                : "На етапі формування"}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="profile-team-summary-edit"
+          disabled={busy}
+          onClick={onOpen}
+        >
+          {team.captain ? (en ? "Edit" : "Редагувати") : en ? "View" : "Переглянути"}{" "}
+          <span aria-hidden="true">↗</span>
+        </button>
+      </div>
+      {team.captain && (
+        <button
+          type="button"
+          className="profile-team-summary-delete"
+          disabled={busy}
+          onClick={onDelete}
+          aria-label={`${en ? "Delete team" : "Видалити команду"} ${team.name}`}
+        >
+          {en ? "Delete" : "Видалити"}
+        </button>
+      )}
+    </article>
+  );
+}

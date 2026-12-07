@@ -149,24 +149,35 @@ export function TeamCard({
   onClick,
   lang,
   showRole = true,
+  staticCard = false,
+  portrait,
 }: {
   member: Person;
   href?: string;
   onClick?: () => void;
   lang: Language;
   showRole?: boolean;
+  staticCard?: boolean;
+  portrait?: ReactNode;
 }) {
   const name = memberName(member) || (lang === "uk" ? "Учасник команди" : "Team member");
   const body = (
     <>
       <div className="person-photo">
-        {member.imageUrl ? <Photo src={member.imageUrl} alt={name} /> : <PersonPhotoPlaceholder />}
+        {portrait ||
+          (member.imageUrl ? (
+            <Photo src={member.imageUrl} alt={name} />
+          ) : (
+            <PersonPhotoPlaceholder />
+          ))}
       </div>
       <h3>{name}</h3>
       {showRole && <p>{lang === "en" ? member.roleEn || member.roleUk : member.roleUk}</p>}
     </>
   );
-  return onClick ? (
+  return staticCard ? (
+    <article className="person-card">{body}</article>
+  ) : onClick ? (
     <button type="button" className="person-card" onClick={onClick}>
       {body}
     </button>

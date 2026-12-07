@@ -134,6 +134,20 @@
       "when": 1796418576025,
       "tag": "0018_graceful_norrin_radd",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796423181753,
+      "tag": "0019_orange_pyro",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796424706759,
+      "tag": "0020_glorious_sumo",
+      "breakpoints": true
     }
   ]
 }

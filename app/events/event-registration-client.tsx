@@ -47,6 +47,7 @@ export default function EventRegistrationClient({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [now, setNow] = useState<number | null>(null);
+  const [membershipCount, setMembershipCount] = useState(0);
   const operation = useRef(false);
   const settings = initialRecord ? registrationSettings(initialRecord.data) : null;
   const team = settings?.mode === "team";
@@ -86,12 +87,11 @@ export default function EventRegistrationClient({
             cache: "no-store",
             signal: controller.signal,
           });
-          if (response.ok)
-            setTeams(
-              (await response.json()).teams.filter(
-                (entry: ProfileTeamData["teams"][number]) => entry.captain,
-              ),
-            );
+          if (response.ok) {
+            const profile: ProfileTeamData = await response.json();
+            setMembershipCount(profile.membershipCount);
+            setTeams(profile.teams.filter((entry) => entry.captain));
+          }
         }
       })
       .catch(() => {
@@ -114,6 +114,7 @@ export default function EventRegistrationClient({
           if (response.ok) {
             const result: ProfileTeamData = await response.json();
             setTeams(result.teams.filter((team) => team.captain));
+            setMembershipCount(result.membershipCount);
           }
         })
         .catch(() => {});
@@ -271,6 +272,7 @@ export default function EventRegistrationClient({
                   <h2>{en ? "Team" : "Команда"}</h2>
                   <TeamSelector
                     teams={teams}
+                    membershipCount={membershipCount}
                     eventId={id}
                     selected={sourceTeamId}
                     en={en}
@@ -306,9 +308,7 @@ export default function EventRegistrationClient({
                               ? `${en ? "Player" : "Гравець"} ${index + 1}`
                               : `${en ? "Reserve" : "Запасний"} ${index - 4}`}
                         </span>
-                        <small>
-                          {player.nickname || (en ? "Fill in details" : "Заповніть дані")}
-                        </small>
+                        <small>{en ? "Fill in details" : "Заповніть дані"}</small>
                       </summary>
                       <div className="registration-player-body">
                         <RegistrationFields

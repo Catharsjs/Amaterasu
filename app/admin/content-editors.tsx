@@ -1,4 +1,5 @@
 "use client";
+import { confirmAction } from "../confirmation";
 import { profileLimits } from "../lib/auth-validation";
 import { newsImageLimit } from "../lib/cms/news-media";
 import { useAdminTranslation } from "./admin-i18n";
@@ -268,7 +269,7 @@ export function RosterEditor({
   onBusy: (value: boolean) => void;
   onNotice: (value: string) => void;
 }) {
-  const { t } = useAdminTranslation();
+  const { t, interfaceLanguage } = useAdminTranslation();
   const members = readRoster(value);
   function update(id: string, key: keyof Member, text: string) {
     onChange(
@@ -372,8 +373,12 @@ export function RosterEditor({
           <button
             className="cms-roster-remove"
             type="button"
-            onClick={() => {
-              if (window.confirm(t("Прибрати учасника зі складу?")))
+            onClick={async () => {
+              if (
+                await confirmAction(t("Прибрати учасника зі складу?"), {
+                  en: interfaceLanguage === "en",
+                })
+              )
                 onChange(JSON.stringify(members.filter((row) => row.id !== member.id)));
             }}
           >
