@@ -79,6 +79,8 @@ export default function ProfileClient({
   const teamPanelsRef = useRef<TeamPanelsHandle>(null);
   const profileViewRef = useRef<HTMLDivElement>(null);
   const profileCardRef = useRef<HTMLDivElement>(null);
+  const profileFloatRef = useRef<HTMLDivElement>(null);
+  const profileFitRef = useRef<HTMLDivElement>(null);
   const wasEditing = useRef(false);
   useLayoutEffect(() => {
     if (editing) {
@@ -109,16 +111,48 @@ export default function ProfileClient({
   useLayoutEffect(() => {
     const card = profileCardRef.current;
     const content = contentRef.current;
-    if (!card || !content) return;
+    const floating = profileFloatRef.current;
+    const fit = profileFitRef.current;
+    if (!card || !content || !floating || !fit) return;
     const measure = () => {
-      const height = card.getBoundingClientRect().height;
-      if (height > 0) content.style.setProperty("--profile-view-height", `${height}px`);
+      if (profileViewRef.current?.hidden) return;
+      const styles = getComputedStyle(card);
+      const horizontalPadding = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
+      const verticalPadding = parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom);
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      // Use the document position so scrolling never changes the card's size.
+      const top = Math.max(0, card.getBoundingClientRect().top + window.scrollY);
+      const availableHeight = Math.max(1, viewportHeight - top - 16);
+      const width = floating.offsetWidth;
+      const height = floating.offsetHeight;
+      if (!width || !height) return;
+      const scale = Math.max(
+        0,
+        Math.min(
+          1,
+          (card.clientWidth - horizontalPadding) / (width + 24),
+          (availableHeight - verticalPadding - 24) / height,
+        ),
+      );
+      card.style.setProperty("--profile-card-scale", String(scale));
+      card.style.setProperty("--profile-stage-available", `${availableHeight}px`);
+      fit.style.width = `${width * scale}px`;
+      fit.style.height = `${height * scale}px`;
+      const stageHeight = card.getBoundingClientRect().height;
+      if (stageHeight > 0) content.style.setProperty("--profile-view-height", `${stageHeight}px`);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(card);
-    return () => observer.disconnect();
-  }, []);
+    observer.observe(floating);
+    window.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
+    };
+  }, [tab]);
 
   useLayoutEffect(() => {
     const form = profileViewRef.current;
@@ -399,33 +433,37 @@ export default function ProfileClient({
                 aria-hidden={editing}
                 inert={editing}
               >
-                <div className="profile-player-float">
-                  <TeamCard
-                    staticCard
-                    showRole={false}
-                    portrait={
-                      profile.photoUrl ? (
-                        <Image
-                          src={profile.photoUrl}
-                          alt={fullName}
-                          width={600}
-                          height={750}
-                          unoptimized
-                        />
-                      ) : undefined
-                    }
-                    lang={en ? "en" : "uk"}
-                    member={{
-                      firstName: profile.firstName,
-                      lastName: profile.lastName,
-                      nickname: profile.nickname,
-                      imageUrl: profile.photoUrl || "",
-                      name: profile.displayName || identity.email,
-                    }}
-                  />
-                  <p className="profile-player-id">
-                    ID: {preview ? "N/A" : `#${identity.publicId}`}
-                  </p>
+                <div className="profile-player-fit" ref={profileFitRef}>
+                  <div className="profile-player-scale">
+                    <div className="profile-player-float" ref={profileFloatRef}>
+                      <TeamCard
+                        staticCard
+                        showRole={false}
+                        portrait={
+                          profile.photoUrl ? (
+                            <Image
+                              src={profile.photoUrl}
+                              alt={fullName}
+                              width={600}
+                              height={750}
+                              unoptimized
+                            />
+                          ) : undefined
+                        }
+                        lang={en ? "en" : "uk"}
+                        member={{
+                          firstName: profile.firstName,
+                          lastName: profile.lastName,
+                          nickname: profile.nickname,
+                          imageUrl: profile.photoUrl || "",
+                          name: profile.displayName || identity.email,
+                        }}
+                      />
+                      <p className="profile-player-id">
+                        ID: {preview ? "N/A" : `#${identity.publicId}`}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
 

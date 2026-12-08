@@ -6693,8 +6693,9 @@ button:disabled {
   position: relative;
   display: grid;
   place-items: center;
-  min-height: 540px;
-  padding: 40px 28px 52px;
+  min-height: min(540px, var(--profile-stage-available, 540px));
+  padding: min(40px, calc(var(--profile-stage-available, 540px) * 0.08)) 28px
+    min(52px, calc(var(--profile-stage-available, 540px) * 0.1));
   perspective: 1100px;
 }
 .profile-player-stage::before {
@@ -6702,7 +6703,7 @@ button:disabled {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(500px, 94%);
+  width: min(calc(500px * var(--profile-card-scale, 1)), 94%);
   aspect-ratio: 3 / 4;
   transform: translate(-50%, -50%);
   background: radial-gradient(ellipse, #cc00003d 0%, #cc00001f 45%, transparent 72%);
@@ -6718,6 +6719,24 @@ button:disabled {
     transform: translate(-50%, -50%) scale(1.2);
     opacity: 1;
   }
+}
+.profile-player-fit {
+  position: relative;
+  width: min(300px, 100%);
+  transform-style: preserve-3d;
+}
+.profile-player-scale {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 300px;
+  transform: scale3d(
+    var(--profile-card-scale, 1),
+    var(--profile-card-scale, 1),
+    var(--profile-card-scale, 1)
+  );
+  transform-origin: top left;
+  transform-style: preserve-3d;
 }
 .profile-player-float {
   position: relative;
@@ -6782,8 +6801,12 @@ button:disabled {
 }
 @media (max-width: 600px) {
   .profile-player-stage {
-    min-height: 480px;
-    padding: 32px 28px 44px;
+    min-height: min(480px, var(--profile-stage-available, 480px));
+    padding: min(32px, calc(var(--profile-stage-available, 480px) * 0.08)) 28px
+      min(44px, calc(var(--profile-stage-available, 480px) * 0.1));
+  }
+  .profile-player-scale {
+    width: 260px;
   }
   .profile-player-float {
     width: min(260px, 100%);
