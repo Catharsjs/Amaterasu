@@ -203,7 +203,7 @@
   text-align: center;
 }
 .cms .cms-members-workspace .cms-member-role {
-  width: min(155px, 100%);
+  width: min(128px, 100%);
   justify-self: center;
 }
 .cms .cms-members-workspace .cms-member-role > :is(select, span) {
@@ -211,15 +211,17 @@
   max-width: none;
   min-height: 36px;
   box-sizing: border-box;
-  text-align: center;
+  text-align: left;
 }
 .cms .cms-members-workspace .cms-member-role > select {
-  padding-inline: 28px;
+  padding-inline: 10px;
+  appearance: none;
+  background-image: none;
 }
 .cms .cms-members-workspace .cms-member-role > span {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
 }
 .cms .cms-logs-workspace .cms-audit-row strong {
   font-size: 16px;
