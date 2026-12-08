@@ -4,63 +4,49 @@ import { TeamRosterRow } from "../profile/team-roster-row";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { ProfileTeamData } from "../profile/team-panels";
+import { teamRequirements, teamSelectionReason, tournamentMemberReady } from "./team-readiness";
+export { teamUnavailableReason } from "./team-readiness";
 type Team = ProfileTeamData["teams"][number];
-export function teamUnavailableReason(team: Team, eventId: number, en: boolean) {
-  const starters = team.members.filter((member) => member.slot < 5);
-  if (starters.length !== 5 || starters.some((member) => member.status !== "accepted"))
-    return en
-      ? "Invite players to the team. All five starters must accept their invitations."
-      : "Запросіть гравців до команди. Усі 5 основних гравців мають прийняти запрошення.";
-  if (starters.some((member) => !member.verified))
-    return en
-      ? "All five starters must verify their email"
-      : "Усі 5 основних гравців мають підтвердити пошту";
-  const entry = team.entries.find(
-    (entry) => entry.eventKey === eventId && entry.status === "pending",
-  );
-  if (!entry)
-    return en
-      ? "Send tournament invitations from Teams in your profile"
-      : "Надішліть запрошення на турнір із вкладки «Команди» у профілі";
-  if (!entry.rulesCurrent)
-    return en
-      ? "The rules changed: send new tournament invitations"
-      : "Умови змінилися: надішліть нові запрошення на турнір";
-  if (!entry.ready)
-    return en
-      ? "All five starters must accept the tournament invitation"
-      : "Усі 5 основних гравців мають підтвердити участь у турнірі";
-  return "";
-}
 export function TeamPlayerCards({
   team,
   en,
   busy = false,
   onTransfer,
+  eventId,
+  captainAccepted = false,
 }: {
   team: Team;
   en: boolean;
   busy?: boolean;
   onTransfer?: (memberId: number) => void;
+  eventId?: number;
+  captainAccepted?: boolean;
 }) {
   return (
     <ul className="registration-team-players team-roster-list">
-      {team.members.map((member) => (
-        <li key={member.id}>
-          <TeamRosterRow
-            player={{
-              ...member,
-              email: team.captain ? team.roster[team.members.indexOf(member)]?.email : "",
-            }}
-            role={member.captain ? "captain" : member.slot >= 5 ? "reserve" : "player"}
-            status={member.status}
-            verified={member.verified}
-            en={en}
-            busy={busy}
-            onTransfer={onTransfer && !member.captain ? () => onTransfer(member.id) : undefined}
-          />
-        </li>
-      ))}
+      {team.members
+        .filter((member) => eventId === undefined || member.status === "accepted")
+        .map((member) => (
+          <li key={member.id}>
+            <TeamRosterRow
+              player={{
+                ...member,
+                email: team.captain ? team.roster[team.members.indexOf(member)]?.email : "",
+              }}
+              role={member.captain ? "captain" : member.slot >= 5 ? "reserve" : "player"}
+              status={member.status}
+              verified={member.verified}
+              en={en}
+              busy={busy}
+              ready={
+                eventId === undefined
+                  ? undefined
+                  : tournamentMemberReady(team, member, eventId, captainAccepted)
+              }
+              onTransfer={onTransfer && !member.captain ? () => onTransfer(member.id) : undefined}
+            />
+          </li>
+        ))}
     </ul>
   );
 }
@@ -71,6 +57,7 @@ export function TeamSelector({
   onChange,
   en,
   membershipCount = teams.length,
+  captainAccepted = false,
 }: {
   teams: Team[];
   eventId: number;
@@ -78,6 +65,7 @@ export function TeamSelector({
   onChange: (team: Team) => void;
   en: boolean;
   membershipCount?: number;
+  captainAccepted?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -103,56 +91,17 @@ export function TeamSelector({
   }, [open]);
   return (
     <div className="registration-team-select" ref={root}>
-      {!teams.length && (
-        <p className="registration-team-hint" role="note">
-          {en
-            ? membershipCount
-              ? "Only the captain can register a team."
-              : "You need a team to register for the tournament."
-            : membershipCount
-              ? "Зареєструвати команду може лише капітан."
-              : "Для реєстрації на турнір потрібно створити команду."}{" "}
-          <Link href="/profile?tab=teams">
-            {membershipCount
-              ? en
-                ? "View your teams"
-                : "Переглянути свої команди"
-              : en
-                ? "Create a team"
-                : "Створити команду"}{" "}
-            ↗
-          </Link>
-        </p>
-      )}
-      {teams
-        .filter(
-          (team) =>
-            team.members.filter((member) => member.slot < 5 && member.status === "accepted")
-              .length < 5,
-        )
-        .map((team) => (
-          <p key={team.id} className="registration-team-hint" role="note">
-            <strong>{team.name}</strong>
-            {": "}
-            {en
-              ? "the team is incomplete or waiting for confirmations."
-              : "команда неповна або очікує підтвердження гравців."}{" "}
-            <Link href="/profile?tab=teams">
-              {en ? "Invite players to the team" : "Запросити гравців до команди"} ↗
-            </Link>
-          </p>
-        ))}
       <div className="team-select-control">
         <button
           ref={trigger}
           type="button"
-          className="team-select-trigger"
+          className={`team-select-trigger${current ? " has-team" : ""}`}
           aria-expanded={open}
           aria-controls="registration-team-options"
           onClick={() => setOpen((value) => !value)}
         >
           {current?.logoUrl && (
-            <Image src={current.logoUrl} alt="" width={40} height={40} unoptimized />
+            <Image src={current.logoUrl} alt="" width={80} height={80} unoptimized />
           )}
           <span>{current?.name || (en ? "Choose a team" : "Оберіть команду")}</span>
           <svg
@@ -179,7 +128,8 @@ export function TeamSelector({
         >
           {teams.length ? (
             teams.map((team) => {
-              const reason = teamUnavailableReason(team, eventId, en);
+              const reason = teamSelectionReason(team, en);
+              const requirements = teamRequirements(team);
               return (
                 <button
                   type="button"
@@ -199,19 +149,70 @@ export function TeamSelector({
                   )}
                   <span>
                     <strong>{team.name}</strong>
-                    {reason && <small>{reason}</small>}
+                    <span className="team-option-checklist" role="list">
+                      {[
+                        {
+                          done: requirements.complete,
+                          text: en
+                            ? "Full team: 5 starting players"
+                            : "\u041a\u043e\u043c\u0430\u043d\u0434\u0430 \u0432 \u043f\u043e\u0432\u043d\u043e\u043c\u0443 \u0441\u043a\u043b\u0430\u0434\u0456 (5 \u0433\u0440\u0430\u0432\u0446\u0456\u0432)",
+                        },
+                        {
+                          done: requirements.verified,
+                          text: en
+                            ? "All team members verified"
+                            : "\u0423\u0441\u0456 \u0443\u0447\u0430\u0441\u043d\u0438\u043a\u0438 \u043a\u043e\u043c\u0430\u043d\u0434\u0438 \u0432\u0435\u0440\u0438\u0444\u0456\u043a\u043e\u0432\u0430\u043d\u0456",
+                        },
+                      ].map((item) => (
+                        <span key={item.text} role="listitem" data-complete={item.done}>
+                          <span
+                            aria-label={
+                              item.done
+                                ? en
+                                  ? "Completed"
+                                  : "\u0412\u0438\u043a\u043e\u043d\u0430\u043d\u043e"
+                                : en
+                                  ? "Not completed"
+                                  : "\u041d\u0435 \u0432\u0438\u043a\u043e\u043d\u0430\u043d\u043e"
+                            }
+                          >
+                            {item.done ? "\u2713" : "\u00d7"}
+                          </span>
+                          <span>{item.text}</span>
+                        </span>
+                      ))}
+                    </span>
                   </span>
                 </button>
               );
             })
           ) : (
             <p>
-              {en ? "Create a team in your profile first." : "Спочатку створіть команду у профілі."}
+              {en
+                ? membershipCount
+                  ? "Only the captain can register a team. "
+                  : "Create a team in your profile first. "
+                : membershipCount
+                  ? "\u0417\u0430\u0440\u0435\u0454\u0441\u0442\u0440\u0443\u0432\u0430\u0442\u0438 \u043a\u043e\u043c\u0430\u043d\u0434\u0443 \u043c\u043e\u0436\u0435 \u043b\u0438\u0448\u0435 \u043a\u0430\u043f\u0456\u0442\u0430\u043d. "
+                  : "\u0421\u043f\u043e\u0447\u0430\u0442\u043a\u0443 \u0441\u0442\u0432\u043e\u0440\u0456\u0442\u044c \u043a\u043e\u043c\u0430\u043d\u0434\u0443 \u0443 \u043f\u0440\u043e\u0444\u0456\u043b\u0456. "}
+              <Link href="/profile?tab=teams">
+                {en
+                  ? "Create a team"
+                  : "\u0421\u0442\u0432\u043e\u0440\u0438\u0442\u0438 \u043a\u043e\u043c\u0430\u043d\u0434\u0443"}{" "}
+                \u2197
+              </Link>
             </p>
           )}
         </div>
       </div>
-      {current && <TeamPlayerCards team={current} en={en} />}
+      {current && (
+        <TeamPlayerCards
+          team={current}
+          en={en}
+          eventId={eventId}
+          captainAccepted={captainAccepted}
+        />
+      )}
     </div>
   );
 }

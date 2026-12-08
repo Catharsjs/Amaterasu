@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { BackLink } from "../back-link";
 import { SiteFooter } from "../site-chrome";
@@ -19,9 +19,12 @@ import {
 } from "../lib/events/team-registration-model";
 import type { PublicEventRegistrations } from "../lib/events/registration-types";
 import type { ProfileTeamData } from "../profile/team-panels";
+import type { EventConsent } from "../lib/events/event-consent";
+import { teamEventEntry, teamSelectionReason } from "./team-readiness";
 import { RegistrationFields } from "./registration-fields";
 import { eventConditions } from "./event-detail-model";
 import { ParticipationRequirements } from "./participation-requirements";
+import { RegistrationChecklist } from "./registration-checklist";
 import { analyticsVisitor } from "../lib/analytics/client";
 import "./event-detail.css";
 
@@ -48,10 +51,34 @@ export default function EventRegistrationClient({
   const [saved, setSaved] = useState(false);
   const [now, setNow] = useState<number | null>(null);
   const [membershipCount, setMembershipCount] = useState(0);
+  const [gathering, setGathering] = useState(false);
+  const [invitationNotice, setInvitationNotice] = useState("");
+  const [rules, setRules] = useState<EventConsent | null>(null);
+  const rulesVersion = useRef<string | undefined>(undefined);
+  const teamRead = useRef(0);
   const operation = useRef(false);
   const settings = initialRecord ? registrationSettings(initialRecord.data) : null;
   const team = settings?.mode === "team";
   const endpoint = `/api/events/${id}/registrations`;
+  const refreshTeams = useCallback(
+    async (signal?: AbortSignal) => {
+      const version = ++teamRead.current;
+      const response = await fetch("/api/profile/teams", { cache: "no-store", signal });
+      if (!response.ok)
+        throw new Error(en ? "Could not load teams." : "Не вдалося завантажити команди.");
+      const profile: ProfileTeamData = await response.json();
+      if (signal?.aborted || version !== teamRead.current) return;
+      const nextRules = profile.events.find((event) => event.id === id)?.rules || null;
+      if (rulesVersion.current !== nextRules?.rulesHash) {
+        setAccepted(false);
+        rulesVersion.current = nextRules?.rulesHash;
+      }
+      setRules(nextRules);
+      setMembershipCount(profile.membershipCount);
+      setTeams(profile.teams.filter((entry) => entry.captain));
+    },
+    [en, id],
+  );
   useEffect(() => {
     const update = () => setNow(Date.now());
     update();
@@ -82,17 +109,7 @@ export default function EventRegistrationClient({
                     : {}),
                 })),
           );
-        if (result.viewer && team) {
-          const response = await fetch("/api/profile/teams", {
-            cache: "no-store",
-            signal: controller.signal,
-          });
-          if (response.ok) {
-            const profile: ProfileTeamData = await response.json();
-            setMembershipCount(profile.membershipCount);
-            setTeams(profile.teams.filter((entry) => entry.captain));
-          }
-        }
+        if (result.viewer && team) await refreshTeams(controller.signal);
       })
       .catch(() => {
         if (!controller.signal.aborted)
@@ -103,39 +120,83 @@ export default function EventRegistrationClient({
           );
       });
     return () => controller.abort();
-  }, [endpoint, localPreview, team, en]);
+  }, [endpoint, localPreview, team, en, refreshTeams]);
   useEffect(() => {
     if (!team || !data?.viewer || typeof window.addEventListener !== "function") return;
     const controller = new AbortController();
+    let fetching = false;
     const update = () => {
-      if (document.visibilityState !== "visible" || operation.current) return;
-      fetch("/api/profile/teams", { cache: "no-store", signal: controller.signal })
-        .then(async (response) => {
-          if (response.ok) {
-            const result: ProfileTeamData = await response.json();
-            setTeams(result.teams.filter((team) => team.captain));
-            setMembershipCount(result.membershipCount);
-          }
-        })
-        .catch(() => {});
+      if (document.visibilityState !== "visible" || operation.current || fetching) return;
+      fetching = true;
+      refreshTeams(controller.signal)
+        .catch(() => {})
+        .finally(() => {
+          fetching = false;
+        });
     };
-    const timer = setInterval(update, 25000);
+    const timer = setInterval(update, 5000);
     window.addEventListener("focus", update);
+    document.addEventListener("visibilitychange", update);
     return () => {
       controller.abort();
       clearInterval(timer);
       window.removeEventListener("focus", update);
+      document.removeEventListener("visibilitychange", update);
     };
-  }, [team, data?.viewer]);
+  }, [team, data?.viewer, refreshTeams]);
   const open = initialRecord && now !== null && registrationOpen(initialRecord.data, now);
+  const selectedTeam = teams.find((row) => row.id === sourceTeamId);
+  const selectedEntry = selectedTeam && teamEventEntry(selectedTeam, id);
+  const gathered = Boolean(selectedEntry?.rulesCurrent);
+  const declined = selectedEntry?.members.some((member) => member.status === "declined");
+  async function gatherTeam() {
+    if (operation.current || !open || !selectedTeam || teamSelectionReason(selectedTeam, en))
+      return;
+    operation.current = true;
+    setBusy(true);
+    setGathering(true);
+    setError("");
+    setInvitationNotice("");
+    try {
+      const response = await fetch("/api/profile/teams", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "gather-team", id: selectedTeam.id, eventId: id }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(
+          registrationMessages[result.code as keyof typeof registrationMessages]?.[en ? 1 : 0] ||
+            result.error,
+        );
+      await refreshTeams();
+      setInvitationNotice(
+        en
+          ? "Participation requests are in each player's Requests tab."
+          : "\u0417\u0430\u043f\u0438\u0442\u0438 \u043d\u0430 \u0443\u0447\u0430\u0441\u0442\u044c \u043d\u0430\u0434\u0456\u0441\u043b\u0430\u043d\u043e \u0443 \u0432\u043a\u043b\u0430\u0434\u043a\u0443 \u00ab\u0417\u0430\u043f\u0438\u0442\u0438\u00bb \u043a\u043e\u0436\u043d\u043e\u0433\u043e \u0433\u0440\u0430\u0432\u0446\u044f.",
+      );
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : en
+            ? "Could not send invitations."
+            : "\u041d\u0435 \u0432\u0434\u0430\u043b\u043e\u0441\u044f \u043d\u0430\u0434\u0456\u0441\u043b\u0430\u0442\u0438 \u0437\u0430\u043f\u0438\u0442\u0438.",
+      );
+    } finally {
+      operation.current = false;
+      setGathering(false);
+      setBusy(false);
+    }
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (operation.current || uploads || !open || !settings) return;
     const selected = teams.find((row) => row.id === sourceTeamId);
-    if (team && (!selected || teamUnavailableReason(selected, id, en))) {
+    if (team && (!selected || teamUnavailableReason(selected, id, en, accepted))) {
       setError(
         selected
-          ? teamUnavailableReason(selected, id, en)
+          ? teamUnavailableReason(selected, id, en, accepted)
           : en
             ? "Choose a team."
             : "Оберіть команду.",
@@ -143,7 +204,13 @@ export default function EventRegistrationClient({
       return;
     }
     const body = team
-      ? { action: "team", sourceTeamId, acceptedRules: accepted }
+      ? {
+          action: "team",
+          sourceTeamId,
+          acceptedRules: accepted,
+          lockedConsent: accepted,
+          rulesHash: rules?.rulesHash || data?.rulesHash,
+        }
       : {
           action: settings.mode,
           teamName: "",
@@ -273,14 +340,45 @@ export default function EventRegistrationClient({
                   <TeamSelector
                     teams={teams}
                     membershipCount={membershipCount}
+                    captainAccepted={accepted}
                     eventId={id}
                     selected={sourceTeamId}
                     en={en}
                     onChange={(selected) => {
+                      setAccepted(false);
+                      setError("");
+                      setInvitationNotice("");
                       setSourceTeamId(selected.id);
                       setName(selected.name);
                     }}
                   />
+                  {selectedTeam && (
+                    <div className="registration-gather-actions">
+                      <button
+                        type="button"
+                        className="primary-btn"
+                        onClick={gatherTeam}
+                        disabled={
+                          busy ||
+                          Boolean(teamSelectionReason(selectedTeam, en)) ||
+                          (gathered && !declined)
+                        }
+                      >
+                        {gathering
+                          ? en
+                            ? "Sending..."
+                            : "\u041d\u0430\u0434\u0441\u0438\u043b\u0430\u043d\u043d\u044f..."
+                          : gathered && !declined
+                            ? en
+                              ? "Team gathered"
+                              : "\u041a\u043e\u043c\u0430\u043d\u0434\u0443 \u0441\u043a\u043b\u0438\u043a\u0430\u043d\u043e"
+                            : en
+                              ? "Gather team"
+                              : "\u0421\u043a\u043b\u0438\u043a\u0430\u0442\u0438 \u043a\u043e\u043c\u0430\u043d\u0434\u0443"}
+                      </button>
+                      {invitationNotice && <p role="status">{invitationNotice}</p>}
+                    </div>
+                  )}
                   <Link className="text-btn" href="/profile?tab=teams">
                     {en ? "Manage teams and invitations" : "Керувати командами та запрошеннями"} ↗
                   </Link>
@@ -344,8 +442,25 @@ export default function EventRegistrationClient({
                   ))}
                 </div>
               )}
+              {team && (
+                <RegistrationChecklist
+                  team={selectedTeam}
+                  eventId={id}
+                  accepted={accepted}
+                  en={en}
+                />
+              )}
               {initialRecord && (
-                <ParticipationRequirements text={eventConditions(initialRecord.data, lang)} en={en}>
+                <ParticipationRequirements
+                  text={
+                    rules
+                      ? en
+                        ? rules.conditionsEn || rules.conditionsUk
+                        : rules.conditionsUk
+                      : eventConditions(initialRecord.data, lang)
+                  }
+                  en={en}
+                >
                   {team && (
                     <Link
                       className="primary-btn"
@@ -379,6 +494,14 @@ export default function EventRegistrationClient({
                       </>
                     )}
                     .
+                    {team && (
+                      <>
+                        {" "}
+                        {en
+                          ? "I understand that after confirming I cannot change teams for this tournament."
+                          : "\u0420\u043e\u0437\u0443\u043c\u0456\u044e, \u0449\u043e \u043f\u0456\u0441\u043b\u044f \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043d\u044f \u043d\u0435 \u0437\u043c\u043e\u0436\u0443 \u0437\u043c\u0456\u043d\u0438\u0442\u0438 \u043a\u043e\u043c\u0430\u043d\u0434\u0443 \u0434\u043b\u044f \u0443\u0447\u0430\u0441\u0442\u0456 \u0432 \u0446\u044c\u043e\u043c\u0443 \u0442\u0443\u0440\u043d\u0456\u0440\u0456."}
+                      </>
+                    )}
                   </span>
                 </label>
                 <button
@@ -392,7 +515,9 @@ export default function EventRegistrationClient({
                       team &&
                       (!sourceTeamId ||
                         !teams.some(
-                          (row) => row.id === sourceTeamId && !teamUnavailableReason(row, id, en),
+                          (row) =>
+                            row.id === sourceTeamId &&
+                            !teamUnavailableReason(row, id, en, accepted),
                         )),
                     )
                   }

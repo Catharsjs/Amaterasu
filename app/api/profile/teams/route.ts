@@ -93,9 +93,16 @@ export async function POST(request: Request) {
           result = await leaveOrDeleteTeam(user, body.id, body.action === "delete");
           break;
         case "invite-event":
+        case "gather-team":
           if (!Number.isSafeInteger(body.eventId) || body.eventId < 1)
             throw new RegistrationError("invalid");
-          result = await inviteTeamToEvent(user, body.id, body.eventId, body);
+          result = await inviteTeamToEvent(
+            user,
+            body.id,
+            body.eventId,
+            body,
+            body.action !== "gather-team",
+          );
           break;
         case "cancel":
           result = await cancelTeamEntry(user, body.id);

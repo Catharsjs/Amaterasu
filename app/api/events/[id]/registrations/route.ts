@@ -15,6 +15,8 @@ import { eventInvitations, eventTeams } from "../../../../../db/schema";
 import { getDb } from "../../../../../db";
 import { and, eq } from "drizzle-orm";
 import { recordRegistrationAnalytics } from "../../../../lib/analytics/registration-server";
+import { eventConsent } from "../../../../lib/events/event-consent";
+import { snapshotEvent } from "../../../../lib/events/registration-transaction";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
@@ -47,6 +49,7 @@ export async function GET(_request: Request, context: Context) {
     return Response.json(
       {
         ...publicRegistrationRows(await eventRegistrationRows(id), user?.id),
+        rulesHash: eventConsent(snapshotEvent(event)).rulesHash,
         application: ownEntry
           ? { id: ownEntry.id, name: ownEntry.name, status: ownEntry.status }
           : null,

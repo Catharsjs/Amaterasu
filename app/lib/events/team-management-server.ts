@@ -433,15 +433,31 @@ export async function inviteTeamToEvent(
   teamId: number,
   eventId: number,
   proof?: ConsentProof,
+  acceptCaptain = true,
 ) {
   return getDb().transaction(async (db) => {
     await verifiedUser(db, user);
     const event = await lockEvent(db, eventId);
     if (registrationSettings(event.data).mode !== "team") throw new RegistrationError("invalid");
     const team = await ownedTeam(db, user, teamId);
-    const hash = requireConsent(proof, snapshotEvent(event));
+    const snapshot = snapshotEvent(event);
+    const hash = acceptCaptain ? requireConsent(proof, snapshot) : eventConsent(snapshot).rulesHash;
     const rows = await rosterRows(db, teamId);
     if (!rosterReady(rows)) throw new RegistrationError("teamReady", 409);
+    if (
+      rows.some(
+        ({ member, account }) =>
+          member.status === "accepted" &&
+          (!account?.emailVerified || account.email !== member.email),
+      )
+    )
+      throw new RegistrationError("teamReady", 409);
+    const [commitment] = await db
+      .select()
+      .from(eventCommitments)
+      .where(and(eq(eventCommitments.eventKey, eventId), eq(eventCommitments.userId, user.id)))
+      .limit(1);
+    if (commitment && commitment.teamKey !== teamId) throw new RegistrationError("committed", 409);
     const [already] = await db
       .select()
       .from(eventTeams)
@@ -460,6 +476,51 @@ export async function inviteTeamToEvent(
         row.account?.emailVerified &&
         row.account.email === row.member.email,
     );
+    if (!acceptCaptain) {
+      const [pending] = await db
+        .select()
+        .from(eventTeams)
+        .where(
+          and(
+            eq(eventTeams.eventKey, eventId),
+            eq(eventTeams.playerTeamId, teamId),
+            eq(eventTeams.status, "pending"),
+          ),
+        )
+        .limit(1)
+        .for("update");
+      if (pending && sameRules(pending.eventSnapshot, snapshot)) {
+        const previous = await db
+          .select()
+          .from(eventInvitations)
+          .where(eq(eventInvitations.teamId, pending.id));
+        if (
+          previous.length === included.length &&
+          included.every(({ member, account }) =>
+            previous.some((invite) => invite.slot === member.slot && invite.userId === account!.id),
+          )
+        ) {
+          const declined = previous.filter((invite) => invite.status === "declined");
+          if (declined.length) {
+            await invitationBudget(
+              db,
+              declined.map((invite) => invite.email),
+              user.id,
+            );
+            await db
+              .update(eventInvitations)
+              .set({ status: "pending" })
+              .where(
+                inArray(
+                  eventInvitations.id,
+                  declined.map((invite) => invite.id),
+                ),
+              );
+          }
+          return { ok: true, id: pending.id };
+        }
+      }
+    }
     await invitationBudget(
       db,
       included.filter((row) => row.account?.id !== user.id).map((row) => row.member.email),
@@ -494,10 +555,13 @@ export async function inviteTeamToEvent(
         logoUrl: team.logoUrl,
         rosterSize: 5,
         status: "pending",
-        eventSnapshot: snapshotEvent(event),
+        eventSnapshot: {
+          ...snapshot,
+          ...(!acceptCaptain ? { captainConsentOnRegistration: true } : {}),
+        },
       })
       .returning();
-    await commitToTeam(db, eventId, user.id, teamId, team.name, hash);
+    if (acceptCaptain) await commitToTeam(db, eventId, user.id, teamId, team.name, hash);
     await db.insert(eventInvitations).values(
       included.map(({ member, account }) => ({
         eventKey: eventId,
@@ -505,7 +569,8 @@ export async function inviteTeamToEvent(
         email: member.email,
         userId: account!.id,
         slot: member.slot,
-        status: account!.id === user.id ? ("accepted" as const) : ("pending" as const),
+        status:
+          acceptCaptain && account!.id === user.id ? ("accepted" as const) : ("pending" as const),
         player: member.player,
       })),
     );
@@ -623,6 +688,14 @@ export async function submitTeamRegistration(
     const team = await ownedTeam(db, user, input.sourceTeamId);
     const rows = await rosterRows(db, team.id);
     if (!rosterReady(rows)) throw new RegistrationError("teamReady", 409);
+    if (
+      rows.some(
+        ({ member, account }) =>
+          member.status === "accepted" &&
+          (!account?.emailVerified || account.email !== member.email),
+      )
+    )
+      throw new RegistrationError("teamReady", 409);
     const [entry] = await db
       .select()
       .from(eventTeams)
@@ -636,10 +709,39 @@ export async function submitTeamRegistration(
       .for("update");
     if (!entry || !sameRules(entry.eventSnapshot, snapshot))
       throw new RegistrationError("teamReady", 409);
-    const invitations = await db
+    let invitations = await db
       .select()
       .from(eventInvitations)
       .where(eq(eventInvitations.teamId, entry.id));
+    if (entry.eventSnapshot.captainConsentOnRegistration === true) {
+      const hash = requireConsent(input, snapshot);
+      if (
+        rows.some(
+          ({ member, account }) =>
+            member.status === "accepted" &&
+            (!account?.emailVerified || account.email !== member.email),
+        )
+      )
+        throw new RegistrationError("teamReady", 409);
+      const captain = rows.find(
+        ({ member }) => member.userId === user.id && member.status === "accepted",
+      );
+      const invitation =
+        captain &&
+        invitations.find(
+          (invite) => invite.userId === user.id && invite.slot === captain.member.slot,
+        );
+      if (!invitation || !["pending", "accepted", "declined"].includes(invitation.status))
+        throw new RegistrationError("teamReady", 409);
+      await commitToTeam(db, eventId, user.id, team.id, team.name, hash);
+      await db
+        .update(eventInvitations)
+        .set({ status: "accepted" })
+        .where(eq(eventInvitations.id, invitation.id));
+      invitations = invitations.map((invite) =>
+        invite.id === invitation.id ? { ...invite, status: "accepted" as const } : invite,
+      );
+    }
     const included = rows.filter(
       ({ member, account }) =>
         member.status === "accepted" &&
@@ -653,6 +755,12 @@ export async function submitTeamRegistration(
         ),
     );
     if (included.filter((row) => row.member.slot < 5).length !== 5)
+      throw new RegistrationError("teamReady", 409);
+    if (
+      rows
+        .filter(({ member }) => member.status === "accepted")
+        .some(({ member }) => !included.some((row) => row.member.id === member.id))
+    )
       throw new RegistrationError("teamReady", 409);
     const commitments = await db
       .select()

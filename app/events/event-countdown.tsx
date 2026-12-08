@@ -69,7 +69,7 @@ export function EventRegistrationCTA({
         </Link>
       )}
       {open ? (
-        <Link className="primary-btn" href={`/events/${id}/register`}>
+        <Link className="primary-btn event-register-link" href={`/events/${id}/register`}>
           {uk ? "Зареєструватися" : "Register"} <span>↗</span>
         </Link>
       ) : (

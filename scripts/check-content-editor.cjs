@@ -5283,6 +5283,7 @@ assert.equal(
       },
     };
     const selector = load("app/events/team-selector.tsx");
+    const { RegistrationChecklist } = load("app/events/registration-checklist.tsx");
     const readyTeam = {
       id: 9,
       name: "Team Alpha",
@@ -5292,6 +5293,7 @@ assert.equal(
       roster,
       members: roster.map((player, slot) => ({
         id: slot + 1,
+        captain: slot === 0,
         slot,
         nickname: player.nickname,
         photoUrl: "",
@@ -5299,7 +5301,19 @@ assert.equal(
         verified: true,
       })),
       entries: [
-        { id: 4, eventKey: 23, status: "pending", ready: true, rulesCurrent: true, members: [] },
+        {
+          id: 4,
+          eventKey: 23,
+          status: "pending",
+          ready: true,
+          rulesCurrent: true,
+          members: roster.map((player, slot) => ({
+            memberId: slot + 1,
+            slot,
+            nickname: player.nickname,
+            status: "accepted",
+          })),
+        },
       ],
     };
     state = [
@@ -5331,6 +5345,29 @@ assert.equal(
       "Tournament form selects a saved team instead of editing players",
     );
     assert.equal(all(registrationTree, (node) => node.type === selector.TeamSelector).length, 1);
+    const checklistWithoutTeam = RegistrationChecklist({ eventId: 23, accepted: false, en: true });
+    assert.equal(all(checklistWithoutTeam, (node) => node.type === "li").length, 5);
+    assert.equal(
+      all(checklistWithoutTeam, (node) => node.props["data-complete"] === true).length,
+      0,
+    );
+    const checklistBeforeCaptain = RegistrationChecklist({
+      team: readyTeam,
+      eventId: 23,
+      accepted: false,
+      en: true,
+    });
+    assert.equal(
+      all(checklistBeforeCaptain, (node) => node.props["data-complete"] === true).length,
+      4,
+    );
+    const completeChecklist = RegistrationChecklist({
+      team: readyTeam,
+      eventId: 23,
+      accepted: true,
+      en: true,
+    });
+    assert.equal(all(completeChecklist, (node) => node.props["data-complete"] === true).length, 5);
     const submissions = [];
     testFetch = async (_url, options) => {
       submissions.push(JSON.parse(options.body));
@@ -5451,7 +5488,7 @@ assert.equal(
       en: true,
       onChange() {},
     });
-    assert.ok(text(incomplete).includes("Invite players to the team"));
+    assert.ok(text(incomplete).includes("Full team: 5 starting players"));
     const confirmedRow = TeamRosterRow({
       player: roster[1],
       role: "player",
@@ -5676,7 +5713,11 @@ assert.equal(
     state = [true];
     cursor = 0;
     const selectorTree = selector.TeamSelector({
-      teams: [readyTeam, { ...readyTeam, id: 10, entries: [] }],
+      teams: [
+        readyTeam,
+        { ...readyTeam, id: 10, entries: [] },
+        { ...readyTeam, id: 11, members: readyTeam.members.slice(0, 4) },
+      ],
       eventId: 23,
       en: true,
       onChange: (team) => selectedTeams.push(team.id),
@@ -5685,12 +5726,18 @@ assert.equal(
       selectorTree,
       (node) => node.type === "button" && node.props["aria-disabled"] !== undefined,
     );
-    assert.equal(options.length, 2);
+    assert.equal(options.length, 3);
     options[1].props.onClick();
-    assert.equal(selectedTeams.length, 0);
-    assert.ok(options[1].props.title.includes("Send"));
+    assert.deepEqual(
+      selectedTeams,
+      [10],
+      "A complete verified team can be selected before gathering",
+    );
+    assert.equal(options[1].props.title, "");
+    options[2].props.onClick();
+    assert.deepEqual(selectedTeams, [10], "Incomplete teams remain visible but cannot be selected");
     options[0].props.onClick();
-    assert.deepEqual(selectedTeams, [9]);
+    assert.deepEqual(selectedTeams, [10, 9]);
     state = [];
     cursor = 0;
     const fields = RegistrationFields({

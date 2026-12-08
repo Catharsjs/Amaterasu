@@ -41,6 +41,7 @@ export function TeamSummaryCard({
           className="profile-team-summary-edit"
           disabled={busy}
           onClick={onOpen}
+          aria-label={`${team.captain ? (en ? "Edit team" : "Редагувати команду") : en ? "View team" : "Переглянути команду"} ${team.name}`}
         >
           {team.captain ? (en ? "Edit" : "Редагувати") : en ? "View" : "Переглянути"}{" "}
           <span aria-hidden="true">↗</span>

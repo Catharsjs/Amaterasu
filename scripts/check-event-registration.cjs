@@ -495,7 +495,7 @@ async function main() {
     ]);
     assert.equal(outcomes.filter((row) => row.status === "fulfilled").length, 1);
     assert.equal((await entries(race)).length, 5);
-    // Reserves are optional: only consenting reserves are included in the final roster.
+    // Reserve membership is optional; every joined member must consent before final registration.
     await clearBudgets();
     const backupResponse = await create(people[11], 11, "With reserves", {
       players: body(11, 7).players,
@@ -516,8 +516,11 @@ async function main() {
         ).status,
         200,
       );
+    assert.equal((await finalize(backupEvent, people[11], backupId)).status, 409);
+    const lastReserve = (await invites(backupEvent)).find((row) => row.slot === 6);
+    assert.equal((await respond(people[17], lastReserve.id)).status, 200);
     assert.equal((await finalize(backupEvent, people[11], backupId)).status, 200);
-    assert.equal((await entries(backupEvent)).length, 6);
+    assert.equal((await entries(backupEvent)).length, 7);
     // Community events retain solo registration and the participant's own contacts.
     const soloEvent = await createEvent({
       eventType: "event",
@@ -1173,6 +1176,138 @@ async function main() {
       (await teamRows(invitationBody.id)).length,
       2,
       "Resends never duplicate teams or players",
+    );
+    // Gather from the registration page: selection/invitations do not mean consent or registration.
+    await clearBudgets();
+    const gatheredDraft = await create(people[82], 82, "Gathered team", {
+      players: body(82, 7).players,
+    });
+    assert.equal(gatheredDraft.status, 200);
+    const gatheredTeamId = (await gatheredDraft.json()).id;
+    const gatheredEvent = await createEvent({
+      participantCount: "1",
+      conditionsUk: "Conditions",
+      regulationsUk: "Regulations",
+    });
+    const gather = () =>
+      call(people[82], { action: "gather-team", id: gatheredTeamId, eventId: gatheredEvent.id });
+    assert.equal((await gather()).status, 409, "Incomplete/unaccepted teams cannot be gathered");
+    await acceptMembers(gatheredTeamId);
+    assert.equal(
+      (
+        await call(people[83], {
+          action: "gather-team",
+          id: gatheredTeamId,
+          eventId: gatheredEvent.id,
+        })
+      ).status,
+      404,
+    );
+    await database
+      .update(schema.users)
+      .set({ emailVerified: false })
+      .where(eq(schema.users.id, people[88].id));
+    assert.equal((await gather()).status, 409, "Every joined reserve must also be verified");
+    await database
+      .update(schema.users)
+      .set({ emailVerified: true })
+      .where(eq(schema.users.id, people[88].id));
+    const gathered = await gather();
+    assert.equal(gathered.status, 200);
+    const gatheredEntryId = (await gathered.json()).id;
+    const gatheredInvites = await invites(gatheredEvent);
+    assert.equal(gatheredInvites.length, 7);
+    assert.ok(gatheredInvites.every((row) => row.status === "pending"));
+    assert.equal(
+      (await entries(gatheredEvent)).length,
+      0,
+      "Gathering never reserves a tournament place",
+    );
+    assert.equal(
+      (
+        await database
+          .select()
+          .from(schema.eventCommitments)
+          .where(eq(schema.eventCommitments.eventKey, gatheredEvent.id))
+      ).length,
+      0,
+      "Gathering never implies anyone's consent",
+    );
+    const duplicateGather = await gather();
+    assert.equal((await duplicateGather.json()).id, gatheredEntryId);
+    assert.deepEqual(
+      (await invites(gatheredEvent)).map((row) => row.id),
+      gatheredInvites.map((row) => row.id),
+    );
+    identity = people[83];
+    const gatheredProfile = await (await profileApi.GET()).json();
+    assert.ok(
+      gatheredProfile.requests.some(
+        (row) => row.kind === "event" && row.eventKey === gatheredEvent.id && row.canAccept,
+      ),
+    );
+    const gatheredProof = {
+      action: "team",
+      sourceTeamId: gatheredTeamId,
+      acceptedRules: true,
+      lockedConsent: true,
+      rulesHash: eventConsent(snapshotEvent(gatheredEvent)).rulesHash,
+    };
+    assert.equal(
+      (await post(gatheredEvent, people[82], { ...gatheredProof, lockedConsent: false })).status,
+      400,
+    );
+    assert.equal(
+      (await post(gatheredEvent, people[82], gatheredProof)).status,
+      409,
+      "Captain consent cannot replace teammate confirmations",
+    );
+    assert.equal(
+      (
+        await database
+          .select()
+          .from(schema.eventCommitments)
+          .where(eq(schema.eventCommitments.eventKey, gatheredEvent.id))
+      ).length,
+      0,
+      "Failed finalization rolls back captain consent",
+    );
+    for (const request of gatheredInvites.filter((row) => row.slot > 0 && row.slot < 6))
+      assert.equal(
+        (
+          await respond(
+            people.find((person) => person.email === request.email),
+            request.id,
+          )
+        ).status,
+        200,
+      );
+    assert.equal(
+      (await post(gatheredEvent, people[82], gatheredProof)).status,
+      409,
+      "Joined reserves also confirm participation",
+    );
+    const finalReserve = gatheredInvites.find((row) => row.slot === 6);
+    assert.equal((await respond(people[88], finalReserve.id, "decline")).status, 200);
+    assert.equal((await gather()).status, 200);
+    assert.equal(
+      (await invites(gatheredEvent)).filter((row) => row.status === "accepted").length,
+      5,
+      "Resending preserves existing confirmations",
+    );
+    assert.equal((await respond(people[88], finalReserve.id, "accept", false)).status, 400);
+    assert.equal((await respond(people[88], finalReserve.id)).status, 200);
+    const captainRequest = gatheredInvites.find((row) => row.slot === 0);
+    assert.equal((await respond(people[82], captainRequest.id, "decline")).status, 200);
+    assert.equal(
+      (await post(gatheredEvent, people[82], { ...gatheredProof, rulesHash: "stale" })).status,
+      409,
+    );
+    assert.equal((await post(gatheredEvent, people[82], gatheredProof)).status, 200);
+    assert.equal((await entries(gatheredEvent)).length, 7);
+    assert.equal((await post(gatheredEvent, people[82], gatheredProof)).status, 409);
+    console.log(
+      "PASS: registration-page gathering, complete verified roster, pending requests, idempotent/resend-safe invitations, every player consent and atomic captain consent/finalization.",
     );
     console.log(
       "PASS: card invitations, durable 60-second cooldown, Retry-After, three sends/hour and safe resends.",

@@ -6377,11 +6377,31 @@ button:disabled {
   grid-template-columns: minmax(0, 1fr);
 }
 .profile-team-summary-main {
+  position: relative;
   display: grid;
   grid-template-columns: 132px minmax(0, 1fr) auto;
   min-height: 132px;
   border: 1px solid var(--line);
   background: #0b0707;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.profile-team-summary-main:has(.profile-team-summary-edit:hover:not(:disabled)) {
+  border-color: #8e2929;
+  background: #100909;
+}
+.profile-team-summary-main:has(.profile-team-summary-edit:focus-visible) {
+  outline: 2px solid var(--red);
+  outline-offset: 3px;
+}
+.profile-team-summary .profile-team-summary-edit:focus-visible {
+  outline: none;
+}
+.profile-team-summary-edit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 .profile-team-summary-logo {
   position: relative;
@@ -6787,4 +6807,111 @@ button:disabled {
     line-height: 14px;
     white-space: normal;
   }
+}
+.team-select-trigger.has-team {
+  min-height: 96px;
+  padding: 0;
+  gap: 16px;
+}
+.team-select-trigger.has-team > img {
+  width: 96px;
+  height: 96px;
+  align-self: stretch;
+}
+.team-select-trigger.has-team > span:first-of-type {
+  padding-block: 16px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.team-select-trigger.has-team .team-select-arrow {
+  margin-right: 16px;
+}
+.team-select-options .team-option-checklist {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.team-option-checklist > [role="listitem"] {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--muted);
+}
+.team-option-checklist > [role="listitem"] > span:first-child {
+  flex: 0 0 14px;
+  text-align: center;
+  color: #8c7777;
+}
+.team-option-checklist > [data-complete="true"] > span:first-child {
+  color: var(--red);
+}
+.registration-gather-actions {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.registration-gather-actions p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.team-player-readiness {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.team-player-readiness[data-ready="true"] {
+  color: var(--white);
+}
+.team-player-readiness[data-ready="true"] > span {
+  color: var(--red);
+}
+.registration-readiness {
+  border: 1px solid var(--line);
+  background: #100909;
+  padding: clamp(18px, 3vw, 28px);
+  margin-block: 32px;
+}
+.event-registration-form .registration-readiness h2 {
+  margin: 0 0 20px;
+  font-family: var(--display);
+  font-size: clamp(18px, 2vw, 22px);
+  font-weight: 900;
+  text-transform: uppercase;
+}
+.registration-readiness ul {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.registration-readiness li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.registration-readiness li > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #715353;
+}
+.registration-readiness li[data-complete="true"] {
+  color: var(--white);
+}
+.registration-readiness li[data-complete="true"] > svg {
+  color: var(--red);
+}
+.team-select-trigger > span:first-of-type,
+.team-select-options button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

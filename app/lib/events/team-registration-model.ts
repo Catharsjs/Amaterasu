@@ -46,6 +46,8 @@ export type TeamRegistrationInput = {
   sourceTeamId?: number;
   players: RegistrationPlayer[];
   acceptedRules: boolean;
+  lockedConsent?: boolean;
+  rulesHash?: string;
 };
 export const emptyRegistrationPlayer = (): RegistrationPlayer => ({
   firstName: "",
@@ -125,6 +127,8 @@ export function teamRegistrationInput(value: unknown): TeamRegistrationInput {
       action: "team",
       sourceTeamId: Number(body.sourceTeamId),
       acceptedRules: true,
+      lockedConsent: body.lockedConsent === true,
+      rulesHash: typeof body.rulesHash === "string" ? body.rulesHash : undefined,
       teamName: "",
       logoUrl: "",
       players: [],

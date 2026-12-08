@@ -1049,3 +1049,6 @@
     aspect-ratio: 16 / 9;
   }
 }
+.event-registration-cta .event-register-link {
+  gap: 8px;
+}

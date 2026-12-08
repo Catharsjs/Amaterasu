@@ -13,6 +13,7 @@ export function TeamRosterRow({
   onInvite,
   onTransfer,
   onRemove,
+  ready,
 }: {
   player: Partial<RegistrationPlayer>;
   role: "captain" | "player" | "reserve";
@@ -23,6 +24,7 @@ export function TeamRosterRow({
   onInvite?: () => void;
   onTransfer?: () => void;
   onRemove?: () => void;
+  ready?: boolean;
 }) {
   const name =
     status === "accepted"
@@ -100,6 +102,12 @@ export function TeamRosterRow({
         </p>
       </div>
       <div className="team-roster-actions">
+        {ready !== undefined && (
+          <span className="team-player-readiness" data-ready={ready}>
+            <span aria-hidden="true">{ready ? "✓" : "○"}</span>
+            {ready ? (en ? "Ready" : "Готовий") : en ? "Not ready" : "Не готовий"}
+          </span>
+        )}
         {onRemove && status === "accepted" && role !== "captain" && (
           <button
             type="button"

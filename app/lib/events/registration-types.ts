@@ -15,6 +15,7 @@ export type PublicEventTeam = {
   members: PublicEventPlayer[];
 };
 export type PublicEventRegistrations = {
+  rulesHash?: string;
   solo: PublicEventPlayer[];
   teams: PublicEventTeam[];
   mine: {

@@ -195,14 +195,17 @@ export async function profileTeams(user: AuthUser) {
               entry.status === "pending" &&
               Boolean(unchangedRules) &&
               rows
-                .filter((row) => row.member.slot < 5)
-                .every((row) =>
-                  requests.some(
-                    (invite) =>
-                      invite.slot === row.member.slot &&
-                      invite.userId === row.account?.id &&
-                      invite.status === "accepted",
-                  ),
+                .filter((row) => row.member.slot < 5 || row.member.status === "accepted")
+                .every(
+                  (row) =>
+                    row.account?.emailVerified &&
+                    row.account.email === row.member.email &&
+                    requests.some(
+                      (invite) =>
+                        invite.slot === row.member.slot &&
+                        invite.userId === row.account?.id &&
+                        invite.status === "accepted",
+                    ),
                 );
             return {
               id: entry.id,
@@ -211,6 +214,10 @@ export async function profileTeams(user: AuthUser) {
               status: entry.status,
               ready: tournamentReady,
               members: requests.map((invite) => ({
+                memberId:
+                  rows.find(
+                    (row) => row.member.slot === invite.slot && row.account?.id === invite.userId,
+                  )?.member.id ?? null,
                 slot: invite.slot,
                 nickname: invite.player.nickname,
                 photoUrl: invite.player.photoUrl,
