@@ -193,6 +193,34 @@
   width: var(--member-photo-width);
   aspect-ratio: auto;
 }
+.cms .cms-members-workspace .cms-member-head {
+  padding-left: 104px;
+  border: 1px solid transparent;
+}
+.cms .cms-members-workspace .cms-member-head > :not(:first-child),
+.cms .cms-members-workspace .cms-member-email,
+.cms .cms-members-workspace .cms-member-row time {
+  text-align: center;
+}
+.cms .cms-members-workspace .cms-member-role {
+  width: min(155px, 100%);
+  justify-self: center;
+}
+.cms .cms-members-workspace .cms-member-role > :is(select, span) {
+  width: 100%;
+  max-width: none;
+  min-height: 36px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.cms .cms-members-workspace .cms-member-role > select {
+  padding-inline: 28px;
+}
+.cms .cms-members-workspace .cms-member-role > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .cms .cms-logs-workspace .cms-audit-row strong {
   font-size: 16px;
   font-weight: 600;
