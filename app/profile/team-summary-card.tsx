@@ -7,12 +7,14 @@ export function TeamSummaryCard({
   busy,
   onOpen,
   onDelete,
+  onLeave,
 }: {
   team: ProfileTeamData["teams"][number];
   en: boolean;
   busy: boolean;
   onOpen: () => void;
   onDelete: () => void;
+  onLeave: () => void;
 }) {
   return (
     <article className="profile-team-summary">
@@ -47,17 +49,15 @@ export function TeamSummaryCard({
           <span aria-hidden="true">↗</span>
         </button>
       </div>
-      {team.captain && (
-        <button
-          type="button"
-          className="profile-team-summary-delete"
-          disabled={busy}
-          onClick={onDelete}
-          aria-label={`${en ? "Delete team" : "Видалити команду"} ${team.name}`}
-        >
-          {en ? "Delete" : "Видалити"}
-        </button>
-      )}
+      <button
+        type="button"
+        className="profile-team-summary-delete"
+        disabled={busy}
+        onClick={team.captain ? onDelete : onLeave}
+        aria-label={`${team.captain ? (en ? "Delete team" : "Видалити команду") : en ? "Leave team" : "Покинути команду"} ${team.name}`}
+      >
+        {team.captain ? (en ? "Delete" : "Видалити") : en ? "Leave" : "Покинути"}
+      </button>
     </article>
   );
 }

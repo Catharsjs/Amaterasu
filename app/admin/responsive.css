@@ -185,6 +185,14 @@
 .cms .cms-logs-workspace .cms-audit-row:hover {
   border-color: #704040;
 }
+.cms .cms-members-workspace .cms-member-row {
+  --member-photo-width: 82px;
+  padding-left: calc(var(--member-photo-width) + 22px);
+}
+.cms .cms-members-workspace .cms-member-avatar {
+  width: var(--member-photo-width);
+  aspect-ratio: auto;
+}
 .cms .cms-logs-workspace .cms-audit-row strong {
   font-size: 16px;
   font-weight: 600;

@@ -1,5 +1,6 @@
 ﻿"use client";
 import { confirmAction } from "../confirmation";
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { profileTeams } from "../lib/events/profile-teams";
@@ -363,7 +364,18 @@ export function TeamPanels({
         {tab === "teams" && editingTeam && !editingTeam.captain && (
           <>
             <section className="profile-team-readonly">
-              <h2>{editingTeam.name}</h2>
+              <h2 className="team-editor-title">{editingTeam.name}</h2>
+              {editingTeam.logoUrl && (
+                <div className="profile-team-readonly-logo">
+                  <Image
+                    src={editingTeam.logoUrl}
+                    alt={editingTeam.name}
+                    fill
+                    sizes="280px"
+                    unoptimized
+                  />
+                </div>
+              )}
               {error && <p role="alert">{error}</p>}
               <TeamPlayerCards team={editingTeam} en={en} />
               {renderTeamDetails(editingTeam)}
@@ -402,6 +414,7 @@ export function TeamPanels({
                 busy={busy}
                 onOpen={() => setEditor(team.id)}
                 onDelete={() => void act({ action: "delete", id: team.id })}
+                onLeave={() => void act({ action: "leave", id: team.id })}
               />
             ))}
           </div>
