@@ -34,27 +34,17 @@ export function TournamentConsent({
       <label className="event-rules-consent">
         <input
           type="checkbox"
-          checked={accepted}
+          checked={accepted && locked}
           disabled={disabled}
-          onChange={(e) => onAccepted(e.target.checked)}
+          onChange={(e) => {
+            onAccepted(e.target.checked);
+            onLocked(e.target.checked);
+          }}
         />
         <span>
           {en
             ? "I agree to the participation requirements and regulations."
             : "Погоджуюся з умовами участі та регламентом."}
-        </span>
-      </label>
-      <label className="event-rules-consent">
-        <input
-          type="checkbox"
-          checked={locked}
-          disabled={disabled}
-          onChange={(e) => onLocked(e.target.checked)}
-        />
-        <span>
-          {en
-            ? "I agree that after confirming I cannot change teams for this tournament."
-            : "Погоджуюся, що після підтвердження не зможу змінити команду для участі в цьому турнірі."}
         </span>
       </label>
     </div>
