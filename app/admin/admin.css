@@ -2613,8 +2613,9 @@
   color: #a99797;
 }
 .cms-member-row {
+  position: relative;
   min-height: 68px;
-  padding: 12px 0;
+  padding: 12px 0 12px 68px;
   border-bottom: 1px solid var(--line);
   font-size: 12px;
 }
@@ -2645,10 +2646,24 @@
   color: #947e7e;
 }
 .cms-member-avatar {
+  position: absolute;
+  inset: 0 auto auto 0;
+  height: 100%;
+  width: auto;
+  aspect-ratio: 4 / 5;
+  display: grid;
+  place-items: center;
+  color: #baabab;
+}
+.cms-member-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cms-member-avatar svg {
   width: 32px;
   height: 32px;
-  flex: 0 0 32px;
-  color: #baabab;
 }
 .cms-member-email {
   overflow: hidden;
@@ -2748,7 +2763,7 @@
     display: none;
   }
   .cms-member-row {
-    padding: 14px 0;
+    padding: 14px 0 14px 100px;
     min-height: 108px;
   }
   .cms-members-tools {

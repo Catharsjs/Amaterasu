@@ -7,6 +7,7 @@ export type MemberRow = {
   firstName: string;
   lastName: string;
   nickname: string;
+  photoUrl?: string;
   role: EffectiveRole;
   createdAt: string;
 };

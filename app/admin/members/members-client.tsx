@@ -297,17 +297,24 @@ export default function MembersClient({
                     {rows.map((member) => (
                       <div className="cms-member-row" role="row" key={member.id}>
                         <div className="cms-member-identity" role="cell">
-                          <svg
-                            className="cms-member-avatar"
-                            viewBox="0 0 32 32"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1"
-                            aria-hidden="true"
-                          >
-                            <circle cx="16" cy="10" r="5" />
-                            <path d="M6 28v-3a10 10 0 0 1 20 0v3" />
-                          </svg>
+                          <span className="cms-member-avatar">
+                            {member.photoUrl ? (
+                              // Profile photos are served from authenticated media storage.
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={member.photoUrl} alt="" />
+                            ) : (
+                              <svg
+                                viewBox="0 0 32 32"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1"
+                                aria-hidden="true"
+                              >
+                                <circle cx="16" cy="10" r="5" />
+                                <path d="M6 28v-3a10 10 0 0 1 20 0v3" />
+                              </svg>
+                            )}
+                          </span>
                           <div>
                             <small>ID: #{member.publicId}</small>
                             <strong title={participantName(member) || member.displayName}>

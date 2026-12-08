@@ -46,6 +46,7 @@ export async function GET(request: Request) {
         firstName: users.firstName,
         lastName: users.lastName,
         nickname: users.nickname,
+        photoUrl: users.photoUrl,
         role: users.role,
         createdAt: users.createdAt,
       })

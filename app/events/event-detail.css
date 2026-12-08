@@ -859,8 +859,15 @@
   gap: 24px;
   margin-top: 24px;
 }
+.registration-form-actions > .event-rules-consent {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  margin-block: 0;
+}
 .registration-form-actions > .primary-btn {
   flex-shrink: 0;
+  margin-block: 0;
   margin-left: auto;
 }
 @media (max-width: 600px) {
