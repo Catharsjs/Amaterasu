@@ -46,7 +46,7 @@ export function RegistrationChecklist({
   ];
   return (
     <section className="registration-readiness">
-      <h2>{en ? "Registration checklist" : "Готовність до реєстрації"}</h2>
+      <h2>{en ? "Readiness" : "ГОТОВНІСТЬ"}</h2>
       <ul>
         {items.map((item) => (
           <li key={item.text} data-complete={item.done}>

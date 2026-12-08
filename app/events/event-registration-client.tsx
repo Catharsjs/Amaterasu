@@ -460,17 +460,7 @@ export default function EventRegistrationClient({
                       : eventConditions(initialRecord.data, lang)
                   }
                   en={en}
-                >
-                  {team && (
-                    <Link
-                      className="primary-btn"
-                      href={`/events/${id}/regulations`}
-                      target="_blank"
-                    >
-                      {en ? "REGULATIONS" : "РЕГЛАМЕНТ"} ↗
-                    </Link>
-                  )}
-                </ParticipationRequirements>
+                />
               )}
               <div className="registration-form-actions">
                 <label className="event-rules-consent">
