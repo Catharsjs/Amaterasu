@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { newsPosts, siteContent } from "../../../db/schema";
@@ -23,7 +24,7 @@ export async function readPublicContent(): Promise<{ records: ContentRecord[]; p
   };
 }
 
-export async function readPublicNews(): Promise<NewsPost[]> {
+export const readPublicNews = cache(async (): Promise<NewsPost[]> => {
   if (process.env.NODE_ENV === "development" && process.env.ADMIN_PREVIEW === "true") return [];
   const rows = await getDb()
     .select({
@@ -47,4 +48,4 @@ export async function readPublicNews(): Promise<NewsPost[]> {
     .where(and(eq(newsPosts.status, "published"), eq(newsPosts.publishWebsite, true)))
     .orderBy(desc(newsPosts.publishedAt), desc(newsPosts.id));
   return rows.map((row) => ({ ...row, publishedAt: row.publishedAt?.toISOString() ?? null }));
-}
+});

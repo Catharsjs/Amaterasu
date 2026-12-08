@@ -9,6 +9,7 @@ import { FormattedText } from "../../lib/cms/content-views";
 import Link from "next/link";
 import { BackLink } from "../../back-link";
 import Image from "next/image";
+import { ContentUnavailable } from "../../content-unavailable";
 
 const articleCopy = {
   uk: {
@@ -25,25 +26,35 @@ const articleCopy = {
   },
 };
 
+export function MissingNews() {
+  const { lang } = useLanguage();
+  const t = articleCopy[lang];
+  return (
+    <>
+      <main className="article-page article-not-found">
+        <Image src="/assets/amaterasu-logo-vector.svg" alt="" width={90} height={90} />
+        <h1>{t.notFound}</h1>
+        <p>{t.notFoundText}</p>
+        <BackLink className="primary-btn" fallback="/news" />
+      </main>
+      <SiteFooter />
+    </>
+  );
+}
+
 export default function NewsArticleClient({ slug }: { slug: string }) {
   const { lang } = useLanguage();
   const t = articleCopy[lang];
-  const { news, session } = useSiteData();
+  const { news, session, newsUnavailable, retry } = useSiteData();
   const post = news.find((item) => item.slug === slug) || null;
-
-  if (!post) {
-    return (
-      <>
-        <main className="article-page article-not-found">
-          <Image src="/assets/amaterasu-logo-vector.svg" alt="" width={90} height={90} />
-          <h1>{t.notFound}</h1>
-          <p>{t.notFoundText}</p>
-          <BackLink className="primary-btn" fallback="/news" />
-        </main>
-        <SiteFooter />
-      </>
+  if (!post)
+    return newsUnavailable ? (
+      <main className="article-page article-not-found">
+        <ContentUnavailable en={lang === "en"} onRetry={retry} />
+      </main>
+    ) : (
+      <MissingNews />
     );
-  }
 
   const localized = newsText(post, lang);
   const { title, excerpt } = localized;

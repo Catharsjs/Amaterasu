@@ -55,6 +55,49 @@ function loader(react = React, globals = {}, dependencies = {}) {
 }
 
 async function main() {
+  let articlePosts = [{ slug: "published-story" }],
+    articleReadFailed = false;
+  const missingStory = new Error("HTTP 404");
+  const testArticlePage = loader(
+    React,
+    { process: { env: { NODE_ENV: "production" } } },
+    {
+      "next/navigation": {
+        notFound: () => {
+          throw missingStory;
+        },
+      },
+      "next/headers": { cookies: async () => ({ get: () => ({ value: "en" }) }) },
+      "../../lib/cms/public-data": {
+        readPublicNews: async () => {
+          if (articleReadFailed) throw new Error("Database unavailable");
+          return articlePosts;
+        },
+      },
+    },
+  )("app/news/[slug]/page.tsx").default;
+  assert.ok(await testArticlePage({ params: Promise.resolve({ slug: "published-story" }) }));
+  articlePosts = [];
+  await assert.rejects(
+    testArticlePage({ params: Promise.resolve({ slug: "missing-story" }) }),
+    (error) => error === missingStory,
+  );
+  articleReadFailed = true;
+  const unavailableArticle = await testArticlePage({
+    params: Promise.resolve({ slug: "published-story" }),
+  });
+  assert.equal(
+    unavailableArticle.props.children.props.en,
+    true,
+    "A backend outage is not treated as a missing article",
+  );
+  const { ContentUnavailable } = loader()("app/content-unavailable.tsx");
+  const outageHtml = renderToString(React.createElement(ContentUnavailable, { en: true }));
+  assert.ok(outageHtml.includes("Could not load the content"));
+  assert.ok(outageHtml.includes("Try again"));
+  console.log(
+    "PASS: published article lookup, missing article 404 and a distinct retryable backend failure.",
+  );
   let pools = 0;
   const database = loader(
     React,
@@ -2169,7 +2212,11 @@ async function main() {
   pending[0].resolve({ ok: false });
   pending[1].resolve({ ok: false });
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(state, initialData, "Failed refresh preserves published content");
+  assert.equal(state.news, initialData.news, "Failed refresh preserves published news");
+  assert.equal(state.records, initialData.records, "Failed refresh preserves published content");
+  assert.equal(state.newsUnavailable, true);
+  assert.equal(state.contentUnavailable, true);
+  const failedSnapshot = state;
   cleanup();
   assert.equal(listeners.size, 0);
   assert.ok(pending.every((request) => request.signal.aborted));
@@ -2179,7 +2226,25 @@ async function main() {
   pending[2].resolve({ ok: true, json: async () => ({ records: [] }) });
   pending[3].resolve({ ok: true, json: async () => ({ posts: [] }) });
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(state, initialData, "Late responses cannot erase content after navigation");
+  assert.equal(state, failedSnapshot, "Late responses cannot erase content after navigation");
+  provider({ initialData, children: null });
+  const retryCleanup = effect();
+  listeners.get("amaterasu-preview-content")();
+  pending[6].resolve({ ok: true, json: async () => ({ records: initialData.records }) });
+  pending[7].resolve({ ok: true, json: async () => ({ posts: initialData.news }) });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(state.newsUnavailable, false, "Successful retry clears the news failure");
+  assert.equal(state.contentUnavailable, false, "Successful retry clears the content failure");
+  pending[4].resolve({ ok: false });
+  pending[5].resolve({ ok: false });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(
+    state.newsUnavailable,
+    false,
+    "An older failed response cannot undo a successful retry",
+  );
+  assert.equal(state.contentUnavailable, false);
+  retryCleanup();
   let previewEnabled = true;
   let previewRecords = localRecords;
   const previewProvider = loader(

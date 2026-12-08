@@ -15,6 +15,7 @@ import { consume, limitApiRequest } from "../../../lib/auth-request";
 import { readJsonBody, RequestBodyError } from "../../../lib/request-body";
 import {
   transferCaptain,
+  removeTeamMember,
   swapTeamPlayers,
   inviteEventReserve,
   swapEventPlayers,
@@ -83,6 +84,11 @@ export async function POST(request: Request) {
             body.action === "swap-team"
               ? await swapTeamPlayers(user, body.id, body.starterId, body.reserveId)
               : await swapEventPlayers(user, body.id, body.starterId, body.reserveId);
+          break;
+        case "remove-player":
+          if (!Number.isSafeInteger(body.memberId) || body.memberId < 1)
+            throw new RegistrationError("invalid");
+          result = await removeTeamMember(user, body.id, body.memberId);
           break;
         case "team-accept":
         case "team-decline":

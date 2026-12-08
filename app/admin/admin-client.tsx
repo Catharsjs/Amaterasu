@@ -434,7 +434,7 @@ export default function AdminClient({
     return () => {
       active = false;
     };
-  }, [preview]);
+  }, [preview, setRecords]);
   function changeSection(next: string) {
     if (busy) return;
     setNewsQuery("");

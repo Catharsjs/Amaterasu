@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import defaults from "../lib/cms/page-defaults.json";
 import { usePageCopy } from "../lib/cms/use-content";
 import { SiteFooter } from "../site-chrome";
@@ -133,11 +134,12 @@ export default function AboutPage() {
                 </div>
               </div>
               <figure className="tournament-cover">
-                <img
+                <Image
+                  unoptimized
                   src="/assets/polymajor.png?v=b6bcf79f1cc7"
                   alt={t.coverAlt}
-                  width="1673"
-                  height="940"
+                  width={1673}
+                  height={940}
                   fetchPriority="high"
                   decoding="async"
                 />
@@ -158,15 +160,16 @@ export default function AboutPage() {
                 </div>
               </div>
               <figure className="tournament-cover rebrand-cover">
-                <img
+                <Image
+                  unoptimized
                   src="/assets/amaterasu-update-2024.png"
                   alt={
                     lang === "uk"
                       ? "Банер оновлення Amaterasu Esports: червоний напис UPDATE і білі ворота торії на тлі червоного сонця."
                       : "Amaterasu Esports update banner with red UPDATE lettering and white torii gates against a red sun."
                   }
-                  width="1080"
-                  height="320"
+                  width={1080}
+                  height={320}
                   loading="lazy"
                   decoding="async"
                 />
@@ -203,15 +206,16 @@ export default function AboutPage() {
                 </div>
                 {year === "2026" && (
                   <figure className="tournament-cover rebrand-cover">
-                    <img
+                    <Image
+                      unoptimized
                       src="/assets/amaterasu-update-2026-1-1.png"
                       alt={
                         lang === "uk"
                           ? "Банер оновлення Amaterasu Esports 1.1"
                           : "Amaterasu Esports 1.1 update banner"
                       }
-                      width="1080"
-                      height="320"
+                      width={1080}
+                      height={320}
                       loading="lazy"
                       decoding="async"
                     />

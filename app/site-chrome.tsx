@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 
 import {
   createContext,
@@ -84,7 +85,14 @@ function Brand({ scrollBehavior = "instant" }: { scrollBehavior?: ScrollBehavior
       aria-label="Amaterasu Esports"
     >
       <span className="atom-mark atom-small" aria-hidden="true">
-        <img src="/assets/amaterasu-logo-lockup.svg" alt="" />
+        <Image
+          src="/assets/amaterasu-logo-lockup.svg"
+          alt=""
+          width={150}
+          height={150}
+          unoptimized
+          loading="eager"
+        />
       </span>
       <BrandWordmark />
     </Link>
@@ -128,7 +136,8 @@ function AccountMenu({ preview, lang }: { preview: boolean; lang: string }) {
       if (preview) sessionStorage.removeItem("amaterasu-profile-preview");
       else if (!(await fetch("/api/auth/logout", { method: "POST" })).ok)
         throw new Error("Logout failed");
-      window.location.href = "/";
+      // Reload the document so the signed-out page cannot reuse the previous session snapshot.
+      window.location.assign(new URL("/", window.location.origin));
     } catch {
       setBusy(false);
       setError(true);

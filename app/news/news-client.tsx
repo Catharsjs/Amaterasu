@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 
 import { useMemo, useState } from "react";
 import { useSiteData } from "../site-data";
@@ -9,13 +10,14 @@ import { newsText, newsId } from "../lib/cms/news-localization";
 import { memberPages } from "../admin/members/member-list";
 import { PageMasthead } from "../page-masthead";
 import { NewsCard } from "./news-card";
+import { ContentUnavailable } from "../content-unavailable";
 
 const pageSize = 10;
 
 export default function NewsClient() {
   const { lang } = useLanguage();
   const t = newsLabels[lang];
-  const { news: posts } = useSiteData();
+  const { news: posts, newsUnavailable, retry } = useSiteData();
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -74,11 +76,19 @@ export default function NewsClient() {
           </div>
 
           <div className="forum-feed">
-            {filtered.length ? (
+            {newsUnavailable && posts.length === 0 ? (
+              <ContentUnavailable en={lang === "en"} onRetry={retry} />
+            ) : filtered.length ? (
               visiblePosts.map((post) => <NewsCard key={post.id} post={post} lang={lang} />)
             ) : (
               <div className="news-no-results">
-                <img src="/assets/amaterasu-logo-vector.svg" alt="" />
+                <Image
+                  src="/assets/amaterasu-logo-vector.svg"
+                  alt=""
+                  width={44}
+                  height={44}
+                  unoptimized
+                />
                 <h2>{t.empty}</h2>
               </div>
             )}

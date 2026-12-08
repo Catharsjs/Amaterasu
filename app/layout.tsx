@@ -35,13 +35,19 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const lang = (await cookies()).get("amaterasu-language")?.value === "en" ? "en" : "uk";
   const [content, news, user] = await Promise.all([
-    readPublicContent().catch(() => ({ records: [], preview: false })),
-    readPublicNews().catch(() => []),
+    readPublicContent()
+      .then((result) => ({ ...result, unavailable: false }))
+      .catch(() => ({ records: [], preview: false, unavailable: true })),
+    readPublicNews()
+      .then((posts) => ({ posts, unavailable: false }))
+      .catch(() => ({ posts: [], unavailable: true })),
     getCurrentUser().catch(() => null),
   ]);
   const initialData = {
     records: content.records,
-    news,
+    news: news.posts,
+    contentUnavailable: content.unavailable,
+    newsUnavailable: news.unavailable,
     session: {
       authenticated: Boolean(user),
       canAccessAdmin: Boolean(user && canAccessAdmin(effectiveRole(user.email, user.role))),

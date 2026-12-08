@@ -3,6 +3,7 @@ import {
   createContext,
   createElement,
   useContext,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -203,11 +204,14 @@ export function useDraftSession() {
 export function useAdminContentRecords(preview: boolean, defaults: ContentRecord[]) {
   const { contentRecords, setContentRecords } = useDraftSession();
   const [previewRecords, setPreviewRecords] = useState(defaults);
-  const setRecords: Dispatch<SetStateAction<ContentRecord[]>> = (next) => {
-    if (preview) setPreviewRecords(next);
-    else
-      setContentRecords((previous) => (typeof next === "function" ? next(previous ?? []) : next));
-  };
+  const setRecords: Dispatch<SetStateAction<ContentRecord[]>> = useCallback(
+    (next) => {
+      if (preview) setPreviewRecords(next);
+      else
+        setContentRecords((previous) => (typeof next === "function" ? next(previous ?? []) : next));
+    },
+    [preview, setContentRecords],
+  );
   return [
     preview ? previewRecords : (contentRecords ?? []),
     setRecords,

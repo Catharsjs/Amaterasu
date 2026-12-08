@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -170,7 +171,11 @@ function SectionDescription({ text }: { text: string }) {
 function AtomMark({ small = false }: { small?: boolean }) {
   return (
     <span className={`atom-mark ${small ? "atom-small" : ""}`} aria-hidden="true">
-      <img
+      <Image
+        unoptimized
+        width={150}
+        height={150}
+        loading="eager"
         src={small ? "/assets/amaterasu-logo.png" : "/assets/amaterasu-logo-vector.svg"}
         alt=""
       />

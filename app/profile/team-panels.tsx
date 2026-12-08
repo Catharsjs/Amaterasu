@@ -188,6 +188,23 @@ export function TeamPanels({
             membershipCount: body.id ? current.membershipCount : current.membershipCount + 1,
             teams: [...current.teams.filter((row) => row.id !== id), team],
           });
+        } else if (body.action === "remove-player") {
+          setData({
+            ...current,
+            teams: current.teams.map((team) => {
+              if (team.id !== body.id || !team.captain) return team;
+              const memberIndex = team.members.findIndex(
+                (member) => member.id === body.memberId && !member.captain,
+              );
+              if (memberIndex < 0) return team;
+              return {
+                ...team,
+                ready: false,
+                members: team.members.filter((_, index) => index !== memberIndex),
+                roster: team.roster.filter((_, index) => index !== memberIndex),
+              };
+            }),
+          });
         } else if (body.action === "delete" || body.action === "leave") {
           setData({
             ...current,
@@ -352,6 +369,9 @@ export function TeamPanels({
               onTransfer={(memberId, teamId) =>
                 act({ action: "transfer-captain", id: teamId ?? editor, memberId })
               }
+              onRemoveMember={(memberId, teamId) =>
+                act({ action: "remove-player", id: teamId, memberId })
+              }
               onInvite={async (body) => {
                 const ok = await act({ ...body, action: "invite-player" });
                 return { ...lastResult.current, ok };
@@ -433,6 +453,7 @@ export function TeamPanels({
                     busy={busy}
                     status={label(request.status)}
                     onAction={act}
+                    error={error}
                   />
                 );
               })

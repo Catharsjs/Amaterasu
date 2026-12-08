@@ -1044,6 +1044,17 @@ async function main() {
     const captainRows = await teamRows(replacementTeamId);
     assert.equal(
       (
+        await call(people[65], {
+          action: "remove-player",
+          id: replacementTeamId,
+          memberId: captainRows.find((row) => row.email === people[66].email).id,
+        })
+      ).status,
+      409,
+      "Immediate removal preserves the locked no-show restriction",
+    );
+    assert.equal(
+      (
         await call(people[67], {
           action: "transfer-captain",
           id: replacementTeamId,
@@ -1306,6 +1317,103 @@ async function main() {
     assert.equal((await post(gatheredEvent, people[82], gatheredProof)).status, 200);
     assert.equal((await entries(gatheredEvent)).length, 7);
     assert.equal((await post(gatheredEvent, people[82], gatheredProof)).status, 409);
+    const removalRows = await teamRows(gatheredTeamId);
+    const removedMember = removalRows.find((row) => row.email === people[83].email);
+    assert.equal(
+      (
+        await call(people[83], {
+          action: "remove-player",
+          id: gatheredTeamId,
+          memberId: removedMember.id,
+        })
+      ).status,
+      404,
+    );
+    assert.equal(
+      (
+        await call(people[82], {
+          action: "remove-player",
+          id: gatheredTeamId,
+          memberId: removalRows.find((row) => row.email === people[82].email).id,
+        })
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await call(people[82], {
+          action: "remove-player",
+          id: gatheredTeamId,
+          memberId: removedMember.id,
+        })
+      ).status,
+      200,
+    );
+    assert.ok(
+      !(await teamRows(gatheredTeamId)).some((row) => row.id === removedMember.id),
+      "Removal is persisted without saving the editor",
+    );
+    assert.equal(
+      (await entries(gatheredEvent)).length,
+      7,
+      "Global team removal does not rewrite a confirmed event roster",
+    );
+    assert.equal(
+      (
+        await database
+          .select()
+          .from(schema.eventCommitments)
+          .where(eq(schema.eventCommitments.eventKey, gatheredEvent.id))
+      ).length,
+      7,
+      "Tournament commitments survive global team removal",
+    );
+    await clearBudgets();
+    const removalDraft = await create(people[89], 83, "Removal before registration");
+    assert.equal(removalDraft.status, 200);
+    const removalTeamId = (await removalDraft.json()).id;
+    await acceptMembers(removalTeamId);
+    const removalEvent = await createEvent();
+    assert.equal(
+      (
+        await call(people[89], {
+          action: "gather-team",
+          id: removalTeamId,
+          eventId: removalEvent.id,
+        })
+      ).status,
+      200,
+    );
+    const pendingRemoval = (await teamRows(removalTeamId)).find(
+      (row) => row.email === people[84].email,
+    );
+    assert.equal(
+      (
+        await call(people[89], {
+          action: "remove-player",
+          id: removalTeamId,
+          memberId: pendingRemoval.id,
+        })
+      ).status,
+      200,
+    );
+    assert.equal(
+      (await invites(removalEvent)).length,
+      0,
+      "A changed pending roster invalidates its old participation requests",
+    );
+    assert.equal(
+      (
+        await database
+          .select()
+          .from(schema.playerTeams)
+          .where(eq(schema.playerTeams.id, removalTeamId))
+      )[0].roster.length,
+      4,
+    );
+    console.log(
+      "PASS: immediate member removal, no-show preservation, confirmed event roster retention and pending invitation invalidation.",
+    );
     console.log(
       "PASS: registration-page gathering, complete verified roster, pending requests, idempotent/resend-safe invitations, every player consent and atomic captain consent/finalization.",
     );

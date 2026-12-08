@@ -114,7 +114,7 @@ export default function LogsClient({
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [preview, query, action, kind, page, refresh]);
+  }, [preview, query, action, kind, page, refresh, snapshot]);
   return (
     <>
       <main className="cms">

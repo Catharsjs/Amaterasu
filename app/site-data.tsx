@@ -12,7 +12,14 @@ export type SiteSession = {
   canManageEvents?: boolean;
   adminHref?: string;
 };
-export type SiteData = { records: ContentRecord[]; news: NewsPost[]; session: SiteSession };
+export type SiteData = {
+  records: ContentRecord[];
+  news: NewsPost[];
+  session: SiteSession;
+  contentUnavailable?: boolean;
+  newsUnavailable?: boolean;
+  retry?: () => void;
+};
 const SiteDataContext = createContext<SiteData | null>(null);
 
 export function SiteDataProvider({
@@ -26,22 +33,26 @@ export function SiteDataProvider({
   const pathname = usePathname();
   useEffect(() => {
     const controller = new AbortController();
+    let contentRead = 0,
+      newsRead = 0;
     // Revalidate a shared snapshot without clearing the server-rendered content.
     const loadContent = async () => {
+      const read = ++contentRead;
       try {
         const response = await fetch("/api/content", {
           cache: "no-store",
           signal: controller.signal,
         });
-        if (!response.ok) return;
+        if (!response.ok) throw new Error("Content unavailable");
         const payload = await response.json();
-        if (!Array.isArray(payload.records)) return;
+        if (!Array.isArray(payload.records)) throw new Error("Invalid content response");
         const saved = payload.preview
           ? await (await import("./admin/draft-session")).readPreviewPublishedRecords()
           : [];
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted && read === contentRead)
           setData((current) => ({
             ...current,
+            contentUnavailable: false,
             records: [
               ...payload.records.filter(
                 (row: ContentRecord) =>
@@ -51,21 +62,24 @@ export function SiteDataProvider({
             ],
           }));
       } catch {
-        /* Keep the existing snapshot on network errors. */
+        if (!controller.signal.aborted && read === contentRead)
+          setData((current) => ({ ...current, contentUnavailable: true }));
       }
     };
     const loadNews = async () => {
+      const read = ++newsRead;
       try {
         const response = await fetch("/api/news", { cache: "no-store", signal: controller.signal });
-        if (!response.ok) return;
+        if (!response.ok) throw new Error("News unavailable");
         const payload = await response.json();
-        if (!Array.isArray(payload.posts)) return;
+        if (!Array.isArray(payload.posts)) throw new Error("Invalid news response");
         const saved = payload.preview
           ? previewNews(await (await import("./admin/draft-session")).readPreviewPublishedRecords())
           : [];
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted && read === newsRead)
           setData((current) => ({
             ...current,
+            newsUnavailable: false,
             news: [
               ...saved,
               ...payload.posts.filter(
@@ -74,7 +88,8 @@ export function SiteDataProvider({
             ],
           }));
       } catch {
-        /* Keep the existing snapshot on network errors. */
+        if (!controller.signal.aborted && read === newsRead)
+          setData((current) => ({ ...current, newsUnavailable: true }));
       }
     };
     void loadContent();
@@ -89,7 +104,13 @@ export function SiteDataProvider({
       window.removeEventListener("amaterasu-preview-content", refreshPreview);
     };
   }, [pathname]);
-  return <SiteDataContext.Provider value={data}>{children}</SiteDataContext.Provider>;
+  return (
+    <SiteDataContext.Provider
+      value={{ ...data, retry: () => window.dispatchEvent(new Event("amaterasu-preview-content")) }}
+    >
+      {children}
+    </SiteDataContext.Provider>
+  );
 }
 
 export function useSiteData() {

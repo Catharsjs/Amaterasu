@@ -8,6 +8,8 @@ import { useLanguage } from "../use-language";
 import { chronologicalEvents } from "./timeline-model";
 import { PageMasthead } from "../page-masthead";
 import "./timeline.css";
+import { useSiteData } from "../site-data";
+import { ContentUnavailable } from "../content-unavailable";
 
 const copy = {
   uk: {
@@ -26,6 +28,7 @@ export default function EventsPage() {
   const { lang } = useLanguage();
   const t = copy[lang];
   const content = useContent();
+  const { contentUnavailable, retry } = useSiteData();
   const { entries } = chronologicalEvents(content);
   const total = entries.reduce((count, entry) => count + entry.records.length, 0);
   // Anchor alternation at the oldest event, so new events extend the track upward.
@@ -40,11 +43,15 @@ export default function EventsPage() {
           intro={t.intro}
         />
         <div className="event-calendar-content">
-          {!total && (
-            <section className="content-empty event-calendar-empty">
-              <Image src="/assets/amaterasu-logo-vector.svg" alt="" width={44} height={44} />
-              <h2>{t.empty}</h2>
-            </section>
+          {!total && contentUnavailable ? (
+            <ContentUnavailable en={lang === "en"} onRetry={retry} />
+          ) : (
+            !total && (
+              <section className="content-empty event-calendar-empty">
+                <Image src="/assets/amaterasu-logo-vector.svg" alt="" width={44} height={44} />
+                <h2>{t.empty}</h2>
+              </section>
+            )
           )}
           <div className="event-calendar-track">
             <ol className="event-calendar-timeline">

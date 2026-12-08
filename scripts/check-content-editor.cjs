@@ -5573,13 +5573,19 @@ assert.equal(
     const transferred = [],
       closed = [],
       leftTeams = [],
-      deletedTeamIds = [];
+      deletedTeamIds = [],
+      removedMemberIds = [];
+    let removalAllowed = false;
     const existingEditor = TeamEditor({
       data: { viewer: roster[0], teams: [readyTeam] },
       team: readyTeam,
       en: true,
       busy: false,
       onSave: async () => true,
+      onRemoveMember: async (memberId, teamId) => {
+        removedMemberIds.push([memberId, teamId]);
+        return removalAllowed;
+      },
       onLeave: async (teamId) => {
         leftTeams.push(teamId);
         return true;
@@ -5602,6 +5608,16 @@ assert.equal(
     assert.equal(all(lineupSections[0], (node) => node.type === TeamRosterRow).length, 5);
     assert.equal(all(lineupSections[1], (node) => node.type === TeamRosterRow).length, 2);
     const memberRows = all(existingEditor, (node) => node.type === TeamRosterRow);
+    const beforeRemoval = state[3][1];
+    await memberRows[2].props.onRemove();
+    assert.equal(state[3][1], beforeRemoval, "Failed removal keeps the player in the editor");
+    removalAllowed = true;
+    await memberRows[2].props.onRemove();
+    assert.equal(state[3][1], "", "Confirmed removal clears the slot only after persistence");
+    assert.deepEqual(removedMemberIds, [
+      [3, 9],
+      [3, 9],
+    ]);
     assert.equal(memberRows[1].props.status, "accepted");
     assert.equal(typeof memberRows[1].props.onTransfer, "function");
     await memberRows[1].props.onTransfer();
@@ -5642,13 +5658,15 @@ assert.equal(
 
     const { TeamSummaryCard } = load("app/profile/team-summary-card.tsx");
     const opened = [],
-      deleted = [];
+      deleted = [],
+      left = [];
     const summary = TeamSummaryCard({
       team: readyTeam,
       en: true,
       busy: false,
       onOpen: () => opened.push(true),
       onDelete: () => deleted.push(true),
+      onLeave: () => left.push(true),
     });
     assert.ok(text(summary).includes("Full roster"));
     all(summary, (node) => node.props.className === "profile-team-summary-edit")[0].props.onClick();
@@ -5663,13 +5681,18 @@ assert.equal(
       en: true,
       busy: false,
       onOpen() {},
-      onDelete() {},
+      onDelete: () => deleted.push(true),
+      onLeave: () => left.push(true),
     });
     assert.ok(text(memberSummary).includes("Forming a team"));
-    assert.equal(
-      all(memberSummary, (node) => node.props.className === "profile-team-summary-delete").length,
-      0,
-    );
+    const leaveButton = all(
+      memberSummary,
+      (node) => node.props.className === "profile-team-summary-delete",
+    )[0];
+    assert.equal(text(leaveButton), "Leave");
+    leaveButton.props.onClick();
+    assert.equal(left.length, 1, "A member can leave from the summary card");
+    assert.equal(deleted.length, 1, "Leaving must not call the captain's delete action");
     const listData = {
       viewer: roster[0],
       teams: Array.from({ length: 4 }, (_, index) => ({ ...readyTeam, id: 9 + index })),

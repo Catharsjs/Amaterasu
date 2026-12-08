@@ -136,7 +136,7 @@ export default function MembersClient({
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [preview, query, sort, page, pageSize, refresh]);
+  }, [preview, query, sort, page, pageSize, refresh, snapshot]);
   async function changeRole(member: MemberRow, next: StoredRole) {
     if (
       role !== "owner" ||

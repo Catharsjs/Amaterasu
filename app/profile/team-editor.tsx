@@ -16,6 +16,7 @@ export function TeamEditor({
   onSave,
   onInvite,
   onTransfer,
+  onRemoveMember,
   onCancel,
   onLeave,
   onDelete,
@@ -29,6 +30,7 @@ export function TeamEditor({
   en: boolean;
   busy: boolean;
   onTransfer?: (memberId: number, teamId?: number) => Promise<boolean>;
+  onRemoveMember?: (memberId: number, teamId: number) => Promise<boolean>;
   onInvite?: (body: Record<string, unknown>) => Promise<InviteResult>;
   onSave: (body: Record<string, unknown>) => Promise<boolean>;
   onCancel: () => void;
@@ -163,12 +165,16 @@ export function TeamEditor({
                         ? 'Kick this player from the team? Click "Confirm" if you are sure you want to do this.'
                         : "Вигнати гравця з команди? Натисніть «Підтвердити», якщо впевнені що хочете це зробити."
                       : en
-                        ? "Remove this invitation? Save the team to apply."
-                        : "\u0421\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438 \u0437\u0430\u043f\u0440\u043e\u0448\u0435\u043d\u043d\u044f? \u0417\u0431\u0435\u0440\u0435\u0436\u0456\u0442\u044c \u043a\u043e\u043c\u0430\u043d\u0434\u0443, \u0449\u043e\u0431 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u0432\u0430\u0442\u0438 \u0437\u043c\u0456\u043d\u0443.",
+                        ? "Remove this invitation?"
+                        : "Скасувати запрошення?",
                     { en },
                   )
-                )
+                ) {
+                  if (member && draftId) {
+                    if (!onRemoveMember || !(await onRemoveMember(member.id, draftId))) return;
+                  }
                   setEmails((rows) => rows.map((value, i) => (i === index ? "" : value)));
+                }
               }
             : undefined
         }

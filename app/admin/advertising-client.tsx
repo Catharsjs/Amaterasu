@@ -111,7 +111,7 @@ export default function AdvertisingClient({
         if (error.name !== "AbortError") setNotice(error.message);
       });
     return () => controller.abort();
-  }, [preview]);
+  }, [preview, setRecords]);
   const saved = preview ? workspace.savedRecords || [] : [];
   const available = [
     ...records.filter((row) => !saved.some((item) => item.id === row.id && item.kind === row.kind)),

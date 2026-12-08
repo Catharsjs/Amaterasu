@@ -18,6 +18,7 @@ import {
   invitationBudget,
   invalidatePending,
   lockReplacementEvent,
+  lockedNoShows,
 } from "./team-management-server";
 import { lockEvent, snapshotEvent, type Tx } from "./registration-transaction";
 import { eventConsent } from "./event-consent";
@@ -28,6 +29,24 @@ async function refreshRoster(db: Tx, id: number) {
     .update(playerTeams)
     .set({ roster: rows.map((row) => row.member.player), updatedAt: new Date() })
     .where(eq(playerTeams.id, id));
+}
+export async function removeTeamMember(user: AuthUser, teamId: number, memberId: number) {
+  return getDb().transaction(async (db) => {
+    await accountUser(db, user);
+    const team = await ownedTeam(db, user, teamId);
+    const target = (await rosterRows(db, teamId)).find((row) => row.member.id === memberId);
+    if (!target || target.member.userId === team.captainId) throw new RegistrationError("invalid");
+    if (
+      (await lockedNoShows(db, teamId)).some(
+        (row) => row.playerSnapshot.email === target.member.email,
+      )
+    )
+      throw new RegistrationError("rosterLocked", 409);
+    await invalidatePending(db, teamId);
+    await db.delete(teamMembers).where(eq(teamMembers.id, memberId));
+    await refreshRoster(db, teamId);
+    return { ok: true };
+  });
 }
 // Reinsert both rows in one transaction to respect immediate unique slot constraints.
 async function swapTeamSlots(

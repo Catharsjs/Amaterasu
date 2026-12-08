@@ -15,6 +15,7 @@ export function RequestCard({
   busy,
   status,
   onAction,
+  error = "",
 }: {
   request: Request;
   data: ProfileTeamData;
@@ -22,6 +23,7 @@ export function RequestCard({
   busy: boolean;
   status: string;
   onAction: (body: Record<string, unknown>) => Promise<boolean>;
+  error?: string;
 }) {
   const [confirming, setConfirming] = useState(false);
   const pending = request.open && request.status === "pending";
@@ -96,6 +98,7 @@ export function RequestCard({
           request={request}
           en={en}
           busy={busy}
+          error={error}
           onClose={() => setConfirming(false)}
           onAccept={() =>
             onAction({
@@ -120,6 +123,7 @@ function RequestConsentDialog({
   onClose,
   onAccept,
   onDecline,
+  error,
 }: {
   request: Request;
   en: boolean;
@@ -127,6 +131,7 @@ function RequestConsentDialog({
   onClose: () => void;
   onAccept: () => Promise<boolean>;
   onDecline: () => Promise<boolean>;
+  error: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null),
     sending = useRef(false),
@@ -205,9 +210,10 @@ function RequestConsentDialog({
       )}
       {failed && (
         <p role="alert">
-          {en
-            ? "Could not complete the action. Close this window to view the details."
-            : "Не вдалося виконати дію. Закрийте вікно, щоб переглянути подробиці."}
+          {error ||
+            (en
+              ? "Could not complete the action. Please try again."
+              : "Не вдалося виконати дію. Спробуйте ще раз.")}
         </p>
       )}
       <div className="confirmation-actions">

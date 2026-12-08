@@ -111,7 +111,13 @@ export default function PartnersPage() {
             <p className="kicker">{t.label}</p>
             <div className="collab-lockup" aria-label="Amaterasu and future partner">
               <div className="collab-brand">
-                <img src="/assets/amaterasu-logo-vector.svg" alt={t.logoAlt} />
+                <Image
+                  src="/assets/amaterasu-logo-vector.svg"
+                  alt={t.logoAlt}
+                  width={150}
+                  height={150}
+                  unoptimized
+                />
                 <BrandWordmark />
               </div>
               <strong>×</strong>
