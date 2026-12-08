@@ -211,7 +211,7 @@
   max-width: none;
   min-height: 36px;
   box-sizing: border-box;
-  text-align: left;
+  text-align: center;
 }
 .cms .cms-members-workspace .cms-member-role > select {
   padding-inline: 10px;
@@ -221,7 +221,7 @@
 .cms .cms-members-workspace .cms-member-role > span {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: center;
 }
 .cms .cms-logs-workspace .cms-audit-row strong {
   font-size: 16px;
