@@ -150,8 +150,8 @@ export function TeamRosterRow({
               if (
                 await confirmAction(
                   en
-                    ? "Make this player captain? You will lose captain permissions."
-                    : "Зробити цього гравця капітаном? Ви втратите права капітана.",
+                    ? 'Make this player captain? Click "Confirm" if you are sure you want to do this.'
+                    : 'Зробити цього гравця капітаном? Натисніть "Підтвердити", якщо певні що хочете це зробити.',
                   { en },
                 )
               )

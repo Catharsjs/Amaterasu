@@ -1,0 +1,103 @@
+.profile-team-panel .team-panel-heading h2 {
+  font-family: var(--display);
+  font-size: clamp(18px, 2vw, 22px);
+  font-weight: 900;
+  text-transform: uppercase;
+}
+.profile-request-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 160px;
+  align-items: center;
+  gap: 18px;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  background: #100909;
+  padding-right: 16px;
+  min-height: 140px;
+}
+.profile-request-logo {
+  position: relative;
+  width: auto;
+  aspect-ratio: 1;
+  min-height: 140px;
+  align-self: stretch;
+  background: #120909;
+  display: grid;
+  place-items: center;
+  color: var(--red);
+}
+.profile-request-logo img {
+  object-fit: contain;
+}
+.profile-request-copy {
+  min-width: 0;
+  padding-block: 16px;
+  overflow-wrap: anywhere;
+}
+.profile-request-copy h3 {
+  margin: 0 0 7px;
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 900;
+}
+.profile-request-copy p,
+.profile-request-copy small {
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.profile-request-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 14px;
+}
+.profile-request-actions > button {
+  width: 100%;
+  justify-content: center;
+  min-height: 40px;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 11px;
+}
+.profile-request-actions > .text-btn {
+  border: 1px solid var(--line);
+}
+.request-consent-dialog .event-rules-consent {
+  margin-top: 20px;
+}
+.request-consent-dialog .event-participation-block {
+  margin-top: 0;
+  padding: 16px;
+}
+.request-consent-dialog details {
+  margin-top: 16px;
+}
+.request-consent-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  background: transparent;
+  color: var(--white);
+  font-size: 24px;
+}
+@media (max-width: 600px) {
+  .profile-request-card {
+    grid-template-columns: 85px minmax(0, 1fr);
+    gap: 12px;
+    padding-right: 12px;
+  }
+  .profile-request-logo {
+    grid-row: span 2;
+    min-height: 85px;
+    aspect-ratio: auto;
+  }
+  .profile-request-copy {
+    padding-bottom: 0;
+  }
+  .profile-request-actions {
+    grid-column: 2;
+    padding-top: 0;
+  }
+}

@@ -5847,32 +5847,66 @@ assert.equal(
       cursor = 0;
       return TeamPanels({ tab: "requests", en: false, onPending() {} });
     };
-    let requestTree = renderRequests();
+    const requestTree = renderRequests();
+    const { RequestCard } = load("app/profile/request-card.tsx");
+    const requestProps = all(requestTree, (node) => node.type === RequestCard)[0].props;
+    state = [];
+    cursor = 0;
+    let card = RequestCard({ ...requestProps, en: true });
     assert.equal(
-      all(requestTree, (node) => node.type === "button" && text(node) === "Прийняти")[0].props
-        .disabled,
-      true,
+      all(card, (node) => node.type === "input").length,
+      0,
+      "Consent is not shown inline",
     );
-    const { TournamentConsent } = load("app/profile/tournament-consent.tsx");
-    const eventConsent = all(requestTree, (node) => node.type === TournamentConsent)[0];
-    eventConsent.props.onAccepted(true);
-    requestTree = renderRequests();
+    const acceptRequest = all(card, (node) => node.type === "button" && text(node) === "Accept")[0];
+    assert.equal(
+      acceptRequest.props.disabled,
+      false,
+      "Accept opens the consent dialog before checking consent",
+    );
+    acceptRequest.props.onClick();
+    cursor = 0;
+    card = RequestCard({ ...requestProps, en: true });
     assert.equal(
       all(
-        requestTree,
-        (node) =>
-          node.type === "button" &&
-          text(node) === "\u041f\u0440\u0438\u0439\u043d\u044f\u0442\u0438",
-      )[0].props.disabled,
-      true,
-      "Lock consent is separately required",
+        card,
+        (node) => typeof node.type === "function" && node.type.name === "RequestConsentDialog",
+      ).length,
+      1,
     );
-    eventConsent.props.onLocked(true);
-    requestTree = renderRequests();
+    state = [];
+    cursor = 0;
+    const blockedCard = RequestCard({
+      ...requestProps,
+      request: { ...invitation, canAccept: false, blockedTeam: "Other team" },
+      en: true,
+    });
     assert.equal(
-      all(requestTree, (node) => node.type === "button" && text(node) === "Прийняти")[0].props
+      all(blockedCard, (node) => node.type === "button" && text(node) === "Accept")[0].props
         .disabled,
-      false,
+      true,
+    );
+    assert.ok(text(blockedCard).includes("Other team"));
+    const { TournamentConsent } = load("app/profile/tournament-consent.tsx");
+    const proof = [];
+    const consentTree = TournamentConsent({
+      rules: invitation.rules,
+      en: true,
+      accepted: false,
+      locked: false,
+      onAccepted: (value) => proof.push(["rules", value]),
+      onLocked: (value) => proof.push(["lock", value]),
+    });
+    all(consentTree, (node) => node.type === "input")[0].props.onChange({
+      target: { checked: true },
+    });
+    assert.deepEqual(
+      proof,
+      [
+        ["rules", true],
+        ["lock", true],
+      ],
+      "The regulations checkbox includes the team commitment",
     );
     state = [];
     const renderPreviewTeams = () => {

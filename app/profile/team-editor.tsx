@@ -160,8 +160,8 @@ export function TeamEditor({
                   await confirmAction(
                     joined
                       ? en
-                        ? 'Kick this player from the team? Click "Save" to apply the change.'
-                        : "\u0412\u0438\u0433\u043d\u0430\u0442\u0438 \u0433\u0440\u0430\u0432\u0446\u044f \u0437 \u043a\u043e\u043c\u0430\u043d\u0434\u0438? \u041d\u0430\u0442\u0438\u0441\u043d\u0456\u0442\u044c \u00ab\u0417\u0431\u0435\u0440\u0435\u0433\u0442\u0438\u00bb, \u0449\u043e\u0431 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u0432\u0430\u0442\u0438 \u0437\u043c\u0456\u043d\u0443."
+                        ? 'Kick this player from the team? Click "Confirm" if you are sure you want to do this.'
+                        : "Вигнати гравця з команди? Натисніть «Підтвердити», якщо впевнені що хочете це зробити."
                       : en
                         ? "Remove this invitation? Save the team to apply."
                         : "\u0421\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438 \u0437\u0430\u043f\u0440\u043e\u0448\u0435\u043d\u043d\u044f? \u0417\u0431\u0435\u0440\u0435\u0436\u0456\u0442\u044c \u043a\u043e\u043c\u0430\u043d\u0434\u0443, \u0449\u043e\u0431 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u0432\u0430\u0442\u0438 \u0437\u043c\u0456\u043d\u0443.",

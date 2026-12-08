@@ -88,15 +88,25 @@ export async function profileTeams(user: AuthUser) {
     .from(siteContent)
     .where(and(eq(siteContent.kind, "events"), eq(siteContent.visible, true)));
   const pendingMemberships = await db
-    .select({ member: teamMembers, team: playerTeams })
+    .select({
+      member: teamMembers,
+      team: playerTeams,
+      sender: { firstName: users.firstName, nickname: users.nickname, lastName: users.lastName },
+    })
     .from(teamMembers)
     .innerJoin(playerTeams, eq(playerTeams.id, teamMembers.teamId))
+    .leftJoin(users, eq(users.id, playerTeams.captainId))
     .where(and(eq(teamMembers.email, user.email.toLowerCase()), eq(teamMembers.status, "pending")))
     .limit(100);
   const eventRequests = await db
-    .select({ request: eventInvitations, team: eventTeams })
+    .select({
+      request: eventInvitations,
+      team: eventTeams,
+      sender: { firstName: users.firstName, nickname: users.nickname, lastName: users.lastName },
+    })
     .from(eventInvitations)
     .innerJoin(eventTeams, eq(eventTeams.id, eventInvitations.teamId))
+    .leftJoin(users, eq(users.id, eventTeams.captainId))
     .where(
       and(
         eq(eventInvitations.userId, user.id),
@@ -255,7 +265,12 @@ export async function profileTeams(user: AuthUser) {
       };
     }),
     requests: [
-      ...pendingMemberships.map(({ member, team }) => ({
+      ...pendingMemberships.map(({ member, team, sender }) => ({
+        senderName: sender
+          ? [sender.firstName, sender.nickname ? `«${sender.nickname}»` : "", sender.lastName]
+              .filter(Boolean)
+              .join(" ")
+          : "",
         id: member.id,
         kind: "team" as const,
         teamName: team.name,
@@ -274,7 +289,12 @@ export async function profileTeams(user: AuthUser) {
         .filter(
           ({ request, team }) => request.userId !== team.captainId || request.status === "pending",
         )
-        .map(({ request, team }) => ({
+        .map(({ request, team, sender }) => ({
+          senderName: sender
+            ? [sender.firstName, sender.nickname ? `«${sender.nickname}»` : "", sender.lastName]
+                .filter(Boolean)
+                .join(" ")
+            : "",
           id: request.id,
           kind: "event" as const,
           teamName: team.name,

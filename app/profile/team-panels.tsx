@@ -1,6 +1,5 @@
 ﻿"use client";
 import { confirmAction } from "../confirmation";
-import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { profileTeams } from "../lib/events/profile-teams";
@@ -11,7 +10,7 @@ import { TeamEditor } from "./team-editor";
 import { ProfileEmptyState } from "./profile-empty-state";
 import { teamDraftInput } from "../lib/events/team-registration-model";
 import { playerFromProfile, pendingPlayer } from "../lib/events/player-profile";
-import { TournamentConsent } from "./tournament-consent";
+import { RequestCard } from "./request-card";
 import { TeamPlayerCards } from "../events/team-selector";
 import "../events/event-detail.css";
 export type ProfileTeamData = Awaited<ReturnType<typeof profileTeams>>;
@@ -48,9 +47,7 @@ export function TeamPanels({
   const [busy, setBusy] = useState(false);
   const [editor, setEditor] = useState<number | "new" | null>(null);
   useImperativeHandle(ref, () => ({ closeEditor: () => setEditor(null) }), []);
-  const [consents, setConsents] = useState<Record<string, boolean>>({});
   const [refresh, setRefresh] = useState(0);
-  const [lockedConsents, setLockedConsents] = useState<Record<string, boolean>>({});
   const lastResult = useRef<{ id?: number; retryAt?: number; code?: string; error?: string }>({});
   const operation = useRef(false);
   const localImages = useRef(new Set<string>());
@@ -415,138 +412,15 @@ export function TeamPanels({
             ? data.requests.map((request) => {
                 const key = `${request.kind}-${request.id}-${request.rules.rulesHash}`;
                 return (
-                  <article className="profile-team-card" key={key}>
-                    <header>
-                      {request.logoUrl && (
-                        <Image src={request.logoUrl} alt="" width={56} height={56} unoptimized />
-                      )}
-                      <div>
-                        <h3>{request.teamName}</h3>
-                        <p>
-                          {request.kind === "team"
-                            ? en
-                              ? "Team invitation"
-                              : "Запрошення в команду"
-                            : `${en ? "Tournament" : "Турнір"}: ${request.eventName}`}
-                        </p>
-                      </div>
-                    </header>
-                    <p>
-                      {request.player.firstName} «{request.player.nickname}»{" "}
-                      {request.player.lastName} ·{" "}
-                      {request.reserve
-                        ? en
-                          ? "Reserve"
-                          : "Запасний"
-                        : en
-                          ? "Starter"
-                          : "Основний"}
-                    </p>
-                    <p>{label(request.status)}</p>
-                    {request.open && request.status === "pending" && (
-                      <>
-                        {request.kind === "event" ? (
-                          <TournamentConsent
-                            rules={request.rules}
-                            en={en}
-                            accepted={!!consents[key]}
-                            locked={!!lockedConsents[key]}
-                            disabled={busy || !request.canAccept}
-                            onAccepted={(value) =>
-                              setConsents((rows) => ({ ...rows, [key]: value }))
-                            }
-                            onLocked={(value) =>
-                              setLockedConsents((rows) => ({ ...rows, [key]: value }))
-                            }
-                          />
-                        ) : (
-                          <label className="event-rules-consent">
-                            <input
-                              type="checkbox"
-                              checked={!!consents[key]}
-                              onChange={(event) => {
-                                const checked = event.currentTarget.checked;
-                                setConsents((rows) => ({ ...rows, [key]: checked }));
-                              }}
-                            />
-                            <span>
-                              {en
-                                ? "I confirm my profile details and agree to join."
-                                : "Підтверджую дані свого профілю та погоджуюся приєднатися."}
-                            </span>
-                          </label>
-                        )}
-                        {request.kind === "team" && data.membershipCount >= 4 && (
-                          <p role="note">
-                            {en
-                              ? "You already belong to 4 teams. Leave one before accepting an invitation."
-                              : "Ви вже перебуваєте в 4 командах. Покиньте одну з них, щоб прийняти запрошення."}
-                          </p>
-                        )}
-                        {request.blockedTeam && (
-                          <p role="note">
-                            {en
-                              ? "You already confirmed participation with another team"
-                              : "Не можна прийняти: ви вже підтвердили участь у складі іншої команди"}
-                            : {request.blockedTeam}.
-                          </p>
-                        )}
-                        {!data.viewer.emailVerified && (
-                          <p role="note">
-                            {en
-                              ? "To participate in events, verify your email address."
-                              : "Для того, щоб приймати участь в подіях, необхідно підтвердити електронну пошту"}
-                          </p>
-                        )}
-                        {request.kind === "event" &&
-                          !request.canAccept &&
-                          !request.blockedTeam &&
-                          data.viewer.emailVerified && (
-                            <p role="note">
-                              {en
-                                ? "Requirements changed. Ask the captain to send a new invitation."
-                                : "Умови змінилися. Попросіть капітана надіслати нове запрошення."}
-                            </p>
-                          )}
-                        <div className="team-card-actions">
-                          <button
-                            type="button"
-                            className="text-btn"
-                            disabled={busy}
-                            onClick={() =>
-                              void act({
-                                id: request.id,
-                                action: request.kind === "team" ? "team-decline" : "decline",
-                              })
-                            }
-                          >
-                            {en ? "Decline" : "Відхилити"}
-                          </button>
-                          <button
-                            type="button"
-                            className="primary-btn"
-                            disabled={
-                              busy ||
-                              !consents[key] ||
-                              !request.canAccept ||
-                              (request.kind === "event" && !lockedConsents[key])
-                            }
-                            onClick={() =>
-                              void act({
-                                id: request.id,
-                                action: request.kind === "team" ? "team-accept" : "accept",
-                                acceptedRules: consents[key],
-                                lockedConsent: lockedConsents[key],
-                                rulesHash: request.rules.rulesHash,
-                              })
-                            }
-                          >
-                            {en ? "Accept" : "Прийняти"}
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </article>
+                  <RequestCard
+                    key={key}
+                    request={request}
+                    data={data}
+                    en={en}
+                    busy={busy}
+                    status={label(request.status)}
+                    onAction={act}
+                  />
                 );
               })
             : null)}
