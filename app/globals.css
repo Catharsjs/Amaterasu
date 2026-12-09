@@ -5100,8 +5100,9 @@ footer#footer > p {
   min-width: 0;
 }
 .profile-details-form .profile-details-panel {
-  height: var(--profile-view-height, auto);
-  overflow-y: auto;
+  min-height: var(--profile-view-height, 0px);
+  height: auto;
+  overflow: visible;
   padding: 24px;
   border: 1px solid var(--line);
   background: #100909;
