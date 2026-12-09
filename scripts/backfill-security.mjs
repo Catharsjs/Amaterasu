@@ -13,7 +13,9 @@ export async function backfillSecurity(tx, secret) {
       const key = scryptSync(hash, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
       return `legacy-scrypt$${salt.toString("hex")}$${key.toString("hex")}`;
     });
-    await tx`update users set mfa_recovery_hashes=${tx.json(hashes)} where id=${account.id}`;
+    // Drizzle replaces this client's JSON/date serializers with identity functions.
+    // Bind JSON as text so both native and Drizzle-configured clients store an array.
+    await tx`update users set mfa_recovery_hashes=${JSON.stringify(hashes)}::text::jsonb where id=${account.id}`;
   }
   const rows =
     await tx`select c.event_key, c.team_key, u.email, s.data, s.visible from event_commitments c join users u on u.id=c.user_id left join site_content s on s.id=c.event_key`;
@@ -29,6 +31,6 @@ export async function backfillSecurity(tx, secret) {
       row.visible && (registrationOpen(row.data) || replacementOpen(row.data))
         ? new Date("9999-12-31T00:00:00Z")
         : new Date(Math.max(Date.now(), ...dates) + 30 * 86400000);
-    await tx`insert into event_identity_commitments(event_key,subject,team_key,expires_at) values (${row.event_key},${subject},${row.team_key},${expires}) on conflict (event_key,subject) do nothing`;
+    await tx`insert into event_identity_commitments(event_key,subject,team_key,expires_at) values (${row.event_key},${subject},${row.team_key},${expires.toISOString()}) on conflict (event_key,subject) do nothing`;
   }
 }

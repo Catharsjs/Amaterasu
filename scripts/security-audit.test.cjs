@@ -505,16 +505,84 @@ test("Local security audit: real modules + ephemeral SQL; no application databas
           mfaRecoveryHashes: [digest],
         })
         .returning();
-      const tagged = async (strings, ...values) =>
-        (
-          await client.query(
-            strings.reduce((out, part, n) => out + (n ? `$${n}` : "") + part, ""),
-            values,
-          )
-        ).rows;
-      tagged.json = (value) => JSON.stringify(value);
+      await database.insert(schema.eventCommitments).values({
+        eventKey: 9988,
+        userId: legacyUser.id,
+        teamKey: 7788,
+        teamName: "Synthetic migration team",
+        rulesHash: "synthetic",
+      });
+      const postgres = (await import("postgres")).default;
+      const { drizzle: postgresDrizzle } = await import("drizzle-orm/postgres-js");
+      const { pathToFileURL } = require("node:url");
+      const { stringify } = await import(
+        pathToFileURL(path.resolve("node_modules/postgres/src/types.js")).href
+      );
       const { backfillSecurity } = await import("./backfill-security.mjs");
-      await backfillSecurity(tagged, env.EVENT_COMMITMENT_KEY);
+      let previousHashes;
+      // Compile and serialize through the actual installed driver, without opening
+      // a socket. PGlite executes the resulting SQL against synthetic records.
+      // The first run matches migrate.mjs: Drizzle has mutated the client options.
+      for (const withDrizzle of [true, false]) {
+        const driver = postgres({ max: 1, no_subscribe: true, fetch_types: false });
+        if (withDrizzle) postgresDrizzle(driver);
+        const tagged = async (strings, ...values) => {
+          const query = driver(strings, ...values);
+          const parameters = [],
+            types = [];
+          const statement = stringify(
+            query,
+            strings[0],
+            values[0],
+            parameters,
+            types,
+            driver.options,
+          );
+          const bound = parameters.map((value, index) => {
+            const type = types[index] || (typeof value === "number" ? 23 : 25);
+            const serialized =
+              type in driver.options.serializers
+                ? driver.options.serializers[type](value)
+                : String(value);
+            // postgres-js Bind requires strings/Buffers; identity JSON/Date
+            // serializers must never receive arrays or Date instances here.
+            Buffer.byteLength(serialized);
+            return serialized;
+          });
+          return (await client.query(statement, bound)).rows;
+        };
+        tagged.json = driver.json;
+        try {
+          await backfillSecurity(tagged, env.EVENT_COMMITMENT_KEY);
+          const [current] = await database
+            .select()
+            .from(schema.users)
+            .where(eq(schema.users.id, legacyUser.id));
+          assert.ok(
+            Array.isArray(current.mfaRecoveryHashes),
+            "JSON must remain an array, not a JSON string",
+          );
+          if (previousHashes)
+            assert.deepEqual(
+              current.mfaRecoveryHashes,
+              previousHashes,
+              "Retry must preserve already migrated hashes",
+            );
+          previousHashes = current.mfaRecoveryHashes;
+        } finally {
+          await driver.end();
+        }
+      }
+      const retained = await database
+        .select()
+        .from(schema.eventIdentityCommitments)
+        .where(eq(schema.eventIdentityCommitments.eventKey, 9988));
+      assert.equal(retained.length, 1, "Commitment backfill must be retry-safe");
+      assert.equal(retained[0].teamKey, 7788);
+      assert.ok(
+        Number.isFinite(retained[0].expiresAt.getTime()),
+        "Timestamp must survive real driver serialization",
+      );
       const [updated] = await database
         .select()
         .from(schema.users)
@@ -623,19 +691,17 @@ test("Local security audit: real modules + ephemeral SQL; no application databas
       },
     );
     await t.test("AUD-011: bounded keyset pages preserve complete team rosters", async () => {
-      await database
-        .insert(schema.eventRegistrations)
-        .values(
-          Array.from({ length: 105 }, (_, n) => ({
-            eventKey: 7654,
-            mode: "solo",
-            game: "synthetic",
-            externalId: `player-${n}`,
-            playerSnapshot: {},
-            eventSnapshot: {},
-            rulesHash: "synthetic",
-          })),
-        );
+      await database.insert(schema.eventRegistrations).values(
+        Array.from({ length: 105 }, (_, n) => ({
+          eventKey: 7654,
+          mode: "solo",
+          game: "synthetic",
+          externalId: `player-${n}`,
+          playerSnapshot: {},
+          eventSnapshot: {},
+          rulesHash: "synthetic",
+        })),
+      );
       const teams = await database
         .insert(schema.eventTeams)
         .values(
@@ -647,22 +713,20 @@ test("Local security audit: real modules + ephemeral SQL; no application databas
           })),
         )
         .returning();
-      await database
-        .insert(schema.eventRegistrations)
-        .values(
-          teams.flatMap((team) =>
-            Array.from({ length: 7 }, (_, n) => ({
-              eventKey: 7654,
-              mode: "team",
-              teamId: team.id,
-              game: "synthetic",
-              externalId: `team-${team.id}-${n}`,
-              playerSnapshot: {},
-              eventSnapshot: {},
-              rulesHash: "synthetic",
-            })),
-          ),
-        );
+      await database.insert(schema.eventRegistrations).values(
+        teams.flatMap((team) =>
+          Array.from({ length: 7 }, (_, n) => ({
+            eventKey: 7654,
+            mode: "team",
+            teamId: team.id,
+            game: "synthetic",
+            externalId: `team-${team.id}-${n}`,
+            playerSnapshot: {},
+            eventSnapshot: {},
+            rulesHash: "synthetic",
+          })),
+        ),
+      );
       const { eventRegistrationRows } = load("app/lib/events/registration-server.ts");
       const first = await eventRegistrationRows(7654),
         second = await eventRegistrationRows(7654, first.nextCursor);
@@ -698,19 +762,17 @@ test("Local security audit: real modules + ephemeral SQL; no application databas
           .insert(schema.users)
           .values({ email: "erasure@example.test", displayName: "Erase", passwordHash })
           .returning();
-        await database
-          .insert(schema.adminAuditLogs)
-          .values({
-            actorId: eraseUser.id,
-            actorName: "Erase",
-            actorEmail: eraseUser.email,
-            actorRole: "admin",
-            action: "update",
-            targetKind: "users",
-            targetId: eraseUser.id,
-            targetName: eraseUser.email,
-            details: { email: eraseUser.email },
-          });
+        await database.insert(schema.adminAuditLogs).values({
+          actorId: eraseUser.id,
+          actorName: "Erase",
+          actorEmail: eraseUser.email,
+          actorRole: "admin",
+          action: "update",
+          targetKind: "users",
+          targetId: eraseUser.id,
+          targetName: eraseUser.email,
+          details: { email: eraseUser.email },
+        });
         await client.exec("SET ROLE audit_runtime");
         try {
           await client.exec(
