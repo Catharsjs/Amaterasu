@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { getDb } from "../../../db";
 import { adminAuditLogs } from "../../../db/schema";
 import { effectiveRole } from "../access";
@@ -28,4 +29,18 @@ export async function writeAudit(
     actorEmail: actor.email,
     actorRole: effectiveRole(actor.email, actor.role),
   });
+  const subject = createHmac("sha256", process.env.AUTH_SECRET || "unconfigured")
+    .update(String(actor.id))
+    .digest("hex");
+  console.info(
+    JSON.stringify({
+      type: "admin_audit",
+      subject,
+      action: entry.action,
+      targetKind: entry.targetKind.slice(0, 80),
+      targetId: entry.targetId,
+      phase: "transaction_written",
+      at: new Date().toISOString(),
+    }),
+  );
 }

@@ -1,37 +1,62 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
-import { limitApiRequest } from "./app/lib/auth-request";
+import { getCurrentUser, SESSION_COOKIE } from "./app/lib/auth";
+import { consume, limitApiRequest } from "./app/lib/auth-request";
 import { isLocalContentPreview } from "./app/lib/local-content-preview";
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  const nonce = randomBytes(24).toString("base64");
+  const development = process.env.NODE_ENV === "development";
+  const policy = `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`;
   if (
     path.startsWith("/api/") &&
     !path.startsWith("/api/auth/") &&
     path !== "/api/security" &&
-    !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
+    path !== "/api/health" &&
+    request.method !== "OPTIONS" &&
     !isLocalContentPreview(request)
   ) {
-    const action =
-      path.includes("/media") || path.endsWith("/avatar")
+    const reading = ["GET", "HEAD"].includes(request.method);
+    const action = reading
+      ? "read"
+      : path.includes("/media") || path.endsWith("/avatar")
         ? "upload"
         : path.startsWith("/api/games/")
           ? "integration"
           : path === "/api/analytics"
             ? "analytics"
             : "api";
-    const blocked = await limitApiRequest(request, action);
-    if (blocked) return blocked;
+    let blocked = await limitApiRequest(request, action);
+    if (
+      !blocked &&
+      reading &&
+      (path.startsWith("/api/admin/") || path.startsWith("/api/profile"))
+    ) {
+      try {
+        const user = await getCurrentUser({
+          allowPendingMfa: true,
+          token: request.cookies.get(SESSION_COOKIE)?.value || "",
+        });
+        if (user) blocked = await consume("read", "email", String(user.id));
+      } catch {
+        blocked = new Response(null, { status: 503, headers: { "Retry-After": "60" } });
+      }
+    }
+    if (blocked) {
+      blocked.headers.set("Content-Security-Policy", policy);
+      blocked.headers.set("X-Content-Type-Options", "nosniff");
+      blocked.headers.set("X-Frame-Options", "DENY");
+      return blocked;
+    }
   }
-  const nonce = randomBytes(24).toString("base64");
-  const development = process.env.NODE_ENV === "development";
-  const policy = `default-src 'self'; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self'${development ? " ws: wss:" : ""}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com`;
+  const pagePolicy = `default-src 'self'; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self'${development ? " ws: wss:" : ""}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com`;
   const requestHeaders = new Headers(request.headers);
-  requestHeaders.set("Content-Security-Policy", policy);
+  requestHeaders.set("Content-Security-Policy", pagePolicy);
   requestHeaders.set("x-nonce", nonce);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   // Media handlers provide a stricter sandbox policy of their own.
-  if (!path.startsWith("/api/media/")) response.headers.set("Content-Security-Policy", policy);
+  if (!path.startsWith("/api/media/")) response.headers.set("Content-Security-Policy", pagePolicy);
   if (
     path.startsWith("/admin") ||
     path === "/security" ||

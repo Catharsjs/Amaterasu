@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../lib/security-log";
 import { readJsonBody, RequestBodyError } from "../../lib/request-body";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "../../../db";
@@ -47,7 +48,12 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     if (!hasValidRequestOrigin(request))
-      return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
+      return await securityDeniedResponse(
+        { error: "Некоректне джерело запиту." },
+        { status: 403 },
+        "/api/profile",
+        true,
+      );
     const identity = await getCurrentUser();
     if (!identity) return Response.json({ error: "Потрібно увійти." }, { status: 401 });
     const body = (await readJsonBody(request, 8192)) as Record<string, unknown>;

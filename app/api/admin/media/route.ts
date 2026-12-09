@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../../lib/security-log";
 import { readMultipartBody, readRequestBytes, RequestBodyError } from "../../../lib/request-body";
 import { requireAdminSecurity } from "../../../lib/auth";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
@@ -22,10 +23,20 @@ async function uploadMedia(request: Request) {
   const security = await requireAdminSecurity();
   if (security) return security;
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Некоректне джерело запиту." },
+      { status: 403 },
+      "/api/admin/media",
+      true,
+    );
   const user = await getCurrentUser();
   if (!user || !canManageContent(user, isOwner(user.email)))
-    return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Доступ заборонено." },
+      { status: 403 },
+      "/api/admin/media",
+      false,
+    );
   // This route bypasses Next Proxy's body buffering, so enforce its own budget.
   const blocked = await limitApiRequest(request, "upload");
   if (blocked) return blocked;
@@ -60,9 +71,19 @@ async function uploadMedia(request: Request) {
       newsBlock = form.get("purpose") === "news-block",
       video = file instanceof File && newsBlock && newsVideoTypes.includes(file.type);
     if (newsBlock && !canManageSection(effectiveRole(user.email, user.role), "news"))
-      return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+      return await securityDeniedResponse(
+        { error: "Доступ заборонено." },
+        { status: 403 },
+        "/api/admin/media",
+        false,
+      );
     if (social && !canManageSection(effectiveRole(user.email, user.role), "settings"))
-      return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+      return await securityDeniedResponse(
+        { error: "Доступ заборонено." },
+        { status: 403 },
+        "/api/admin/media",
+        false,
+      );
     const limit = video ? newsVideoLimit : social ? 5 * 1024 * 1024 : newsImageLimit;
     if (file instanceof File && file.size > limit)
       return Response.json(
@@ -129,7 +150,12 @@ async function uploadMedia(request: Request) {
     if (!ext) return Response.json({ error: "Некоректний формат зображення." }, { status: 400 });
     if (form.get("purpose") === "news-block") {
       if (!canManageSection(effectiveRole(user.email, user.role), "news"))
-        return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+        return await securityDeniedResponse(
+          { error: "Доступ заборонено." },
+          { status: 403 },
+          "/api/admin/media",
+          false,
+        );
       const size = imageDimensions(b, ext);
       if (!size || !validNewsImageSize(size.width, size.height))
         return Response.json(

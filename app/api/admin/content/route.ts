@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../../lib/security-log";
 import { readJsonBody, RequestBodyError } from "../../../lib/request-body";
 import { requireAdminSecurity } from "../../../lib/auth";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
@@ -37,7 +38,13 @@ export async function GET() {
   const security = await requireAdminSecurity();
   if (security) return security;
   const user = await authorize();
-  if (!user) return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+  if (!user)
+    return await securityDeniedResponse(
+      { error: "Доступ заборонено." },
+      { status: 403 },
+      "/api/admin/content",
+      false,
+    );
   try {
     const db = getDb();
     const [records, news] = await Promise.all([
@@ -61,7 +68,7 @@ export async function GET() {
     });
   } catch (error) {
     if (error instanceof RequestBodyError) return error.response();
-    console.error(error);
+    console.error("Request processing failed.");
     return Response.json(
       { error: "Не вдалося прочитати БД. Перевірте міграції." },
       { status: 503 },
@@ -80,14 +87,30 @@ export async function DELETE(request: Request) {
 }
 async function mutate(request: Request, remove: boolean) {
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Некоректне джерело запиту." },
+      { status: 403 },
+      "/api/admin/content",
+      true,
+    );
   const user = await authorize();
-  if (!user) return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+  if (!user)
+    return await securityDeniedResponse(
+      { error: "Доступ заборонено." },
+      { status: 403 },
+      "/api/admin/content",
+      false,
+    );
   try {
     const body = await readJsonBody(request, 1048576);
     const { kind, id } = body;
     if (!canManageSection(effectiveRole(user.email, user.role), kind))
-      return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+      return await securityDeniedResponse(
+        { error: "Доступ заборонено." },
+        { status: 403 },
+        "/api/admin/content",
+        false,
+      );
     if (
       typeof kind !== "string" ||
       !Object.hasOwn(collections, kind) ||
@@ -310,7 +333,7 @@ async function mutate(request: Request, remove: boolean) {
     });
   } catch (error) {
     if (error instanceof RequestBodyError) return error.response();
-    console.error("Content mutation failed", error);
+    console.error("Content mutation failed");
     const dbError = error as { code?: string; cause?: { code?: string } };
     const duplicate = (dbError.code || dbError.cause?.code) === "23505";
     return Response.json(

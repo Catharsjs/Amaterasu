@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../../lib/security-log";
 import { prepareAuthRequest } from "../../../lib/auth-request";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { eq } from "drizzle-orm";
@@ -11,7 +12,12 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Invalid request origin." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Invalid request origin." },
+      { status: 403 },
+      "/api/auth/request-password-reset",
+      true,
+    );
   const genericResponse = { ok: true, message: "Якщо акаунт існує, код уже надіслано." };
   try {
     const body = await prepareAuthRequest(request, "request-password-reset");
@@ -44,8 +50,8 @@ export async function POST(request: Request) {
       });
     await sendPasswordResetEmail(email, code);
     return Response.json({ ...genericResponse, ...(emailDevMode() ? { devCode: code } : {}) });
-  } catch (error) {
-    console.error("Password reset request failed", error);
+  } catch {
+    console.error("Password reset request failed");
     return Response.json(genericResponse);
   }
 }

@@ -113,6 +113,7 @@ async function main() {
     APP_DB_PASSWORD: "d".repeat(64),
     MFA_ENCRYPTION_KEY: "e".repeat(64),
     AUTH_TRUST_PROXY: "true",
+    EVENT_COMMITMENT_KEY: "test-event-only-".repeat(4),
     DATABASE_URL: "postgres://amaterasu_app:password@db/app",
     PUBLIC_SITE_URL: "https://site.test",
     SMTP_HOST: "smtp.test",
@@ -377,7 +378,7 @@ async function main() {
     );
     const verifiedUser = await auth.getCurrentUser();
     assert.ok(auth.hasAdminMfa(verifiedUser));
-    assert.equal(verifiedUser.sessionId, pendingUser.sessionId);
+    assert.notEqual(verifiedUser.sessionId, pendingUser.sessionId);
     assert.equal((await profile.GET()).status, 200);
     assert.equal(
       (await adminApi.GET(new Request(`${env.PUBLIC_SITE_URL}/api/admin/users`))).status,
@@ -442,6 +443,7 @@ async function main() {
         role: "user",
       })
       .returning();
+    cookieJar.delete("amaterasu_session"); // Separate browser device.
     await auth.createSession(member.id);
     const memberToken = cookieJar.get("amaterasu_session");
     assert.equal(cookieOptions.at(-1).expires.getTime(), sessionStart + 30 * 24 * 60 * 60000);

@@ -35,6 +35,7 @@ export function EventRegistrationsAdmin({
   const { lang } = useLanguage();
   const uk = lang === "uk";
   const [rows, setRows] = useState<{
+    nextCursor?: string | null;
     registrations: Entry[];
     teams: Team[];
     invitations?: {
@@ -46,14 +47,18 @@ export function EventRegistrationsAdmin({
     }[];
   } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [cursor, setCursor] = useState("");
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     if (preview || (eventId !== undefined && eventId < 1)) return;
     const controller = new AbortController();
-    fetch(`/api/admin/event-registrations${eventId ? `?eventId=${eventId}` : ""}`, {
-      cache: "no-store",
-      signal: controller.signal,
-    })
+    fetch(
+      `/api/admin/event-registrations?cursor=${encodeURIComponent(cursor)}${eventId ? `&eventId=${eventId}` : ""}`,
+      {
+        cache: "no-store",
+        signal: controller.signal,
+      },
+    )
       .then(async (response) => {
         if (!response.ok) throw new Error();
         return response.json();
@@ -63,7 +68,7 @@ export function EventRegistrationsAdmin({
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [eventId, preview, revision]);
+  }, [eventId, preview, revision, cursor]);
   const date = (value: string) =>
     new Date(value).toLocaleString(uk ? "uk-UA" : "en-GB", { timeZone: "Europe/Kyiv" });
   const renderPlayer = (entry: Entry) => (
@@ -133,6 +138,10 @@ export function EventRegistrationsAdmin({
           </p>
         </div>
         <div className="cms-registration-tools">
+          {cursor && <button onClick={() => setCursor("")}>First page</button>}
+          {rows?.nextCursor && (
+            <button onClick={() => setCursor(rows.nextCursor!)}>Next page</button>
+          )}
           {eventId && (
             <Link href="/admin/event-history">
               {uk ? "Історія всіх подій" : "All event history"} ↗

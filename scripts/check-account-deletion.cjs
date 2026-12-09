@@ -162,7 +162,8 @@ async function main() {
       false,
     );
 
-    // A different session cannot confirm even with the correct code.
+    // A different device session cannot confirm even with the correct code.
+    cookies.delete("amaterasu_session");
     await auth.createSession(user.id);
     const secondCookie = cookies.get("amaterasu_session");
     assert.equal(
@@ -269,16 +270,14 @@ async function main() {
       .update(schema.playerTeams)
       .set({ roster: [player, teammate] })
       .where(eq(schema.playerTeams.id, ownedTeam.id));
-    await database
-      .insert(schema.teamMembers)
-      .values({
-        teamId: ownedTeam.id,
-        userId: other.id,
-        email: other.email,
-        slot: 1,
-        status: "accepted",
-        player: teammate,
-      });
+    await database.insert(schema.teamMembers).values({
+      teamId: ownedTeam.id,
+      userId: other.id,
+      email: other.email,
+      slot: 1,
+      status: "accepted",
+      player: teammate,
+    });
     await database.insert(schema.teamMembers).values({
       teamId: ownedTeam.id,
       userId: user.id,

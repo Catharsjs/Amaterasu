@@ -4,9 +4,12 @@ import { canAccessAdmin, effectiveRole } from "./access";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "../../db";
+import { logSecurityEvent } from "./security-log";
+import type { Tx } from "./events/registration-transaction";
 import { sessions, users, type StoredRole } from "../../db/schema";
 
-const SESSION_COOKIE = "amaterasu_session";
+export const SESSION_COOKIE =
+  process.env.NODE_ENV === "production" ? "__Host-amaterasu_session" : "amaterasu_session";
 const SESSION_DAYS = 30;
 
 export type AuthUser = {
@@ -46,39 +49,78 @@ function cookieOptions(expires: Date) {
   };
 }
 
-export async function createSession(userId: number) {
+export function newSessionToken() {
   const token = randomBytes(32).toString("base64url");
-  const expires = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
-  await getDb()
+  return { token, id: hashToken(token), expires: new Date(Date.now() + SESSION_DAYS * 86400000) };
+}
+export async function setSessionCookie(token: string, expires: Date) {
+  const store = await cookies();
+  if (process.env.NODE_ENV === "production")
+    store.set("amaterasu_session", "", { ...cookieOptions(new Date(0)), maxAge: 0 });
+  store.set(SESSION_COOKIE, token, cookieOptions(expires));
+}
+export async function rotateSession(tx: Tx, userId: number, oldId: string) {
+  const [old] = await tx
+    .delete(sessions)
+    .where(
+      and(eq(sessions.id, oldId), eq(sessions.userId, userId), gt(sessions.expiresAt, new Date())),
+    )
+    .returning();
+  if (!old) throw new Error("Session expired");
+  const next = newSessionToken();
+  const now = new Date();
+  await tx
     .insert(sessions)
     .values({
-      id: hashToken(token),
-      userId,
-      expiresAt: expires,
+      ...old,
+      id: next.id,
+      publicId: randomBytes(16).toString("hex"),
+      mfaVerifiedAt: now,
+      authenticatedAt: now,
+      lastSeenAt: now,
     });
-  const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE, token, cookieOptions(expires));
+  return { token: next.token, expires: old.expiresAt };
+}
+export async function createSession(userId: number, verifiedHash?: string) {
+  const next = newSessionToken();
+  const oldToken = (await cookies()).get(SESSION_COOKIE)?.value;
+  const created = await getDb().transaction(async (tx) => {
+    // Serialize with credential changes and MFA/revocation operations.
+    const [account] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
+    if (!account || (verifiedHash !== undefined && account.passwordHash !== verifiedHash))
+      return false;
+    if (oldToken) await tx.delete(sessions).where(eq(sessions.id, hashToken(oldToken)));
+    await tx.insert(sessions).values({ id: next.id, userId, expiresAt: next.expires });
+    return true;
+  });
+  if (!created) return false;
+  await setSessionCookie(next.token, next.expires);
+  return true;
 }
 
 export async function deleteCurrentSession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
+  const user = await getCurrentUser({ allowPendingMfa: true });
   if (token)
     await getDb()
       .delete(sessions)
       .where(eq(sessions.id, hashToken(token)));
+  await logSecurityEvent("logout", user?.email);
   await clearSessionCookie();
 }
 
 export async function clearSessionCookie() {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, "", { ...cookieOptions(new Date(0)), maxAge: 0 });
+  if (process.env.NODE_ENV === "production")
+    cookieStore.set("amaterasu_session", "", { ...cookieOptions(new Date(0)), maxAge: 0 });
 }
 
 export async function getCurrentUser(
-  options: { allowPendingMfa?: boolean } = {},
+  options: { allowPendingMfa?: boolean; token?: string } = {},
 ): Promise<AuthUser | null> {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const token = options.token ?? (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
   const [row] = await getDb()
@@ -126,13 +168,17 @@ export function hasAdminMfa(user: AuthUser | null) {
 
 export async function requireAdminSecurity() {
   const user = await getCurrentUser({ allowPendingMfa: true });
-  if (!user || !canAccessAdmin(effectiveRole(user.email, user.role)))
+  if (!user || !canAccessAdmin(effectiveRole(user.email, user.role))) {
+    await logSecurityEvent("authorization_denied", user?.email);
     return Response.json({ error: "Доступ заборонено." }, { status: 403 });
-  if (!hasAdminMfa(user))
+  }
+  if (!hasAdminMfa(user)) {
+    await logSecurityEvent("mfa_required", user.email);
     return Response.json(
       { error: "Введіть код підтвердження на сторінці /security.", securityUrl: "/security" },
       { status: 428 },
     );
+  }
   return null;
 }
 

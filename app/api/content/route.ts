@@ -3,8 +3,8 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     return Response.json(await readPublicContent(), { headers: { "Cache-Control": "no-store" } });
-  } catch (error) {
-    console.error("Content read failed", error);
+  } catch {
+    console.error("Content read failed");
     return Response.json({ error: "Контент тимчасово недоступний." }, { status: 503 });
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { SessionManager } from "./session-manager";
 export default function SecurityClient({ enabled: initialEnabled }: { enabled: boolean }) {
   const [enabled, setEnabled] = useState(initialEnabled);
   const [password, setPassword] = useState("");
@@ -77,7 +78,7 @@ export default function SecurityClient({ enabled: initialEnabled }: { enabled: b
               autoComplete="one-time-code"
               required
               value={code}
-              maxLength={24}
+              maxLength={32}
               onChange={(e) => setCode(e.target.value)}
             />
           </label>
@@ -111,6 +112,7 @@ export default function SecurityClient({ enabled: initialEnabled }: { enabled: b
         )}
       </form>
       <p role="status">{notice}</p>
+      <SessionManager enabled={enabled} />
       {codes.length > 0 && (
         <section>
           <h2>Резервні коди</h2>

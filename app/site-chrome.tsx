@@ -136,6 +136,8 @@ function AccountMenu({ preview, lang }: { preview: boolean; lang: string }) {
       if (preview) sessionStorage.removeItem("amaterasu-profile-preview");
       else if (!(await fetch("/api/auth/logout", { method: "POST" })).ok)
         throw new Error("Logout failed");
+      window.dispatchEvent(new Event("amaterasu-logout"));
+      await (await import("./admin/draft-session")).clearDraftWorkspace().catch(() => {});
       // Reload the document so the signed-out page cannot reuse the previous session snapshot.
       window.location.assign(new URL("/", window.location.origin));
     } catch {

@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../../lib/security-log";
 import { prepareAuthRequest } from "../../../lib/auth-request";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { and, eq, gt, lt } from "drizzle-orm";
@@ -11,7 +12,12 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Invalid request origin." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Invalid request origin." },
+      { status: 403 },
+      "/api/auth/verify-email",
+      true,
+    );
   try {
     const body = await prepareAuthRequest(request, "verify-email");
     if (body instanceof Response) return body;
@@ -65,8 +71,8 @@ export async function POST(request: Request) {
       );
     await createSession(userId);
     return Response.json({ ok: true });
-  } catch (error) {
-    console.error("Email verification failed", error);
+  } catch {
+    console.error("Email verification failed");
     return Response.json({ error: "Не вдалося підтвердити email." }, { status: 500 });
   }
 }

@@ -170,9 +170,14 @@ async function main() {
     ],
   };
   const localDrafts = loader(React, {
+    process: { env: { NODE_ENV: "development" } },
     sessionStorage: {
       getItem: (key) =>
-        key === "amaterasu-admin-session-v1" ? "local-session" : JSON.stringify(localWorkspace),
+        key === "amaterasu-local-preview"
+          ? "true"
+          : key === "amaterasu-admin-session-v1"
+            ? "local-session"
+            : JSON.stringify(localWorkspace),
     },
   })("app/admin/draft-session.ts");
   const localRecords = await localDrafts.readPreviewPublishedRecords();

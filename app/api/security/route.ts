@@ -1,7 +1,8 @@
+import { securityDeniedResponse } from "../../lib/security-log";
 import { and, eq, ne } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { sessions, users } from "../../../db/schema";
-import { getCurrentUser, hasAdminMfa } from "../../lib/auth";
+import { getCurrentUser, hasAdminMfa, rotateSession, setSessionCookie } from "../../lib/auth";
 import { hasValidRequestOrigin } from "../../lib/request-origin";
 import { consume, prepareAuthRequest } from "../../lib/auth-request";
 import { verifyPassword } from "../../lib/password";
@@ -12,6 +13,7 @@ import {
   newMfaSecret,
   newRecoveryCodes,
   recoveryHash,
+  matchingRecoveryHash,
 } from "../../lib/mfa";
 import { logSecurityEvent } from "../../lib/security-log";
 
@@ -23,7 +25,12 @@ export async function GET() {
 }
 export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Invalid origin" }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Invalid origin" },
+      { status: 403 },
+      "/api/security",
+      true,
+    );
   try {
     const user = await getCurrentUser({ allowPendingMfa: true });
     if (!user?.sessionId)
@@ -70,7 +77,10 @@ export async function POST(request: Request) {
         code,
         enrolling ? -1 : account.mfaCounter,
       );
-      const recovery = !enrolling && account.mfaRecoveryHashes.includes(recoveryHash(code));
+      const recovery =
+        !enrolling && counter === null
+          ? await matchingRecoveryHash(code, account.mfaRecoveryHashes)
+          : null;
       if (counter === null && !recovery) return null;
       const recoveryCodes = enrolling ? newRecoveryCodes() : undefined;
       await tx
@@ -87,9 +97,7 @@ export async function POST(request: Request) {
           ...(counter !== null
             ? { mfaCounter: counter }
             : {
-                mfaRecoveryHashes: account.mfaRecoveryHashes.filter(
-                  (hash) => hash !== recoveryHash(code),
-                ),
+                mfaRecoveryHashes: account.mfaRecoveryHashes.filter((hash) => hash !== recovery),
               }),
         })
         .where(eq(users.id, user.id));
@@ -98,21 +106,26 @@ export async function POST(request: Request) {
         await tx
           .delete(sessions)
           .where(and(eq(sessions.userId, user.id), ne(sessions.id, user.sessionId!)));
-      const now = new Date();
-      const elevated = await tx
-        .update(sessions)
-        .set({ mfaVerifiedAt: now, authenticatedAt: now })
-        .where(and(eq(sessions.id, user.sessionId!), eq(sessions.userId, user.id)))
-        .returning({ id: sessions.id });
-      if (!elevated.length) throw new Error("Session expired");
-      return { ok: true, recoveryCodes };
+      const rotated = await rotateSession(tx, user.id, user.sessionId!);
+      return { ok: true, recoveryCodes, rotated };
     });
     await logSecurityEvent(
-      result ? (body.action === "enroll" ? "mfa_enrolled" : "mfa_success") : "mfa_failed",
+      result
+        ? body.action === "enroll"
+          ? "mfa_enrolled"
+          : body.action === "revoke"
+            ? "sessions_revoked"
+            : "mfa_success"
+        : "mfa_failed",
       user.email,
     );
+    if (result && "rotated" in result && result.rotated)
+      await setSessionCookie(result.rotated.token, result.rotated.expires);
     return result
-      ? Response.json(result, { headers })
+      ? Response.json(
+          "rotated" in result ? { ok: true, recoveryCodes: result.recoveryCodes } : result,
+          { headers },
+        )
       : Response.json(
           {
             error:

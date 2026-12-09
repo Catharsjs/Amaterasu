@@ -12,7 +12,7 @@ import {
   users,
 } from "../../../db/schema";
 import type { AuthUser } from "../auth";
-import { cleanupClosedInvitations, rosterReady } from "./team-management-server";
+import { rosterReady } from "./team-management-server";
 import { registrationOpen, replacementOpen } from "./registration-model";
 import { snapshotEvent } from "./registration-transaction";
 import { isTournament } from "../../events/event-detail-model";
@@ -21,7 +21,6 @@ import { playerFromProfile, pendingPlayer } from "./player-profile";
 import { eventConsent } from "./event-consent";
 
 export async function profileTeams(user: AuthUser) {
-  await cleanupClosedInvitations();
   const db = getDb();
   const ownMemberships = await db
     .select()

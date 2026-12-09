@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../../lib/security-log";
 import { readJsonBody, RequestBodyError } from "../../../lib/request-body";
 import { requireAdminSecurity } from "../../../lib/auth";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
@@ -17,9 +18,19 @@ export async function DELETE(request: Request) {
   if (security) return security;
   const user = await getCurrentUser();
   if (!user || !canManageSection(effectiveRole(user.email, user.role), "advertising"))
-    return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Доступ заборонено." },
+      { status: 403 },
+      "/api/admin/partner-slider",
+      false,
+    );
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Некоректне джерело запиту." },
+      { status: 403 },
+      "/api/admin/partner-slider",
+      true,
+    );
   try {
     const { id } = await readJsonBody(request, 65536);
     if (!Number.isSafeInteger(id) || id < 1)
@@ -53,9 +64,19 @@ export async function POST(request: Request) {
   if (security) return security;
   const user = await getCurrentUser();
   if (!user || !canManageSection(effectiveRole(user.email, user.role), "advertising"))
-    return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Доступ заборонено." },
+      { status: 403 },
+      "/api/admin/partner-slider",
+      false,
+    );
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Некоректне джерело запиту." },
+      { status: 403 },
+      "/api/admin/partner-slider",
+      true,
+    );
   try {
     const body = await readJsonBody(request, 65536);
     if (typeof body.publish !== "boolean")
@@ -114,7 +135,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     if (error instanceof RequestBodyError) return error.response();
-    console.error(error);
+    console.error("Request processing failed.");
     const failure = error as { code?: string; cause?: unknown };
     return Response.json(
       {

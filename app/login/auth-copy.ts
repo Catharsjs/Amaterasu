@@ -28,10 +28,7 @@ export const authCopy = {
     ],
     passwordLength: "Пароль повинен містити від 8 до 64 символів.",
     passwordTooShort: "Пароль має містити щонайменше 8 символів.",
-    passwordUppercase: "Додайте хоча б одну велику літеру.",
     passwordSymbol: "Додайте хоча б один спеціальний символ, наприклад !, @ або #.",
-    passwordComposition:
-      "Додайте хоча б одну велику літеру та спеціальний символ, наприклад !, @ або #.",
     passwordStrengthLabel: "Орієнтовна надійність пароля",
     forgot: "Забули пароль?",
     resetTitle: "Відновлення пароля",
@@ -82,10 +79,7 @@ export const authCopy = {
     ],
     passwordLength: "Password must contain 8–64 characters.",
     passwordTooShort: "Password must contain at least 8 characters.",
-    passwordUppercase: "Add at least one uppercase letter.",
     passwordSymbol: "Add at least one special character, such as !, @ or #.",
-    passwordComposition:
-      "Add at least one uppercase letter and one special character, such as !, @ or #.",
     passwordStrengthLabel: "Estimated password strength",
     forgot: "Forgot password?",
     resetTitle: "Reset password",

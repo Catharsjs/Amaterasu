@@ -84,13 +84,20 @@ export const sessions = pgTable(
     userId: integer("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    publicId: text("public_id")
+      .notNull()
+      .default(sql`replace(gen_random_uuid()::text, '-', '')`),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
     authenticatedAt: timestamp("authenticated_at", { withTimezone: true }).notNull().defaultNow(),
     mfaVerifiedAt: timestamp("mfa_verified_at", { withTimezone: true }),
   },
-  (table) => [uniqueIndex("sessions_id_unique").on(table.id)],
+  (table) => [
+    uniqueIndex("sessions_id_unique").on(table.id),
+    uniqueIndex("sessions_public_id_unique").on(table.publicId),
+    index("sessions_user_idx").on(table.userId),
+  ],
 );
 
 export const securityEvents = pgTable(
@@ -426,5 +433,18 @@ export const eventRegistrations = pgTable(
       "event_registrations_mode",
       sql`(${table.mode} = 'solo' and ${table.teamId} is null) or (${table.mode} = 'team' and ${table.teamId} is not null)`,
     ),
+  ],
+);
+
+export const eventIdentityCommitments = pgTable(
+  "event_identity_commitments",
+  {
+    eventKey: integer("event_key").notNull(),
+    subject: text("subject").notNull(),
+    teamKey: integer("team_key").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("event_identity_commitments_subject_idx").on(table.eventKey, table.subject),
   ],
 );

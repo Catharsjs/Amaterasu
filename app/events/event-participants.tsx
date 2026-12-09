@@ -5,12 +5,16 @@ import type { PublicEventRegistrations } from "../lib/events/registration-types"
 export function EventParticipants({ id, lang }: { id: number; lang: "uk" | "en" }) {
   const [data, setData] = useState<PublicEventRegistrations | null>(null);
   const [failed, setFailed] = useState(false);
+  const [cursor, setCursor] = useState("");
   const [retry, setRetry] = useState(0);
   const uk = lang === "uk";
   useEffect(() => {
     if (id < 0) return;
     const controller = new AbortController();
-    fetch(`/api/events/${id}/registrations`, { cache: "no-store", signal: controller.signal })
+    fetch(`/api/events/${id}/registrations?cursor=${encodeURIComponent(cursor)}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error();
         return response.json();
@@ -20,7 +24,7 @@ export function EventParticipants({ id, lang }: { id: number; lang: "uk" | "en" 
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [id, retry]);
+  }, [id, retry, cursor]);
   if (failed)
     return (
       <div className="event-tab-empty">
@@ -56,6 +60,18 @@ export function EventParticipants({ id, lang }: { id: number; lang: "uk" | "en" 
     );
   return (
     <div className="event-participants">
+      {(cursor || data.nextCursor) && (
+        <nav aria-label={uk ? "Сторінки учасників" : "Participant pages"}>
+          {cursor && (
+            <button onClick={() => setCursor("")}>{uk ? "На початок" : "First page"}</button>
+          )}
+          {data.nextCursor && (
+            <button onClick={() => setCursor(data.nextCursor!)}>
+              {uk ? "Наступні" : "Next page"}
+            </button>
+          )}
+        </nav>
+      )}
       {data.teams.length > 0 && (
         <section>
           <h2>

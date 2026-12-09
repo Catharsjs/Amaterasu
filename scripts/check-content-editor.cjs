@@ -267,6 +267,11 @@ function load(file) {
     },
   }).outputText;
   const localRequire = (name) => {
+    if (name.endsWith("/security-log"))
+      return {
+        logSecurityEvent: async () => {},
+        securityDeniedResponse: async (body, init) => Response.json(body, init),
+      };
     if (name.endsWith("/confirmation")) return { confirmAction: async () => true };
     // Raster decoding/quota integration is exercised against real files and SQL separately.
     if (name.endsWith("/cms/safe-image"))
@@ -3811,13 +3816,13 @@ assert.equal(
   );
   await all(authTree, (node) => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
   authTree = renderAuth();
-  assert.equal(authFields(authTree)[4].props.error, "Додайте хоча б одну велику літеру.");
+  assert.equal(authFields(authTree)[4].props.error, "");
   authFields(authTree)[4].props.onChange("Uppercase123");
   authTree = renderAuth();
   assert.ok(authFields(authTree)[4].props.error.includes("спеціальний символ"));
   authFields(authTree)[4].props.onChange("lowercase123");
   authTree = renderAuth();
-  assert.ok(authFields(authTree)[4].props.error.includes("велику літеру та спеціальний символ"));
+  assert.ok(authFields(authTree)[4].props.error.includes("спеціальний символ"));
   for (const [value, level] of [
     ["a", 1],
     ["Abc1234!", 2],

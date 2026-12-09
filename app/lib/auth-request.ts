@@ -16,6 +16,7 @@ export const authLimits = {
   "verify-email": { ip: 30, email: 10 },
   "reset-password": { ip: 30, email: 10 },
   mfa: { ip: 15, email: 10 },
+  read: { ip: 600, email: 300 },
   api: { ip: 120, email: 60 },
   upload: { ip: 20, email: 10 },
   "news-import": { ip: 30, email: 15 },

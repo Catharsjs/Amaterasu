@@ -58,8 +58,6 @@ async function main() {
     "Password123456789!",
     "Aa12345",
     "ABCDEFGH",
-    "!@#$%^&*",
-    "lowercase!123",
     "Uppercase123",
     "Uppercase 123",
     "a".repeat(64),
@@ -70,6 +68,8 @@ async function main() {
     null,
   ])
     assert.equal(validPassword(invalid), false);
+  assert.equal(validPassword("lowercase!123"), true);
+  assert.equal(validPassword("lowercase123"), false);
   await assert.rejects(hashPassword("a".repeat(129)));
   assert.equal(await verifyPassword("a".repeat(129), first), false);
   assert.equal(await verifyPassword(password, "scrypt-v1$bad$hash"), false);

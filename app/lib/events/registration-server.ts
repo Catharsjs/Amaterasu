@@ -1,23 +1,81 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { eventRegistrations, eventTeams } from "../../../db/schema";
 import { RegistrationError } from "./registration-model";
-export async function eventRegistrationRows(eventId?: number) {
+export async function eventRegistrationRows(
+  eventId?: number,
+  cursor = "",
+  viewerId?: number,
+  publicOnly = false,
+) {
+  if (cursor && !/^\d{1,10}:\d{1,10}$/.test(cursor)) throw new RegistrationError("notFound", 400);
+  const [afterSolo, afterTeam] = (cursor || "0:0").split(":").map(Number);
   const db = getDb();
-  const [registrations, teams] = await Promise.all([
+  const [soloPage, teamPage] = await Promise.all([
     db
       .select()
       .from(eventRegistrations)
-      .where(eventId === undefined ? undefined : eq(eventRegistrations.eventKey, eventId))
-      .orderBy(asc(eventRegistrations.acceptedAt), asc(eventRegistrations.id)),
+      .where(
+        and(
+          eventId === undefined ? undefined : eq(eventRegistrations.eventKey, eventId),
+          eq(eventRegistrations.mode, "solo"),
+          gt(eventRegistrations.id, afterSolo),
+        ),
+      )
+      .orderBy(asc(eventRegistrations.id))
+      .limit(101),
     db
       .select()
       .from(eventTeams)
-      .where(eventId === undefined ? undefined : eq(eventTeams.eventKey, eventId))
-      .orderBy(asc(eventTeams.id)),
+      .where(
+        and(
+          eventId === undefined ? undefined : eq(eventTeams.eventKey, eventId),
+          publicOnly ? eq(eventTeams.status, "confirmed") : undefined,
+          gt(eventTeams.id, afterTeam),
+        ),
+      )
+      .orderBy(asc(eventTeams.id))
+      .limit(101),
   ]);
-  return { registrations, teams };
+  const solo = soloPage.slice(0, 100),
+    teams = teamPage.slice(0, 100);
+  const members = teams.length
+    ? await db
+        .select()
+        .from(eventRegistrations)
+        .where(
+          inArray(
+            eventRegistrations.teamId,
+            teams.map((team) => team.id),
+          ),
+        )
+        .orderBy(asc(eventRegistrations.id))
+        .limit(2000)
+    : [];
+  const [mineRow] =
+    viewerId === undefined || eventId === undefined
+      ? []
+      : await db
+          .select()
+          .from(eventRegistrations)
+          .where(
+            and(eq(eventRegistrations.eventKey, eventId), eq(eventRegistrations.userId, viewerId)),
+          )
+          .limit(1);
+  const [mineTeam] = mineRow?.teamId
+    ? await db.select().from(eventTeams).where(eq(eventTeams.id, mineRow.teamId)).limit(1)
+    : [];
+  return {
+    registrations: [...solo, ...members],
+    teams,
+    mineRow,
+    mineTeam,
+    nextCursor:
+      soloPage.length > 100 || teamPage.length > 100
+        ? `${solo.at(-1)?.id ?? afterSolo}:${teams.at(-1)?.id ?? afterTeam}`
+        : null,
+  };
 }
 
 export function publicRegistrationRows(
@@ -32,8 +90,9 @@ export function publicRegistrationRows(
     reserve: row.playerSnapshot.reserve === true,
     photoUrl: row.playerSnapshot.photoUrl || "",
   });
-  const mine = rows.registrations.find((row) => row.userId === userId);
+  const mine = rows.mineRow || rows.registrations.find((row) => row.userId === userId);
   return {
+    nextCursor: rows.nextCursor,
     solo: rows.registrations.filter((row) => row.mode === "solo").map(player),
     teams: rows.teams
       .filter((team) => team.status === "confirmed")
@@ -49,7 +108,9 @@ export function publicRegistrationRows(
           id: mine.id,
           mode: mine.mode,
           teamId: mine.teamId,
-          captain: rows.teams.some((team) => team.id === mine.teamId && team.captainId === userId),
+          captain:
+            rows.mineTeam?.captainId === userId ||
+            rows.teams.some((team) => team.id === mine.teamId && team.captainId === userId),
           snapshot: mine.playerSnapshot,
         }
       : null,

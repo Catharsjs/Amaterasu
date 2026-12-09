@@ -13,7 +13,7 @@
     "lint": "eslint . --ignore-pattern .next",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node scripts/check-user-public-ids.mjs && node scripts/check-account-deletion.cjs && node scripts/check-media-security.cjs && node scripts/check-security-controls.cjs && node scripts/check-news-upload.cjs && node scripts/check-remote-image.cjs && node scripts/check-news-import.cjs && node scripts/check-news-translation.mjs && node scripts/check-auth-security.cjs && node scripts/check-auth-rate-limits.cjs && node scripts/check-passwords.cjs && node scripts/check-content-editor.cjs && node scripts/check-email.cjs && node scripts/check-site-data.cjs && node scripts/check-navigation-scroll.cjs && node scripts/check-event-registration.cjs && node scripts/check-analytics.cjs",
+    "test": "node scripts/check-user-public-ids.mjs && node scripts/check-account-deletion.cjs && node scripts/check-media-security.cjs && node scripts/check-security-controls.cjs && node scripts/check-news-upload.cjs && node scripts/check-remote-image.cjs && node scripts/check-news-import.cjs && node scripts/check-news-translation.mjs && node scripts/check-auth-security.cjs && node scripts/check-auth-rate-limits.cjs && node scripts/check-passwords.cjs && node scripts/check-content-editor.cjs && node scripts/check-email.cjs && node scripts/check-site-data.cjs && node scripts/check-navigation-scroll.cjs && node scripts/check-event-registration.cjs && node scripts/check-analytics.cjs && node scripts/security-audit.test.cjs --require-asvs && node scripts/check-draft-security.cjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/migrate.mjs",
     "dev:services": "docker compose -f docker-compose.dev.yml up -d",
@@ -57,7 +57,7 @@
       "esbuild": "0.25.12"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.10"
     }
   }
 }

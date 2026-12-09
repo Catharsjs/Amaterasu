@@ -77,9 +77,14 @@ function load(relative, dependencies = {}) {
   }).outputText;
   const mockedRequire = (name) => {
     if (name in dependencies) return dependencies[name];
+    if (name === "./security-log") return { logSecurityEvent: async () => {} };
     if (name === "./access") return load("app/lib/access.ts");
     if (name.endsWith("/lib/password-policy")) return { assertNewPassword: async () => {} };
-    if (name.endsWith("/lib/security-log")) return { logSecurityEvent: async () => {} };
+    if (name.endsWith("/lib/security-log"))
+      return {
+        logSecurityEvent: async () => {},
+        securityDeniedResponse: async (body, init) => Response.json(body, init),
+      };
     if (name.endsWith("/lib/request-body")) return { RequestBodyError: class extends Error {} };
     if (name.endsWith("/lib/auth-request"))
       return { prepareAuthRequest: (request) => request.json() };

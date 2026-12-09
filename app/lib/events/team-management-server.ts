@@ -1,10 +1,11 @@
 import { createHmac } from "node:crypto";
 import "server-only";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "../../../db";
 import {
   eventInvitations,
   eventCommitments,
+  eventIdentityCommitments,
   eventRegistrations,
   eventTeams,
   playerTeams,
@@ -50,6 +51,36 @@ export async function commitToTeam(
   teamName: string,
   rulesHash: string,
 ) {
+  const [account] = await db
+    .select({ email: users.email, verified: users.emailVerified })
+    .from(users)
+    .where(eq(users.id, userId));
+  if (!account?.verified) throw new RegistrationError("verifyEmail", 403);
+  const secret = process.env.EVENT_COMMITMENT_KEY;
+  if (!secret || secret.length < 32)
+    throw new Error("EVENT_COMMITMENT_KEY is required (32+ characters)");
+  const subject = createHmac("sha256", secret)
+    .update(account.email.trim().toLowerCase())
+    .digest("hex");
+  // Retain for the event lifetime plus 30 days. No raw email or account FK survives erasure.
+  const [event] = await db.select().from(siteContent).where(eq(siteContent.id, eventKey));
+  const dates = Object.entries(event?.data || {})
+    .filter(([key]) => /date|end|deadline/i.test(key))
+    .map(([, value]) => Date.parse(String(value)))
+    .filter(Number.isFinite);
+  const active = event?.visible && (registrationOpen(event.data) || replacementOpen(event.data));
+  const end = Math.max(Date.now(), ...dates);
+  const expires = active ? new Date("9999-12-31T00:00:00Z") : new Date(end + 30 * 86400000);
+  const retained = await db
+    .insert(eventIdentityCommitments)
+    .values({ eventKey, subject, teamKey, expiresAt: expires })
+    .onConflictDoUpdate({
+      target: [eventIdentityCommitments.eventKey, eventIdentityCommitments.subject],
+      set: { teamKey, expiresAt: sql`greatest(${eventIdentityCommitments.expiresAt}, ${expires})` },
+      setWhere: sql`${eventIdentityCommitments.teamKey} = ${teamKey} or (${eventIdentityCommitments.expiresAt} <= statement_timestamp() and ${!active})`,
+    })
+    .returning();
+  if (!retained.length) throw new RegistrationError("committed", 409);
   await db
     .insert(eventCommitments)
     .values({ eventKey, userId, teamKey, teamName, rulesHash })

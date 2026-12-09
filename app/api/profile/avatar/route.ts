@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../../lib/security-log";
 import { storeOwnedMedia } from "../../../lib/cms/owned-media";
 import { safeImage } from "../../../lib/cms/safe-image";
 import { consume, limitApiRequest } from "../../../lib/auth-request";
@@ -59,7 +60,12 @@ export async function GET() {
 
 export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Некоректне джерело запиту." },
+      { status: 403 },
+      "/api/profile/avatar",
+      true,
+    );
   try {
     const user = await getCurrentUser();
     if (!user) return Response.json({ error: "Потрібно увійти." }, { status: 401 });
@@ -90,7 +96,7 @@ export async function POST(request: Request) {
     return Response.json({ avatarKey: relativeKey });
   } catch (error) {
     if (error instanceof RequestBodyError) return error.response();
-    console.error("Avatar upload failed", error);
+    console.error("Avatar upload failed");
     return Response.json({ error: "Не вдалося завантажити аватарку." }, { status: 500 });
   }
 }

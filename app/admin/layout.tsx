@@ -14,7 +14,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     if (!hasAdminMfa(user)) redirect("/security");
   }
   return (
-    <DraftSessionProvider>
+    <DraftSessionProvider
+      preview={process.env.NODE_ENV === "development" && process.env.ADMIN_PREVIEW === "true"}
+    >
       {children}
       <SiteFooter />
     </DraftSessionProvider>

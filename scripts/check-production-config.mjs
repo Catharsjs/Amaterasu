@@ -1,6 +1,6 @@
 export function validateProduction(env) {
   if (env.NODE_ENV !== "production") return;
-  for (const name of ["AUTH_SECRET", "APP_DB_PASSWORD"]) {
+  for (const name of ["AUTH_SECRET", "APP_DB_PASSWORD", "EVENT_COMMITMENT_KEY"]) {
     const value = env[name];
     if (!value || value.length < 32 || /change[_ -]|local-development|example/i.test(value))
       throw new Error(`${name}: use a unique production secret (32+ characters).`);

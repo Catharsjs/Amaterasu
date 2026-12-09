@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../../lib/security-log";
 import { eraseAccountData } from "../../../lib/erase-account-data";
 import { and, eq, gt, lt } from "drizzle-orm";
 import { getDb } from "../../../../db";
@@ -18,7 +19,12 @@ export const runtime = "nodejs";
 
 async function handle(request: Request, confirm: boolean) {
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Некоректне джерело запиту." },
+      { status: 403 },
+      "/api/profile/delete",
+      true,
+    );
   try {
     const user = await getCurrentUser();
     if (!user?.sessionId) return Response.json({ error: "Потрібно увійти." }, { status: 401 });

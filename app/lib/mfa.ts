@@ -4,6 +4,7 @@ import {
   createHash,
   createHmac,
   randomBytes,
+  scrypt,
   timingSafeEqual,
 } from "node:crypto";
 
@@ -71,5 +72,27 @@ export function recoveryHash(code: string) {
   return createHash("sha256").update(code.trim().toLowerCase()).digest("hex");
 }
 export function newRecoveryCodes() {
-  return Array.from({ length: 10 }, () => randomBytes(12).toString("hex"));
+  return Array.from({ length: 10 }, () => randomBytes(16).toString("hex"));
+}
+
+export async function matchingRecoveryHash(code: string, hashes: string[]) {
+  const clean = code.trim().toLowerCase();
+  if (!/^(?:[a-f0-9]{24}|[a-f0-9]{32})$/.test(clean)) return null;
+  const digest = recoveryHash(clean);
+  for (const stored of hashes) {
+    if (clean.length === 32 && /^[a-f0-9]{64}$/.test(stored) && stored === digest) return stored;
+    const parts = /^legacy-scrypt\$([a-f0-9]{32})\$([a-f0-9]{64})$/.exec(stored);
+    if (!parts) continue;
+    const derived = await new Promise<Buffer>((resolve, reject) =>
+      scrypt(
+        digest,
+        Buffer.from(parts[1], "hex"),
+        32,
+        { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 },
+        (error, key) => (error ? reject(error) : resolve(key)),
+      ),
+    );
+    if (timingSafeEqual(derived, Buffer.from(parts[2], "hex"))) return stored;
+  }
+  return null;
 }

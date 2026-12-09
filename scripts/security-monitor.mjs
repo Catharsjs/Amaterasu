@@ -4,7 +4,7 @@ const sql = postgres(process.env.DATABASE_URL, { max: 1, prepare: false });
 let lastAlert = 0;
 async function check() {
   const [row] =
-    await sql`select count(*)::int as failures from security_events where event in ('login_failed','mfa_failed') and created_at > now() - interval '15 minutes'`;
+    await sql`select count(*)::int as failures from security_events where event in ('login_failed','mfa_failed','authorization_denied','origin_rejected','mfa_required') and created_at > now() - interval '15 minutes'`;
   if (row.failures >= 30 && Date.now() - lastAlert >= 15 * 60000) {
     console.error(
       JSON.stringify({ type: "security_alert", failures: row.failures, windowMinutes: 15 }),
@@ -30,7 +30,6 @@ async function check() {
     }
     lastAlert = Date.now();
   }
-  await sql`delete from security_events where id in (select id from security_events where created_at < now() - interval '90 days' limit 1000)`;
 }
 async function run() {
   try {

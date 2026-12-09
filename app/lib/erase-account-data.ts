@@ -2,7 +2,6 @@ import { firstJoined } from "./events/player-profile";
 import "server-only";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import {
-  adminAuditLogs,
   eventInvitations,
   eventRegistrations,
   eventTeams,
@@ -136,22 +135,7 @@ export async function eraseAccountData(tx: Tx, user: AuthUser) {
         sql`lower(${eventRegistrations.playerSnapshot}->>'email')=${email}`,
       ),
     );
-  await tx
-    .update(adminAuditLogs)
-    .set({ actorId: null, actorName: "Deleted account", actorEmail: "" })
-    .where(or(eq(adminAuditLogs.actorId, user.id), eq(adminAuditLogs.actorEmail, email)));
-  await tx
-    .update(adminAuditLogs)
-    .set({ targetName: "Deleted account", details: {} })
-    .where(
-      or(
-        and(
-          inArray(adminAuditLogs.targetKind, ["users", "members", "user"]),
-          eq(adminAuditLogs.targetId, user.id),
-        ),
-        sql`position(${email} in lower(${adminAuditLogs.details}::text))>0`,
-      ),
-    );
+  // Owner-owned deletion trigger redacts audit PII without granting runtime UPDATE.
   const assets = await tx.select().from(mediaAssets).where(eq(mediaAssets.ownerId, user.id));
   if (assets.length)
     await tx

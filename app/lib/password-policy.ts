@@ -6,7 +6,7 @@ export async function assertNewPassword(password: string) {
   if (!validPassword(password))
     throw new RequestBodyError(
       400,
-      `Пароль має містити ${passwordLimits.min}–${passwordLimits.max} символи, велику літеру та спеціальний символ і не бути поширеним.`,
+      `Пароль має містити ${passwordLimits.min}–${passwordLimits.max} символи, спеціальний символ і не бути поширеним.`,
     );
   // k-anonymity: send only the first five SHA-1 hex characters, never the password.
   const hash = createHash("sha1").update(password).digest("hex").toUpperCase();

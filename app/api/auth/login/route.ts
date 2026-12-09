@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../../lib/security-log";
 import { prepareAuthRequest } from "../../../lib/auth-request";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
 import { verifyPassword } from "../../../lib/password";
@@ -12,7 +13,12 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Invalid request origin." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Invalid request origin." },
+      { status: 403 },
+      "/api/auth/login",
+      true,
+    );
   try {
     const body = await prepareAuthRequest(request, "login");
     if (body instanceof Response) return body;
@@ -36,20 +42,28 @@ export async function POST(request: Request) {
       return Response.json({ error: "Неправильний email або пароль." }, { status: 401 });
     }
     if (!user.verified) {
-      return Response.json(
+      return await securityDeniedResponse(
         { error: "Спочатку підтвердьте електронну пошту.", needsVerification: true },
         { status: 403 },
+        "/api/auth/login",
+        false,
       );
     }
 
-    await createSession(user.id);
+    if (!(await createSession(user.id, user.passwordHash))) {
+      await logSecurityEvent("login_failed", email);
+      return Response.json(
+        { error: "Invalid credentials. Please sign in again." },
+        { status: 401 },
+      );
+    }
     await logSecurityEvent("login_success", email);
     return Response.json(
       { ok: true, mfaRequired: Boolean(user.mfaEnabled) },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch (error) {
-    console.error("Login failed", error);
+  } catch {
+    console.error("Login failed");
     return Response.json({ error: "Не вдалося виконати вхід." }, { status: 500 });
   }
 }

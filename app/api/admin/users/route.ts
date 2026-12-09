@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../../lib/security-log";
 import { readJsonBody, RequestBodyError } from "../../../lib/request-body";
 import { requireAdminSecurity } from "../../../lib/auth";
 import { hasValidRequestOrigin } from "../../../lib/request-origin";
@@ -12,7 +13,12 @@ export async function GET(request: Request) {
   if (security) return security;
   const identity = await getCurrentUser();
   if (!identity || !canViewMembers(effectiveRole(identity.email, identity.role)))
-    return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Доступ заборонено." },
+      { status: 403 },
+      "/api/admin/users",
+      false,
+    );
   try {
     const params = new URL(request.url).searchParams;
     const pageSize = Math.max(1, Math.min(50, Math.floor(Number(params.get("pageSize")) || 10)));
@@ -71,7 +77,7 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     if (error instanceof RequestBodyError) return error.response();
-    console.error(error);
+    console.error("Request processing failed.");
     return Response.json({ error: "Не вдалося завантажити учасників." }, { status: 503 });
   }
 }
@@ -80,9 +86,19 @@ export async function PATCH(request: Request) {
   if (security) return security;
   const identity = await getCurrentUser();
   if (!identity || !isOwner(identity.email))
-    return Response.json({ error: "Лише власник може змінювати права." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Лише власник може змінювати права." },
+      { status: 403 },
+      "/api/admin/users",
+      false,
+    );
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Некоректне джерело запиту." },
+      { status: 403 },
+      "/api/admin/users",
+      true,
+    );
   try {
     const body = (await readJsonBody(request, 8192)) as { email?: string; role?: StoredRole };
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -109,7 +125,7 @@ export async function PATCH(request: Request) {
     });
   } catch (error) {
     if (error instanceof RequestBodyError) return error.response();
-    console.error(error);
+    console.error("Request processing failed.");
     return Response.json({ error: "Не вдалося змінити права." }, { status: 400 });
   }
 }

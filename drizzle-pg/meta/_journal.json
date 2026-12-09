@@ -148,6 +148,13 @@
       "when": 1796424706759,
       "tag": "0020_glorious_sumo",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796817600000,
+      "tag": "0021_security_lifecycle",
+      "breakpoints": true
     }
   ]
 }

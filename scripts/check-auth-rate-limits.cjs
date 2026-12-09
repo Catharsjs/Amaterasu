@@ -29,11 +29,18 @@ function load(file) {
   const localRequire = (name) => {
     if (name === "server-only") return {};
     if (name.endsWith("/lib/password-policy")) return { assertNewPassword: async () => {} };
-    if (name.endsWith("/lib/security-log")) return { logSecurityEvent: async () => {} };
+    if (name.endsWith("/lib/security-log"))
+      return {
+        logSecurityEvent: async () => {},
+        securityDeniedResponse: async (body, init) => Response.json(body, init),
+      };
     if (!name.startsWith(".")) return require(name);
     let target = path.resolve(path.dirname(file), name);
     if (target === path.resolve("app/lib/security-log"))
-      return { logSecurityEvent: async () => {} };
+      return {
+        logSecurityEvent: async () => {},
+        securityDeniedResponse: async (body, init) => Response.json(body, init),
+      };
     if (target === path.resolve("db")) return { getDb: () => database };
     if (target === path.resolve("app/lib/auth"))
       return {

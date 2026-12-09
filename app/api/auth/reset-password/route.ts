@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../../lib/security-log";
 import { prepareAuthRequest } from "../../../lib/auth-request";
 import { assertNewPassword } from "../../../lib/password-policy";
 import { RequestBodyError } from "../../../lib/request-body";
@@ -14,7 +15,12 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Invalid request origin." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Invalid request origin." },
+      { status: 403 },
+      "/api/auth/reset-password",
+      true,
+    );
   try {
     const body = await prepareAuthRequest(request, "reset-password");
     if (body instanceof Response) return body;
@@ -66,7 +72,7 @@ export async function POST(request: Request) {
     return Response.json({ ok: true });
   } catch (error) {
     if (error instanceof RequestBodyError) return error.response();
-    console.error("Password reset failed", error);
+    console.error("Password reset failed");
     return Response.json({ error: "Не вдалося змінити пароль." }, { status: 500 });
   }
 }

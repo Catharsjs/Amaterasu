@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../../lib/security-log";
 import { requireAdminSecurity } from "../../../lib/auth";
 import { and, count, desc, eq, ilike, or } from "drizzle-orm";
 import { getDb } from "../../../../db";
@@ -10,7 +11,12 @@ export async function GET(request: Request) {
   if (security) return security;
   const user = await getCurrentUser();
   if (!user || !canViewLogs(effectiveRole(user.email, user.role)))
-    return Response.json({ error: "Доступ заборонено." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Доступ заборонено." },
+      { status: 403 },
+      "/api/admin/logs",
+      false,
+    );
   try {
     const params = new URL(request.url).searchParams;
     const bounded = (value: string | null, fallback: number, max: number) => {
@@ -36,7 +42,7 @@ export async function GET(request: Request) {
       kind ? eq(adminAuditLogs.targetKind, kind) : undefined,
     );
     const db = getDb(),
-      retentionDays = await pruneAuditLogs(db),
+      retentionDays = await pruneAuditLogs(),
       [summary] = await db.select({ total: count() }).from(adminAuditLogs).where(where);
     const total = Number(summary.total),
       page = Math.min(requestedPage, Math.max(1, Math.ceil(total / pageSize)));
@@ -48,8 +54,8 @@ export async function GET(request: Request) {
       .limit(pageSize)
       .offset((page - 1) * pageSize);
     return Response.json({ logs, total, page, pageSize, retentionDays });
-  } catch (error) {
-    console.error(error);
+  } catch {
+    console.error("Request processing failed.");
     return Response.json(
       { error: "Не вдалося завантажити логи. Перевірте міграції БД." },
       { status: 503 },

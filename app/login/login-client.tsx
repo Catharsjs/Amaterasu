@@ -80,14 +80,7 @@ export default function LoginClient({
   }
 
   const requirements = passwordRequirements(form.password);
-  const compositionError =
-    !requirements.uppercase && !requirements.symbol
-      ? t.passwordComposition
-      : !requirements.uppercase
-        ? t.passwordUppercase
-        : !requirements.symbol
-          ? t.passwordSymbol
-          : "";
+  const compositionError = !requirements.symbol ? t.passwordSymbol : "";
   const errors = {
     firstName: namePattern.test(normalizeName(form.firstName)) ? "" : t.errors.firstName,
     lastName: namePattern.test(normalizeName(form.lastName)) ? "" : t.errors.lastName,

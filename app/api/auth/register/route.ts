@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../../lib/security-log";
 import { prepareAuthRequest } from "../../../lib/auth-request";
 import { assertNewPassword } from "../../../lib/password-policy";
 import { RequestBodyError } from "../../../lib/request-body";
@@ -24,7 +25,12 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Invalid request origin." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Invalid request origin." },
+      { status: 403 },
+      "/api/auth/register",
+      true,
+    );
   let registrationEmail = "";
   const genericResponse = () => ({
     ok: true,
@@ -113,7 +119,7 @@ export async function POST(request: Request) {
     if (error instanceof RequestBodyError) return error.response();
     // Uniqueness errors must not become an oracle for whether the email exists.
     if (isNicknameConflict(error)) return Response.json(genericResponse());
-    console.error("Registration failed", error);
+    console.error("Registration failed");
     return Response.json(
       { error: "Не вдалося створити акаунт. Спробуйте пізніше." },
       { status: 500 },

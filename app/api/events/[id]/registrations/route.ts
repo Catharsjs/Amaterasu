@@ -1,3 +1,4 @@
+import { securityDeniedResponse } from "../../../../lib/security-log";
 import { readJsonBody, RequestBodyError } from "../../../../lib/request-body";
 import { getCurrentUser } from "../../../../lib/auth";
 import { publishedRecord } from "../../../../lib/cms/published-record";
@@ -48,7 +49,15 @@ export async function GET(_request: Request, context: Context) {
     const ownEntry = invitations[0]?.team;
     return Response.json(
       {
-        ...publicRegistrationRows(await eventRegistrationRows(id), user?.id),
+        ...publicRegistrationRows(
+          await eventRegistrationRows(
+            id,
+            new URL(_request.url).searchParams.get("cursor") || "",
+            user?.id,
+            true,
+          ),
+          user?.id,
+        ),
         rulesHash: eventConsent(snapshotEvent(event)).rulesHash,
         application: ownEntry
           ? { id: ownEntry.id, name: ownEntry.name, status: ownEntry.status }
@@ -74,7 +83,12 @@ export async function GET(_request: Request, context: Context) {
 }
 export async function POST(request: Request, context: Context) {
   if (!hasValidRequestOrigin(request))
-    return Response.json({ error: "Некоректне джерело запиту." }, { status: 403 });
+    return await securityDeniedResponse(
+      { error: "Некоректне джерело запиту." },
+      { status: 403 },
+      "/api/events/[id]/registrations",
+      true,
+    );
   try {
     const id = await eventId(context);
     const user = await getCurrentUser();

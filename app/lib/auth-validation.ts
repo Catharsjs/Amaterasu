@@ -46,7 +46,6 @@ export function validPassword(value: unknown): value is string {
   return (
     length >= passwordLimits.min &&
     length <= passwordLimits.max &&
-    requirements.uppercase &&
     requirements.symbol &&
     !common &&
     !/^(.)\1+$/u.test(value)

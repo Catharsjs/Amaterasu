@@ -51,6 +51,7 @@ function load(file) {
       process: {
         env: {
           NODE_ENV: "test",
+          EVENT_COMMITMENT_KEY: "synthetic-event-key-".repeat(3),
           AUTH_SECRET: "registration-test-only-secret-".repeat(3),
           PUBLIC_SITE_URL: origin,
         },
@@ -634,8 +635,13 @@ async function main() {
       .set({ data: { ...event.data, status: "finished" } })
       .where(eq(schema.siteContent.id, event.id));
     identity = people[7];
+    const pendingBeforeRead = (await invites(event)).length;
     await profileApi.GET();
-    assert.equal((await invites(event)).length, 0);
+    assert.equal(
+      (await invites(event)).length,
+      pendingBeforeRead,
+      "GET must not perform global cleanup",
+    );
     assert.equal((await entries(event)).length, 5);
     // The maintenance worker runs the same scheduling functions without Next or browser traffic.
     const { execFileSync } = require("node:child_process");
@@ -669,6 +675,7 @@ async function main() {
       return rows;
     };
     await cleanupEventInvitations({ begin: async (callback) => callback(tagged) });
+    assert.equal((await invites(event)).length, 0);
     assert.equal((await invites(race)).length, 0);
     assert.equal(
       (await entries(race)).length,
