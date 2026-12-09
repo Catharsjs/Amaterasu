@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const os = require("node:os");
 const vm = require("node:vm");
 const ts = require("typescript");
 const { PGlite } = require("@electric-sql/pglite");
@@ -10,7 +11,9 @@ const { eq } = require("drizzle-orm");
 let database,
   identity = null;
 const origin = "https://registration.test";
-const sandboxRoot = fs.mkdtempSync(path.join(process.cwd(), "output", "media-security-"));
+const sandboxParent = path.resolve(os.tmpdir());
+const sandboxPrefix = "amaterasu-media-test-";
+const sandboxRoot = fs.mkdtempSync(path.join(sandboxParent, sandboxPrefix));
 const cache = new Map();
 function load(file) {
   file = path.resolve(file);
@@ -249,8 +252,8 @@ async function main() {
   } finally {
     await client.close();
     const resolved = path.resolve(sandboxRoot);
-    assert.equal(path.dirname(resolved), path.resolve("output"));
-    assert.ok(path.basename(resolved).startsWith("media-security-"));
+    assert.equal(path.dirname(resolved), sandboxParent);
+    assert.ok(path.basename(resolved).startsWith(sandboxPrefix));
     fs.rmSync(resolved, { recursive: true, force: true });
   }
 }
