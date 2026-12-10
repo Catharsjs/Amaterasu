@@ -29,15 +29,7 @@ export default async function PantheonMemberPage({
     <MemberPageClient
       member={member}
       context={String(data.name || "")}
-      back={
-        from === "home"
-          ? "/"
-          : from === "pantheon"
-            ? "/pantheon"
-            : fromEvent
-              ? `/events/${record.id}`
-              : "/pantheon"
-      }
+      back={from === "home" ? "/" : fromEvent ? `/events/${record.id}` : "/"}
     />
   );
 }

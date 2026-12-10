@@ -5,7 +5,7 @@ export const visitorPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function analyticsPath(value: unknown): string | null {
   if (typeof value !== "string" || value.length > 240) return null;
-  return /^(?:\/|\/(?:news|events|partners|about|pantheon)|\/events\/[1-9]\d*(?:\/register)?|\/news\/[a-zA-Z0-9_-]+|\/(?:pantheon|team)\/[a-zA-Z0-9_-]+)$/.test(
+  return /^(?:\/|\/(?:news|events|partners|about)|\/events\/[1-9]\d*(?:\/register)?|\/news\/[a-zA-Z0-9_-]+|\/(?:pantheon|team)\/[a-zA-Z0-9_-]+)$/.test(
     value,
   )
     ? value

@@ -11,32 +11,32 @@
 
 ## Project map
 
-| Path                                                                       | Responsibility                                                                                                |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `app/layout.tsx`                                                           | Root HTML document, metadata, global styles and language provider.                                            |
-| `app/page.tsx`                                                             | Public home page.                                                                                             |
-| `app/site-chrome.tsx`                                                      | Shared header, navigation, account controls and footer.                                                       |
-| `app/use-language.ts`                                                      | Ukrainian/English state, language cookie and browser preference synchronization.                              |
-| `app/globals.css`, `app/responsive.css`                                    | Shared visual styles and responsive layouts.                                                                  |
-| `app/brand-wordmark.*`                                                     | Shared brand wordmark component and its styles.                                                               |
-| `app/about/`, `app/events/`, `app/partners/`, `app/pantheon/`, `app/team/` | Public organization, event, partner, achievement and member pages.                                            |
-| `app/news/`                                                                | News listing, published article pages and localization.                                                       |
-| `app/login/`, `app/register/`                                              | Separate authentication routes sharing the existing form component; email verification and password recovery. |
-| `app/profile/`                                                             | Signed-in profile, avatar and connected game profiles.                                                        |
-| `app/admin/`                                                               | Content management interface, editors and development previews.                                               |
-| `app/api/`                                                                 | Server HTTP endpoints for authentication, content, uploads, profiles and integrations.                        |
-| `app/lib/auth.ts`                                                          | Database sessions, current-user lookup and safe return URLs.                                                  |
-| `app/lib/auth-validation.ts`                                               | Shared identity and password validation rules.                                                                |
-| `app/lib/password.ts`                                                      | Scrypt hashing and legacy bcrypt verification.                                                                |
-| `app/lib/verification.ts`, `app/lib/email.ts`                              | Verification/reset codes and SMTP delivery.                                                                   |
-| `app/lib/access.ts`                                                        | Owner detection and role permissions.                                                                         |
-| `app/lib/cms/`                                                             | Content definitions, validation, public views, localization, partner slider and audit helpers.                |
-| `db/index.ts`, `db/schema.ts`                                              | Database connection and Drizzle table definitions.                                                            |
-| `drizzle-pg/`                                                              | SQL migration history and Drizzle metadata. Preserve existing migrations.                                     |
-| `scripts/`                                                                 | Migration runner, audit cleanup worker and regression checks.                                                 |
-| `public/`                                                                  | Static images, SVG icons and fonts served directly by Next.js.                                                |
-| `Dockerfile`, `docker-compose.yml`, `Caddyfile`                            | Production image, services, persistent volumes and reverse proxy.                                             |
-| `docker-compose.dev.yml`                                                   | Local PostgreSQL and Mailpit services.                                                                        |
+| Path                                                                                       | Responsibility                                                                                                                |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `app/layout.tsx`                                                                           | Root HTML document, metadata, global styles and language provider.                                                            |
+| `app/page.tsx`                                                                             | Public home page.                                                                                                             |
+| `app/site-chrome.tsx`                                                                      | Shared header, navigation, account controls and footer.                                                                       |
+| `app/use-language.ts`                                                                      | Ukrainian/English state, language cookie and browser preference synchronization.                                              |
+| `app/globals.css`, `app/responsive.css`                                                    | Shared visual styles and responsive layouts.                                                                                  |
+| `app/brand-wordmark.*`                                                                     | Shared brand wordmark component and its styles.                                                                               |
+| `app/about/`, `app/events/`, `app/partners/`, `app/pantheon/[id]/[memberId]/`, `app/team/` | Public organization, event, partner and member pages; winner biographies remain separate from the removed standalone listing. |
+| `app/news/`                                                                                | News listing, published article pages and localization.                                                                       |
+| `app/login/`, `app/register/`                                                              | Separate authentication routes sharing the existing form component; email verification and password recovery.                 |
+| `app/profile/`                                                                             | Signed-in profile, avatar and connected game profiles.                                                                        |
+| `app/admin/`                                                                               | Content management interface, editors and development previews.                                                               |
+| `app/api/`                                                                                 | Server HTTP endpoints for authentication, content, uploads, profiles and integrations.                                        |
+| `app/lib/auth.ts`                                                                          | Database sessions, current-user lookup and safe return URLs.                                                                  |
+| `app/lib/auth-validation.ts`                                                               | Shared identity and password validation rules.                                                                                |
+| `app/lib/password.ts`                                                                      | Scrypt hashing and legacy bcrypt verification.                                                                                |
+| `app/lib/verification.ts`, `app/lib/email.ts`                                              | Verification/reset codes and SMTP delivery.                                                                                   |
+| `app/lib/access.ts`                                                                        | Owner detection and role permissions.                                                                                         |
+| `app/lib/cms/`                                                                             | Content definitions, validation, public views, localization, partner slider and audit helpers.                                |
+| `db/index.ts`, `db/schema.ts`                                                              | Database connection and Drizzle table definitions.                                                                            |
+| `drizzle-pg/`                                                                              | SQL migration history and Drizzle metadata. Preserve existing migrations.                                                     |
+| `scripts/`                                                                                 | Migration runner, audit cleanup worker and regression checks.                                                                 |
+| `public/`                                                                                  | Static images, SVG icons and fonts served directly by Next.js.                                                                |
+| `Dockerfile`, `docker-compose.yml`, `Caddyfile`                                            | Production image, services, persistent volumes and reverse proxy.                                                             |
+| `docker-compose.dev.yml`                                                                   | Local PostgreSQL and Mailpit services.                                                                                        |
 
 ### How the application fits together
 

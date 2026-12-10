@@ -14,7 +14,7 @@ for (const [page, languages] of Object.entries(defaults))
     const kind = `page-${page}-${lang}`;
     pageDefaults[kind] = flatten(copy);
     collections[kind] = {
-      label: `${({ home: "Головна", events: "Події", partners: "Партнери", about: "Про нас", pantheon: "Пантеон" } as Record<string, string>)[page]} / ${lang.toUpperCase()}`,
+      label: `${({ home: "Головна", events: "Події", partners: "Партнери", about: "Про нас" } as Record<string, string>)[page]} / ${lang.toUpperCase()}`,
       fields: Object.keys(pageDefaults[kind]).map(
         (key) => ({ key, label: key, type: "textarea" }) as Field,
       ),

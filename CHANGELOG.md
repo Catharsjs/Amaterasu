@@ -2,10 +2,15 @@
 
 ## Unreleased
 
+### Pages
+
+- Remove the standalone `/pantheon` listing while retaining winner sections on the home and tournament pages and their player biographies.
+- Remove the partner-page screenshot from the gallery; keep the public partner page.
+
 ### Documentation
 
 - Translate the project overview, complete page guide, operations checklist and GitHub release description into English.
-- Replace preview images with 12 direct captures of the live English website at 1920×1080 (16:9).
+- Replace preview images with 10 direct captures of the live English website at 1920×1080 (16:9).
 - Record capture URLs and timestamps; remove demonstration screenshots of protected pages.
 
 ## 1.1.0 — 2026-12-10

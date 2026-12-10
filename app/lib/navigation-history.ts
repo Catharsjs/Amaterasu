@@ -33,7 +33,6 @@ export function returnLabel(href: string, language: "uk" | "en") {
     return uk ? "До реєстрації" : "Back to registration";
   if (path === "/news") return uk ? "До новин" : "Back to news";
   if (path.startsWith("/news/")) return uk ? "До новини" : "Back to the article";
-  if (path === "/pantheon") return uk ? "До пантеону" : "Back to the pantheon";
   if (path.startsWith("/pantheon/") || path.startsWith("/team/"))
     return uk ? "До біографії" : "Back to the biography";
   if (path === "/partners") return uk ? "До партнерів" : "Back to partners";

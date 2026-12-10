@@ -57,7 +57,7 @@ export function restoreWorkspace(value: unknown): DraftWorkspace {
   const validKind = (kind: string) => Object.hasOwn(collections, kind) || kind === sliderLayoutKind;
   const validSection = (key: string) =>
     Object.hasOwn(collections, key) ||
-    ["home", "events", "partners", "about", "pantheon"].some((page) => key === `page-${page}`);
+    ["home", "events", "partners", "about"].some((page) => key === `page-${page}`);
   const drafts: Record<string, ContentRecord> = {};
   for (const [key, row] of Object.entries(stored.drafts || {})) {
     if (

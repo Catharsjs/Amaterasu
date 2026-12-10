@@ -1110,6 +1110,7 @@ test("real production Next HTTP headers and isolated Chrome browser", async (t) 
     for (const [route, options] of [
       ["/login", {}],
       ["/phase2-missing-page", {}],
+      ["/pantheon", {}],
       ["/api/auth/session", {}],
       [
         "/api/auth/login",
@@ -1138,6 +1139,7 @@ test("real production Next HTTP headers and isolated Chrome browser", async (t) 
           !response.body.includes("phase2-synthetic-database-secret"),
       );
       assert.equal(response.headers["access-control-allow-origin"], undefined);
+      if (route === "/pantheon") assert.equal(response.status, 404);
       if (route === "/api/auth/session" && !options.method) {
         assert.equal(response.status, 200);
         assert.match(response.headers["cache-control"], /no-store/);

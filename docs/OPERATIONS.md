@@ -117,7 +117,7 @@ Open `/admin`; the owner manages roles at `/admin/users`. Admin access uses norm
 | -------- | ------------------------------------------------------ |
 | Owner    | All content, users, audit history and role management. |
 | `admin`  | All content, member list and audit history.            |
-| `editor` | News, events and achievements (Pantheon).              |
+| `editor` | News, events and tournament achievements.              |
 | `user`   | No admin access.                                       |
 
 Content sections cover news, partners, team members, events, achievements, social links and page copy. Published content is stored in PostgreSQL; media is stored in `data/uploads`. Content edits do not require a new application build.

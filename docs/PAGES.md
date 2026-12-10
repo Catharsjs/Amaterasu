@@ -60,21 +60,13 @@ The organization's story, identity and development across the years. A scroll-re
 
 A public partner catalog with banners, descriptions, external links and partnership categories. Visibility in this catalog and placement in the header slider are configured separately. A dedicated empty state is shown when there are no published partners.
 
-![Live partners page](screenshots/partners.webp)
-
-### Pantheon `/pantheon`
-
-A history of winning teams and achievements associated with Amaterasu. Published tournament winners produce achievement cards with their lineups and event context; compatible legacy achievement records are also supported. An introductory timeline appears before the first published victory.
-
-![Live pantheon](screenshots/pantheon.webp)
-
 ### Staff member `/team/[id]`
 
 A published organization member's personal page shows their name, nickname, role, portrait and biography. It opens from a staff card elsewhere on the site. Deleted, hidden or invalid IDs return 404. There is no separate `/team` listing in this version.
 
 ### Winning player `/pantheon/[id]/[memberId]`
 
-A profile for a member of a winning lineup, including their biography and team or achievement context. Navigation returns to the related event or pantheon. The route supports event-derived winners (`event-…`) and compatible achievement records; an unknown player returns 404.
+A profile for a member of a winning lineup, including their biography and team or achievement context. Navigation returns to the related event or home page. The route supports event-derived winners (`event-…`) and compatible achievement records; an unknown player returns 404.
 
 These personal pages depend on published records. No invented portraits or replacement identities are used for documentation captures.
 
@@ -118,7 +110,7 @@ Search and manage articles, covers, text/media blocks, categories, dates, source
 
 ### Events `/admin/events`
 
-Create and edit tournaments and viewing events: discipline, formats, capacity, prizes, cover, description, schedule and current stage. Completed tournaments can publish winners and their roster, which feed the pantheon. Editing from a public event can return the editor to that event after completion.
+Create and edit tournaments and viewing events: discipline, formats, capacity, prizes, cover, description, schedule and current stage. Completed tournaments can publish winners and their roster, which appear on the home and tournament pages. Editing from a public event can return the editor to that event after completion.
 
 ### Partners `/admin/partners`
 

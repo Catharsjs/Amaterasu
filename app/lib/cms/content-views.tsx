@@ -477,7 +477,10 @@ export function PantheonCard({
         className={`pantheon-achievement-heading${actionLabel ? " pantheon-heading-with-action" : ""}`}
       >
         {actionLabel && (
-          <Link className="primary-btn pantheon-card-action" href="/pantheon">
+          <Link
+            className="primary-btn pantheon-card-action"
+            href={data.eventId ? `/events/${data.eventId}` : "/events"}
+          >
             {actionLabel}
             <span>↗</span>
           </Link>

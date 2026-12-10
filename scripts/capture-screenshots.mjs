@@ -186,8 +186,6 @@ try {
     ["events", "/events"],
     ["news", "/news"],
     ["about", "/about"],
-    ["partners", "/partners"],
-    ["pantheon", "/pantheon"],
     ["login", "/login"],
     ["register", "/register"],
   ])

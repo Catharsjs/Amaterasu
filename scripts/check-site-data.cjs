@@ -1342,7 +1342,7 @@ async function main() {
   )("app/pantheon/[id]/[memberId]/page.tsx").default;
   for (const [from, expected] of [
     ["home", "/"],
-    ["pantheon", "/pantheon"],
+    ["pantheon", "/events/8"],
     ["event", "/events/8"],
     [undefined, "/events/8"],
     ["https://evil.example", "/events/8"],
@@ -1364,7 +1364,6 @@ async function main() {
   )("app/team/member-page-client.tsx").default;
   for (const [back, label] of [
     ["/", "Back to home"],
-    ["/pantheon", "Back to the pantheon"],
     ["/events/8", "Back to event"],
   ]) {
     const markup = renderToString(
@@ -1479,38 +1478,6 @@ async function main() {
     },
   };
   assert.equal(pantheonRecords([hiddenWinners]).length, 0);
-  const PantheonPage = load("app/pantheon/page.tsx").default;
-  const renderPantheon = (records) =>
-    renderToString(
-      React.createElement(
-        SiteDataProvider,
-        { initialData: { ...initialData, records } },
-        React.createElement(PantheonPage),
-      ),
-    );
-  assert.equal(
-    (renderPantheon([olderWinner, newerWinner]).match(/class="content-pantheon-card"/g) || [])
-      .length,
-    2,
-    "The full Pantheon page retains previous champions",
-  );
-  const pantheonHtml = renderPantheon([
-    withWinners,
-    { ...detailRecord, id: 73, kind: "pantheon", visible: true, data: winnersData },
-  ]);
-  assert.equal(
-    (pantheonHtml.match(/class="content-pantheon-card"/g) || []).length,
-    1,
-    "The Pantheon page displays tournament winners once, including imported entries",
-  );
-  assert.ok(pantheonHtml.includes("Champion team"));
-  assert.ok(pantheonHtml.includes("/assets/group.png"));
-  assert.ok(!pantheonHtml.includes("history-timeline-empty"));
-  for (const records of [[], [hiddenWinners], [{ ...withWinners, visible: false }]]) {
-    const emptyPantheon = renderPantheon(records);
-    assert.ok(emptyPantheon.includes("history-timeline-empty"));
-    assert.ok(!emptyPantheon.includes('class="content-pantheon-card"'));
-  }
   assert.ok(
     !renderToString(
       React.createElement(EventDetailContent, { record: hiddenWinners, lang: "en" }),

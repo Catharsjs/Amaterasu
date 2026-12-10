@@ -59,7 +59,6 @@ const pageLabels: Record<string, string> = {
   events: "Події",
   partners: "Партнери",
   about: "Про нас",
-  pantheon: "Пантеон",
 };
 
 const sectionIcons: Record<string, string> = {

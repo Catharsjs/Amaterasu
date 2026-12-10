@@ -201,9 +201,7 @@ navigate("/news");
 for (const [source, profile] of [
   ["/", "/team/5"],
   ["/", "/pantheon/event-32/player-1?from=home"],
-  ["/pantheon", "/pantheon/event-32/player-1?from=pantheon"],
   ["/events/32", "/pantheon/event-32/player-1?from=event"],
-  ["/pantheon", "/pantheon/event-32/player-1"],
   ["/events/32", "/pantheon/event-32/player-1"],
 ]) {
   navigate("/news");
@@ -269,8 +267,8 @@ assert.equal(backLink("/events").props.href, "/");
 assert.ok(backLink("/events").props.children.join("").includes("Повернутися на головну"));
 userScroll(900);
 navigate("/pantheon/event-32/player-1");
-assert.equal(backLink("/pantheon").props.href, "/events/32");
-clickBack("/pantheon");
+assert.equal(backLink("/events/32").props.href, "/events/32");
+clickBack("/events/32");
 assert.equal(pathname, "/events/32");
 assert.equal(window.scrollY, 900);
 assert.equal(

@@ -368,25 +368,5 @@
       "discordLabel": "people on Discord",
       "viewersLabel": "viewers on the stream"
     }
-  },
-  "pantheon": {
-    "uk": {
-      "eyebrow": "AMATERASU / ПАНТЕОН",
-      "title": "НАША ІСТОРІЯ",
-      "intro": "Хронологія Amaterasu Esports — від першої ідеї до майбутніх турнірів, команд і легенд.",
-      "chapter": "Початок шляху",
-      "body": "Amaterasu Esports створює відкритий простір для гравців, команд і фанатів. Ми проводимо чесні турніри, розповідаємо сильні історії та будуємо спільноту, де кожен матч має значення.",
-      "beginning": "Все тільки починається",
-      "beginningText": "Наступні події, перемоги й імена з’являтимуться тут у міру того, як розвиватиметься історія Amaterasu."
-    },
-    "en": {
-      "eyebrow": "AMATERASU / PANTHEON",
-      "title": "OUR HISTORY",
-      "intro": "The Amaterasu Esports timeline — from the first idea to future tournaments, teams and legends.",
-      "chapter": "The journey begins",
-      "body": "Amaterasu Esports creates an open space for players, teams and fans. We run fair tournaments, tell powerful stories and build a community where every match matters.",
-      "beginning": "This is only the beginning",
-      "beginningText": "Future events, victories and names will appear here as the Amaterasu story continues to unfold."
-    }
   }
 }
