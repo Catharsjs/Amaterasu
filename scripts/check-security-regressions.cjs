@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Isolated audit of real TypeScript modules. */
-// Run: node --test scripts/security-audit.test.cjs
-// ASVS acceptance gate: node scripts/security-audit.test.cjs --require-asvs
+// Run: node --test scripts/check-security-regressions.cjs
 // Regression assertions reflect the explicitly accepted product policy; no TODO failures.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");

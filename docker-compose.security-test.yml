@@ -1,0 +1,47 @@
+# Isolated synthetic PostgreSQL 17 rehearsal. No production env_file, bind mounts,
+# host ports, or persistent volumes. Run using a separate Compose project name.
+services:
+  source:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: fixture_admin
+      POSTGRES_PASSWORD: synthetic-admin-password-000000000000000000
+      POSTGRES_DB: fixture
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U fixture_admin -d fixture"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  verifier:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: fixture_restore
+      POSTGRES_PASSWORD: synthetic-restore-password-000000000000000000
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U fixture_restore -d postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile.backup
+      target: verification-tests
+    environment:
+      BACKUP_POSTGRES_FIXTURE: isolated-synthetic-only
+      PGHOST: source
+      PGUSER: fixture_backup
+      PGPASSWORD: synthetic-dump-password-000000000000000000
+      PGDATABASE: fixture
+      RESTORE_PGHOST: verifier
+      RESTORE_PGUSER: fixture_restore
+      RESTORE_PGPASSWORD: synthetic-restore-password-000000000000000000
+      BACKUP_ENCRYPTION_PASSWORD: synthetic-backup-encryption-password-000000000000
+    depends_on:
+      source: { condition: service_healthy }
+      verifier: { condition: service_healthy }
+networks:
+  default:
+    internal: true

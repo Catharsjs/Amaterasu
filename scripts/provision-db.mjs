@@ -12,16 +12,27 @@ if (decodeURIComponent(new URL(url).username) === role)
 const workerRoles = [
   [process.env.AUDIT_DB_USER || "amaterasu_audit", process.env.AUDIT_DB_PASSWORD, "retention"],
   [process.env.MONITOR_DB_USER || "amaterasu_monitor", process.env.MONITOR_DB_PASSWORD, "reader"],
+  [process.env.BACKUP_DB_USER || "amaterasu_backup", process.env.BACKUP_DB_PASSWORD, "backup"],
 ];
 const migrationUser = decodeURIComponent(new URL(url).username);
+const migrationPassword = decodeURIComponent(new URL(url).password);
 const roleNames = [role, ...workerRoles.map(([name]) => name)];
 if (new Set(roleNames).size !== roleNames.length || roleNames.includes(migrationUser))
-  throw new Error("Runtime, retention, monitor and migration roles must all differ.");
+  throw new Error("Runtime, retention, monitor, backup and migration roles must all differ.");
 for (const [name, secret] of workerRoles) {
-  if (!/^[a-z][a-z0-9_]{2,40}$/.test(name) || !secret || secret.length < 32 || secret === password)
-    throw new Error("Configure independent AUDIT_DB_PASSWORD and MONITOR_DB_PASSWORD (32+ chars)");
+  if (
+    !/^[a-z][a-z0-9_]{2,40}$/.test(name) ||
+    !secret ||
+    secret.length < 32 ||
+    secret === password ||
+    secret === migrationPassword
+  )
+    throw new Error(
+      "Configure independent AUDIT_DB_PASSWORD, MONITOR_DB_PASSWORD and BACKUP_DB_PASSWORD (32+ chars)",
+    );
 }
-if (workerRoles[0][1] === workerRoles[1][1]) throw new Error("Worker passwords must differ.");
+if (new Set([password, ...workerRoles.map(([, secret]) => secret)]).size !== workerRoles.length + 1)
+  throw new Error("All runtime and worker passwords must differ.");
 const sql = postgres(url, { max: 1, prepare: false });
 try {
   await sql.begin(async (tx) => {
@@ -50,7 +61,16 @@ try {
       await tx`grant usage on schema public to ${tx(name)}`;
       await tx`revoke all on all tables in schema public from ${tx(name)}`;
       await tx`revoke all on all sequences in schema public from ${tx(name)}`;
-      if (scope === "reader") await tx`grant select on security_events to ${tx(name)}`;
+      if (scope === "backup") {
+        await tx`alter role ${tx(name)} noinherit`;
+        await tx`grant usage on schema drizzle to ${tx(name)}`;
+        await tx`grant select on all tables in schema public, drizzle to ${tx(name)}`;
+        await tx`grant select on all sequences in schema public, drizzle to ${tx(name)}`;
+        // Only the singleton coordination row permits SELECT FOR UPDATE.
+        await tx`insert into media_storage_lock(id) values(1) on conflict do nothing`;
+        await tx`grant update(id) on media_storage_lock to ${tx(name)}`;
+        await tx`alter role ${tx(name)} set idle_in_transaction_session_timeout = '35min'`;
+      } else if (scope === "reader") await tx`grant select on security_events to ${tx(name)}`;
       else {
         await tx`grant select on admin_audit_logs, security_events, event_identity_commitments, site_content, news_posts, player_teams, team_members, event_teams, event_invitations, event_registrations, media_assets, media_deletion_jobs, media_storage_lock to ${tx(name)}`;
         await tx`grant select(id, avatar_key, photo_url) on users to ${tx(name)}`;

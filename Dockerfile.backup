@@ -1,5 +1,17 @@
-FROM postgres:17-alpine
+FROM node:22-alpine AS dependencies
+WORKDIR /dependencies
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts
+
+FROM postgres:17-alpine AS backup
 RUN apk add --no-cache nodejs
+WORKDIR /opt/backup
+COPY --from=dependencies /dependencies/node_modules/postgres ./node_modules/postgres
 COPY scripts/backup.sh /usr/local/bin/amaterasu-backup
-COPY scripts/encrypt-backup.mjs /usr/local/bin/encrypt-backup.mjs
+COPY scripts/backup.mjs scripts/backup-media.mjs scripts/encrypt-backup.mjs ./
 ENTRYPOINT ["sh", "/usr/local/bin/amaterasu-backup"]
+
+FROM backup AS verification-tests
+COPY scripts/backup-postgres.test.mjs scripts/provision-db.mjs scripts/db-role-command.mjs ./
+COPY drizzle-pg ./drizzle-pg
+ENTRYPOINT ["node", "/opt/backup/backup-postgres.test.mjs"]

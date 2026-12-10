@@ -16,6 +16,8 @@ npm-debug.log*
 .agents
 backups
 output
+docs/screenshots
+__pycache__
 design-assets
 amaterasu-db*.sql
 amaterasu-uploads*.tar.gz

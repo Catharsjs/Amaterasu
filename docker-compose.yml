@@ -5,9 +5,16 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     ports: ["127.0.0.1:24224:24224"]
+    mem_limit: 128m
+    pids_limit: 64
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "5"
+        compress: "true"
     volumes:
       - ./fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
-      - security_logs:/logs
 
   db:
     image: postgres:17-alpine
@@ -80,6 +87,8 @@ services:
       AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:?Set AUDIT_DB_PASSWORD}
       MONITOR_DB_USER: ${MONITOR_DB_USER:-amaterasu_monitor}
       MONITOR_DB_PASSWORD: ${MONITOR_DB_PASSWORD:?Set MONITOR_DB_PASSWORD}
+      BACKUP_DB_USER: ${BACKUP_DB_USER:-amaterasu_backup}
+      BACKUP_DB_PASSWORD: ${BACKUP_DB_PASSWORD:?Set BACKUP_DB_PASSWORD}
     depends_on:
       db:
         condition: service_healthy
@@ -119,22 +128,47 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backup
+      target: backup
     restart: on-failure
+    stop_grace_period: 1m
     user: "${BACKUP_UID:-1000}:${BACKUP_GID:-1000}"
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:
       PGHOST: db
       PGDATABASE: ${POSTGRES_DB}
-      PGUSER: ${POSTGRES_USER}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGUSER: ${BACKUP_DB_USER:-amaterasu_backup}
+      PGPASSWORD: ${BACKUP_DB_PASSWORD:?Set BACKUP_DB_PASSWORD}
+      RESTORE_PGHOST: backup-verify
+      RESTORE_PGUSER: amaterasu_restore
+      RESTORE_PGPASSWORD: ${BACKUP_RESTORE_PASSWORD:?Set independent BACKUP_RESTORE_PASSWORD}
       BACKUP_ENCRYPTION_PASSWORD: ${BACKUP_ENCRYPTION_PASSWORD:?Set BACKUP_ENCRYPTION_PASSWORD}
+    networks: [default, backup-verification]
     volumes:
       - uploads_data:/uploads:ro
       - ${BACKUP_DIRECTORY:-./backups}:/backups
     depends_on:
       migrate:
         condition: service_completed_successfully
+      backup-verify:
+        condition: service_healthy
+
+  # A disposable cluster: never mount postgres_data or expose a host port here.
+  backup-verify:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: amaterasu_restore
+      POSTGRES_PASSWORD: ${BACKUP_RESTORE_PASSWORD:?Set independent BACKUP_RESTORE_PASSWORD}
+    networks: [backup-verification]
+    tmpfs:
+      - /var/lib/postgresql/data:mode=0700,size=${BACKUP_RESTORE_TMPFS_SIZE:-1g}
+    mem_limit: ${BACKUP_RESTORE_MEMORY:-2g}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U amaterasu_restore -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   audit-retention:
     build: .
@@ -169,8 +203,11 @@ services:
     depends_on:
       - app
 
+networks:
+  backup-verification:
+    internal: true
+
 volumes:
-  security_logs:
   postgres_data:
   uploads_data:
   caddy_data:

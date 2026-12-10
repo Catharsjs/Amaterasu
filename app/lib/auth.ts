@@ -69,16 +69,14 @@ export async function rotateSession(tx: Tx, userId: number, oldId: string) {
   if (!old) throw new Error("Session expired");
   const next = newSessionToken();
   const now = new Date();
-  await tx
-    .insert(sessions)
-    .values({
-      ...old,
-      id: next.id,
-      publicId: randomBytes(16).toString("hex"),
-      mfaVerifiedAt: now,
-      authenticatedAt: now,
-      lastSeenAt: now,
-    });
+  await tx.insert(sessions).values({
+    ...old,
+    id: next.id,
+    publicId: randomBytes(16).toString("hex"),
+    mfaVerifiedAt: now,
+    authenticatedAt: now,
+    lastSeenAt: now,
+  });
   return { token: next.token, expires: old.expiresAt };
 }
 export async function createSession(userId: number, verifiedHash?: string) {
