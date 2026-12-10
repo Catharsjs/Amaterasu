@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
-    "drizzle-orm": "0.45.2",
+    "drizzle-orm": "0.45.4",
     "next": "16.4.5",
     "nodemailer": "10.4.0",
     "parse5": "^8.1.1",
