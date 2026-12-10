@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Documentation
+
+- Translate the project overview, complete page guide, operations checklist and GitHub release description into English.
+- Replace preview images with 12 direct captures of the live English website at 1920×1080 (16:9).
+- Record capture URLs and timestamps; remove demonstration screenshots of protected pages.
+
 ## 1.1.0 — 2026-12-10
 
 ### Platform

@@ -1,196 +1,170 @@
-# Сторінки Amaterasu Esports
+# Amaterasu Esports pages
 
-[← Огляд проєкту](../README.md) · [Архітектура](ARCHITECTURE.md) · [Експлуатація](OPERATIONS.md)
+[← Project overview](../README.md) · [Architecture](ARCHITECTURE.md) · [Operations](OPERATIONS.md)
 
-Каталог охоплює всі `page.tsx` маршрути та розділи, які обробляє універсальний CMS-маршрут. Інтерфейс підтримує українську й англійську мови. У публічну частину потрапляють опубліковані записи; доступ до приватних сторінок і дій залежить від сесії та ролі.
+This guide covers every `page.tsx` route and the sections handled by the shared CMS route. The application supports Ukrainian and English. Public pages display published records; private pages and actions depend on the user's session and role.
 
-Зображення нижче — справжні browser captures локального preview на viewport 1440×1000. Дані демонстраційні. Порожній список у preview означає, що дані ще не створені, а не помилку завантаження.
+All screenshots are captured directly from the **live website**, using its English interface at **1920×1080 (16:9)**. Their content is published website data. Editorial descriptions may remain Ukrainian where the live site has no published English translation. No demonstration records, client-side content substitutions or authenticated accounts are used. Empty lists represent the live site's state at capture time. Source URLs and capture timestamps are recorded in [the capture manifest](screenshots/captures.json).
 
-## Публічний сайт
+## Public website
 
-### Головна `/`
+### Home `/`
 
-Вхідна сторінка платформи: фірмовий hero, перехід до подій та спільноти, найближчий турнір, останні новини, переможці, команда й партнери. Спільні header/footer містять навігацію, вибір мови та доступ до кабінету. Опублікований CMS-контент підставляється без перероблення сторінки.
+The platform's entry point combines a branded hero, links to events and the community, the next tournament, recent news, winners, staff and partners. Shared navigation includes language selection and account access. Published CMS content updates these sections without changing the page implementation.
 
-![Головна](screenshots/home.webp)
+![Live home page](screenshots/home.webp)
 
-<details><summary>Мобільна версія</summary>
+### Events `/events`
 
-<img src="screenshots/home-mobile.webp" alt="Мобільна головна" width="390" />
+A catalog of tournaments and community viewing events, with cards, statuses and filters. Visitors can find current and completed events, compare disciplines and open a detailed event page. Cards adapt to the event type, schedule and registration status.
 
-</details>
+![Live event catalog](screenshots/events.webp)
 
-### Події `/events`
+### Event `/events/[id]`
 
-Каталог турнірів і пабстомпів із картками, статусами та фільтрацією. Користувач може знайти актуальні й завершені події, порівняти дисципліни та перейти до докладної сторінки. Вигляд картки враховує тип події, розклад і стан реєстрації.
+The central page for a published event includes its banner, title, discipline, format, prize pool, team capacity, description and stage timeline. It connects the announcement, registration, regulations and published results. Viewing events use the relevant venue and schedule instead of tournament-only fields. Hidden or missing records are not exposed as public events.
 
-![Каталог подій](screenshots/events.webp)
+![Live event details](screenshots/event.webp)
 
-### Подія `/events/[id]`
+### Regulations `/events/[id]/regulations`
 
-Центральна сторінка конкретної події: банер, назва, дисципліна, формат, призовий фонд, кількість команд, опис і послідовність етапів. Вона поєднує анонс, інформацію про реєстрацію, регламент та опубліковані результати. Для пабстомпу використовується відповідний розклад і локація замість турнірних полів. Прихований або відсутній запис не відкривається як публічна подія.
+A dedicated link opens the same event with its regulations section selected. The event context remains visible, allowing visitors to return to the overview or registration. This route can be linked from announcements and participation confirmation flows.
 
-![Сторінка події](screenshots/event.webp)
+![Live regulations page](screenshots/regulations.webp)
 
-### Регламент `/events/[id]/regulations`
+### Event registration `/events/[id]/register`
 
-Окреме посилання відкриває сторінку тієї самої події з активним розділом регламенту. Загальний контекст турніру зберігається: користувач бачить, до якої події належать умови, і може повернутися до опису чи реєстрації. Цей маршрут придатний для посилання з анонсу та форми підтвердження участі.
+The team participation flow checks authentication and registration availability, then supports team selection, participation consent and tournament lineup formation. The captain submits the lineup after the required confirmations; starters and substitutes are handled separately. Closed stages, full events or missing consent affect the available actions. Guests are prompted to sign in first.
 
-![Регламент](screenshots/regulations.webp)
+![Live event registration, guest view](screenshots/registration.webp)
 
-### Реєстрація на подію `/events/[id]/register`
+### News `/news`
 
-Потік командної участі: перевірка авторизації й доступності реєстрації, вибір команди, погодження участі та формування турнірного складу. Капітан завершує подання після потрібних підтверджень; основні гравці й запасні враховуються окремо. Закритий етап, заповнена подія чи відсутні підтвердження впливають на доступні дії. Гостю спочатку пропонується увійти.
+A feed of published Amaterasu, Dota 2 and Counter-Strike 2 articles. Cards show the category, cover, title, excerpt and publication date. The selected interface language determines localized copy; unpublished articles remain in the console.
 
-![Реєстрація, гостьовий стан](screenshots/registration.webp)
+![Live news feed](screenshots/news.webp)
 
-### Новини `/news`
+### Article `/news/[slug]`
 
-Стрічка опублікованих матеріалів про Amaterasu, Dota 2 та Counter-Strike 2. Картки містять категорію, банер, заголовок, короткий опис і дату. Мова інтерфейсу визначає локалізований текст; неопубліковані матеріали залишаються в консолі.
+The full article includes its cover, category, date, text and media blocks. Editors can credit the original source and maintain Ukrainian and English versions. Each slug opens a specific article independently of the feed's current filter state.
 
-![Новини](screenshots/news.webp)
+![Live article](screenshots/article.webp)
 
-### Стаття `/news/[slug]`
+### About `/about`
 
-Повний матеріал із банером, категорією, датою, текстовими й медіаблоками. Редактор може вказати першоджерело; локалізація статті використовує українські й англійські поля. Посилання на конкретний slug веде прямо до матеріалу, а не до стану фільтра стрічки.
+The organization's story, identity and development across the years. A scroll-responsive timeline and CMS-managed copy introduce the people and history behind the platform, complementing the event and news sections.
 
-![Стаття](screenshots/article.webp)
+![Live about page](screenshots/about.webp)
 
-### Про нас `/about`
+### Partners `/partners`
 
-Історія та позиціювання організації, її розвиток за роками й візуальні розділи бренду. Сторінка використовує timeline з реакцією на прокручування та CMS-копірайт. Вона пояснює, хто стоїть за платформою, і доповнює операційні сторінки турнірів та новин.
+A public partner catalog with banners, descriptions, external links and partnership categories. Visibility in this catalog and placement in the header slider are configured separately. A dedicated empty state is shown when there are no published partners.
 
-![Про нас](screenshots/about.webp)
+![Live partners page](screenshots/partners.webp)
 
-### Партнери `/partners`
+### Pantheon `/pantheon`
 
-Публічний каталог партнерів із банерами, описами, зовнішніми посиланнями та категоріями співпраці. Розміщення на цій сторінці та присутність у header slider налаштовуються окремо. Якщо партнерів ще немає, сторінка показує передбачений порожній стан.
+A history of winning teams and achievements associated with Amaterasu. Published tournament winners produce achievement cards with their lineups and event context; compatible legacy achievement records are also supported. An introductory timeline appears before the first published victory.
 
-![Партнери](screenshots/partners.webp)
+![Live pantheon](screenshots/pantheon.webp)
 
-### Пантеон `/pantheon`
+### Staff member `/team/[id]`
 
-Історія перемог і команд, які стали частиною Amaterasu. Опубліковані переможці турнірів формують картки досягнень зі складом та контекстом події; підтримуються й сумісні попередні записи. До першої опублікованої перемоги відображається вступний timeline.
+A published organization member's personal page shows their name, nickname, role, portrait and biography. It opens from a staff card elsewhere on the site. Deleted, hidden or invalid IDs return 404. There is no separate `/team` listing in this version.
 
-![Пантеон](screenshots/pantheon.webp)
+### Winning player `/pantheon/[id]/[memberId]`
 
-### Представник команди `/team/[id]`
+A profile for a member of a winning lineup, including their biography and team or achievement context. Navigation returns to the related event or pantheon. The route supports event-derived winners (`event-…`) and compatible achievement records; an unknown player returns 404.
 
-Персональна сторінка опублікованого учасника організації: ім’я, нікнейм, посада, фотографія та біографія. Відкривається з картки команди на сайті. Видалений, прихований чи некоректний ID повертає сторінку 404. Окремого каталогу `/team` у поточній версії немає.
+These personal pages depend on published records. No invented portraits or replacement identities are used for documentation captures.
 
-### Гравець-переможець `/pantheon/[id]/[memberId]`
+## Accounts
 
-Профіль конкретного учасника переможного складу. До біографії додається контекст команди/досягнення та повернення до події або пантеону. Маршрут підтримує переможців із запису події (`event-…`) і сумісні записи досягнень. Невідомий гравець не підміняється іншим учасником.
+### Login `/login`
 
-Ці дві персональні сторінки не мають скріншотів із вигаданими портретами: їхній вміст залежить від реально опублікованих записів.
+An email/password sign-in form with field validation, actionable errors and a safe return to an internal page. Password recovery and email-code entry use the same authentication interface. Accounts with MFA continue to second-factor verification.
 
-## Обліковий запис
+![Live login page](screenshots/login.webp)
 
-### Вхід `/login`
+### Registration `/register`
 
-Email/password форма входу з перевіркою полів, зрозумілими помилками та поверненням на дозволену внутрішню сторінку. У цьому ж інтерфейсі реалізовано відновлення пароля та введення email-кодів. Коли акаунт потребує MFA, потік продовжується підтвердженням другого фактора.
+A separate account-creation entry point shares the authentication component. After validation, users confirm their email with a code. Invalid fields and attempt limits are reflected in the form; language and the safe return path are retained through the flow.
 
-![Вхід](screenshots/login.webp)
+![Live account registration](screenshots/register.webp)
 
-### Реєстрація `/register`
+### Profile `/profile`
 
-Окрема початкова форма створення акаунта зі спільним auth-компонентом. Після перевірки даних користувач підтверджує email кодом; невалідні поля й обмеження спроб відображаються у формі. Мова й безпечний маршрут повернення зберігаються в межах потоку.
+The authenticated player's account has five tabs. **Profile** contains the public ID, name, nickname, avatar and contacts. **Integrations** contains supported game profiles. **Teams** provides team creation, rosters, invitations and captaincy. **Requests** collects incoming/outgoing invitations and participation consent. **Match history** displays tournament participation. Sensitive actions can require a verified email, password or email code.
 
-![Реєстрація акаунта](screenshots/register.webp)
+The initial tab supports `?tab=profile|integrations|teams|requests|matches`. A development-only `?preview=1` mode exists for local work. It does not provide production access to another user's account.
 
-### Профіль `/profile`
+This page requires authentication and is documented without a production account screenshot.
 
-Особистий кабінет авторизованого користувача. Вкладка **Профіль** містить публічний ID, ім’я, нікнейм, аватар і контакти; **Інтеграції** — підтримувані ігрові профілі. У **Командах** доступні створення команди, склад, запрошення й капітанство; **Запити** збирають вхідні/вихідні запрошення та погодження участі. **Матчі** показують турнірну історію. Окремі дії можуть вимагати підтверджений email, пароль або email-код.
+### Account security `/security`
 
-Вибір вкладки підтримує `?tab=profile|integrations|teams|requests|matches`. Для локальних демонстрацій існує `?preview=1`, доступний лише у development preview; це не публічний доступ до чужих даних.
+TOTP setup, authenticator confirmation, one-use recovery codes and session management. With MFA enabled, this page can complete the second-factor sign-in step; `?manage=1` opens management for an already verified session. MFA is required for administrative access and optional for ordinary members. Sessions last 30 days under the product's policy.
 
-![Профіль](screenshots/profile.webp)
+Authenticator secrets, QR codes and recovery codes are not included in repository screenshots.
 
-<details><summary>Розділ команд</summary>
+## Administration console
 
-![Команди](screenshots/teams.webp)
+`/admin` routes users to an allowed workspace. Production requires the relevant role and verified MFA. Both navigation and server-side permissions follow the role. A local development preview is available for layout work, but its screenshots are not presented as live production pages.
 
-</details>
+CMS collections share a route pattern: `/admin/<section>` lists records, `/admin/<section>/new` creates one and `/admin/<section>/<id>/edit` edits it. Applicable fields depend on the record type. Editors support drafts, validation and explicit save/cancel actions. Protected console pages are described below without screenshots from an authenticated production session.
 
-### Безпека акаунта `/security`
+### News `/admin/news`
 
-Налаштування TOTP, підтвердження підключення authenticator, одноразові recovery codes і керування сесіями. За ввімкненого MFA сторінка також завершує вхід другим фактором; `?manage=1` відкриває налаштування для вже підтвердженої сесії. Для адміністративного доступу MFA обов’язкове; для звичайного учасника — добровільне. Термін сесії — 30 днів відповідно до політики продукту.
+Search and manage articles, covers, text/media blocks, categories, dates, sources and website publication. Import and translation tools assist editing; uploaded media is validated and stored separately. Opening or saving a local draft does not automatically publish an article.
 
-Скріншоти TOTP secrets, QR-кодів і recovery codes не включено до репозиторію.
+### Events `/admin/events`
 
-## Адміністративна консоль
+Create and edit tournaments and viewing events: discipline, formats, capacity, prizes, cover, description, schedule and current stage. Completed tournaments can publish winners and their roster, which feed the pantheon. Editing from a public event can return the editor to that event after completion.
 
-Вхід `/admin` спрямовує користувача на дозволений робочий розділ. У production потрібні відповідна роль і підтверджене MFA. Меню та серверні обмеження враховують роль; локальний preview дає можливість оглянути макет без реальних акаунтів.
+### Partners `/admin/partners`
 
-Для CMS-колекцій маршрути мають спільний формат: `/admin/<section>` — список, `/admin/<section>/new` — створення, `/admin/<section>/<id>/edit` — редагування. Застосовність полів залежить від типу запису. Редактори підтримують чернетки, перевірку полів і явне збереження або скасування змін.
+Manage partner names, categories, banners, descriptions and external URLs. Catalog publication and header-slider participation are independent settings. Creation and editing follow the common CMS routes.
 
-### Новини `/admin/news`
+### Staff `/admin/team`
 
-Пошук і керування матеріалами, створення банера та текстових/медіаблоків, категорії, дата, джерело й публікація на сайті. Є інструменти імпорту й перекладу; медіа перевіряються та зберігаються окремо. Чернетка редактора не стає публічною лише через відкриття форми.
+Maintain public organization members: names, roles in both languages, portraits, biographies and ordering. A published record provides the staff card and `/team/[id]` page. This collection is separate from registered users and their permissions.
 
-![Редактор новин](screenshots/admin-news.webp)
+### Advertising `/admin/advertising`
 
-### Події `/admin/events`
+Manage advertising placements and the partner slider: ordering, visibility, images, links and slot layouts. Administrators can change banner presentation without editing site components. `/admin/advertising/new` opens its editor.
 
-Редактор турнірів і пабстомпів: дисципліна, формати, місткість, призи, банер, опис, розклад та поточний етап. Для завершених турнірів додаються переможці й їхній склад — ці записи використовує пантеон. Посилання з публічної події може повертати редактора назад до її сторінки після роботи.
+### Social channels `/admin/socials`
 
-![Редактор подій](screenshots/admin-events.webp)
+Edit community links and their logos for shared site components. The `/admin/socials` list redirects to the advertising workspace; supported create/edit forms use the CMS settings collection.
 
-### Партнери `/admin/partners`
+### Members `/admin/members`
 
-Список і форми партнерських записів: назва, категорія, банер, опис і зовнішня URL. Публічність каталогу та участь у верхньому slider керуються окремо. Підтримано створення й редагування за загальним CMS-форматом маршрутів.
+View registered accounts with role-appropriate search, details and administrative actions. This is account administration, separate from the public organization staff. The legacy `/admin/users` route redirects here rather than maintaining a second implementation.
 
-### Команда `/admin/team`
+### Analytics `/admin/analytics`
 
-Підтримка публічних представників організації: персональні дані, посади двома мовами, портрети, біографії й порядок відображення. Публікація запису створює джерело для картки команди та `/team/[id]`; це відокремлено від ролей зареєстрованих користувачів.
+Period selection and charts summarize activity and tournament participation: visits, unique/repeat participants, event occupancy, conversions and statuses. Changing the period refreshes the data. Local preview shows the layout without invented production metrics.
 
-### Реклама `/admin/advertising`
+### Event history `/admin/event-history`
 
-Робочий простір рекламних розміщень і партнерського slider: порядок, видимість, зображення, посилання та макет доступних слотів. Адміністратор редагує подачу банерів без зміни компонентів сайту. `/admin/advertising/new` відкриває відповідний редактор.
+Review tournament teams, registrations and participation states. This workspace helps organizers inspect submitted lineups, participation history and completed events. Access requires event-management permissions.
 
-![Реклама](screenshots/admin-advertising.webp)
+### Audit logs `/admin/logs`
 
-### Соцмережі `/admin/socials`
+Review administrative changes: who performed an operation, when it happened and which record it affected. Access is role-restricted. Structured security events and container logs are separate operational records rather than the same data displayed on this page.
 
-Редагування посилань спільноти та їхніх логотипів для спільних елементів сайту. Список `/admin/socials` перенаправляє до рекламного workspace; підтримувані форми створення/редагування належать CMS settings.
+### Compatibility routes and service states
 
-### Учасники `/admin/members`
+- `/admin/pantheon` and its CMS forms redirect to `/admin/events`, where tournament winners are managed.
+- Unknown public records and unsupported CMS paths return 404.
+- Unavailable content, empty lists and form errors have dedicated UI states.
+- API endpoints, favicons and the web manifest are service resources rather than user-facing pages.
 
-Перегляд зареєстрованих учасників із доступними для ролі пошуком, деталями та адміністративними діями. Це керування обліковими записами, а не публічною командою організації. Застарілий `/admin/users` перенаправляє сюди й не є окремою реалізацією.
+## Refreshing screenshots
 
-![Учасники](screenshots/admin-members.webp)
-
-### Аналітика `/admin/analytics`
-
-Періоди та графіки для оцінювання активності й турнірної участі: відвідування, унікальні/повторні учасники, заповнення подій, конверсії та статуси. Вибір періоду оновлює дані; preview показує структуру без вигаданих production-метрик.
-
-![Аналітика](screenshots/admin-analytics.webp)
-
-### Історія подій `/admin/event-history`
-
-Адміністративний перегляд команд, реєстрацій і станів участі в турнірах. Допомагає відстежити фактичний склад та історію подання, перевірити результати організаційних дій і працювати з завершеними подіями. Доступ належить ролям із правом керування подіями.
-
-![Історія подій](screenshots/admin-history.webp)
-
-### Журнал `/admin/logs`
-
-Перегляд адміністративних дій: хто, коли й над яким записом виконав операцію. Призначений для розбору змін і відповідальності; доступ до журналу обмежено роллю. Структуровані security events та container logs додатково обробляються на рівні експлуатації й не тотожні цій сторінці.
-
-![Журнал дій](screenshots/admin-logs.webp)
-
-### Сумісні маршрути та службові стани
-
-- `/admin/pantheon` та його CMS-форми перенаправляють до `/admin/events`: переможці керуються в контексті події.
-- Невідомі публічні записи й нерозпізнані CMS-маршрути показують 404.
-- Недоступність контенту, порожні списки та помилки форм мають окремі UI-стани.
-- API, favicon і web manifest — службові ресурси, а не окремі користувацькі сторінки.
-
-## Оновлення скріншотів
-
-Запустіть локальний development preview з `ADMIN_PREVIEW=true`, а потім:
+Capture the approved public live website with an existing Chrome/Chromium installation:
 
 ```sh
-node scripts/capture-screenshots.mjs http://127.0.0.1:3000
+node scripts/capture-screenshots.mjs https://amaterasu-esports.pp.ua
 ```
 
-Потрібен уже встановлений Chrome/Chromium (`CHROME_PATH` для нестандартного шляху). Скрипт працює лише з loopback-адресою, створює окремий browser profile, підставляє synthetic preview content та зберігає WebP у `docs/screenshots/`. Він не змінює БД і не входить у production-акаунти. `--no-sandbox` використовується лише для цього ізольованого capture harness.
+Set `CHROME_PATH` for a nonstandard installation. The script opens a fresh anonymous browser profile, selects English using the site's normal language cookie and captures **1920×1080 (16:9)** WebP images. Detail URLs are discovered from published live listings. It does not inject content, modify the database, submit forms or sign in. Protected pages remain outside anonymous capture. `--no-sandbox` applies only to this isolated capture harness.

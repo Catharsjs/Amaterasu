@@ -353,42 +353,42 @@ Team editing uses stacked horizontal player rows: photo, full name with nickname
 
 Team invitation resends have a durable 60-second cooldown per captain/recipient in the same transactional ledger as hourly budgets. The dialog shows a countdown; a fourth send within a rolling hour reports the exhausted limit. Server enforcement survives reloads and multiple tabs. Registration shows a create-team link for users without teams and a recruitment hint alongside incomplete teams. Users who belong to teams but captain none are told that registration requires the captain.
 
-### Сценарії команд і замін: контрольний список
+### Team and substitution scenarios
 
-Реалізовано та перевірено:
+Implemented and verified:
 
-- [x] До 4 команд на користувача, включно з власними. Запрошення не займає місце до прийняття; одночасні прийняття перевіряються в транзакції.
-- [x] Досягнення ліміту блокує створення й прийняття з поясненням. Вихід або видалення команди звільняє місце; відхилити запрошення можна й при ліміті.
-- [x] Однакова пошта, зокрема з різним регістром, не може займати два місця в команді. Капітана не можна запросити вдруге.
-- [x] Капітан запрошує за поштою; гравець сам підтверджує членство, а дані беруться з його профілю.
-- [x] Перевірена пошта, окрема згода з правилами й регламентом та закріплення за командою потрібні для участі в турнірі.
-- [x] Один гравець не може підтвердити один турнір за дві команди. Інші запрошення видно, але прийняття заблоковано.
-- [x] Ліміти запрошень діють на отримувача, капітана й сайт; видалення команди не обнуляє їх.
-- [x] Лише капітан може редагувати команду, передавати роль і міняти основних гравців із запасними. Нова роль не змінює позицію гравця; попередній капітан одразу втрачає права.
-- [x] При виході капітана роль переходить найдавнішому підтвердженому учаснику, включно із запасними.
-- [x] Новий запасний спершу приймає запрошення в команду, потім окреме запрошення на турнір. До підтвердження участі заміна неможлива.
-- [x] Для вже зареєстрованої команди набір запасного й заміна доступні після закриття звичайної реєстрації, але лише до запланованого старту. Якщо старт не визначено, вікно замін закрите.
-- [x] Після підтвердження запасного капітан бачить нагадування провести заміну.
-- [x] Заміна в турнірі атомарно залишає 5 основних гравців. Відсутній гравець отримує позначку «не з’явився» й залишається запасним; його не можна повернути заміною, виключити чи самостійно покинути команду до завершення турніру.
-- [x] Закріплення за командою зберігається після заміни, виходу, скасування заявки чи видалення команди. Активну зареєстровану команду видалити не можна.
-- [x] Зміна загального складу не переписує підтверджені турнірні склади. Заміни одного турніру не змінюють інші заявки команди.
-- [x] Максимум 7 учасників турнірного складу: 5 основних і 2 запасні, включно з відсутніми. Повторна заміна або подвійний клік не створює додаткові місця.
-- [x] Фонове очищення зберігає чинні запрошення запасним до старту та прибирає їх після закриття вікна.
+- [x] A user can join up to four teams, including teams they own. Invitations consume a place only after acceptance; concurrent acceptance is checked transactionally.
+- [x] Reaching the limit blocks creation and acceptance with an explanation. Leaving or deleting a team frees a place; invitations can still be declined at the limit.
+- [x] The same email, including case variants, cannot occupy two places in a team. The captain cannot be invited again.
+- [x] Captains invite players by email. Players confirm membership themselves, and identity data comes from their profiles.
+- [x] Tournament participation requires a verified email, separate rules/regulations consent and a team commitment.
+- [x] One player cannot confirm the same tournament for two teams. Other invitations remain visible but cannot be accepted.
+- [x] Invitation limits apply to recipients, captains and the site; deleting a team does not reset them.
+- [x] Only the captain can edit a team, transfer captaincy or swap starters and substitutes. Transferring the role preserves lineup positions and immediately removes the previous captain's permissions.
+- [x] When a captain leaves, the role passes to the longest-standing confirmed member, including substitutes.
+- [x] A new substitute first accepts team membership, then a separate tournament invitation. Substitution is unavailable until participation is confirmed.
+- [x] Registered teams can recruit substitutes and replace players after ordinary registration closes, but only before the scheduled start. An unspecified start closes the replacement window.
+- [x] Captains receive a reminder to complete the swap after a substitute confirms.
+- [x] A tournament swap atomically preserves five starters. The absent player is marked as a no-show and remains a substitute; they cannot be swapped back, removed or leave the team until the tournament ends.
+- [x] Team commitments survive substitutions, departure, cancellation and team deletion. An active registered team cannot be deleted.
+- [x] Changing the general roster does not rewrite confirmed tournament lineups. A substitution in one tournament does not change other applications.
+- [x] Tournament lineups contain at most seven players: five starters and two substitutes, including no-shows. Repeated requests or double clicks do not create extra places.
+- [x] Background cleanup preserves valid substitute invitations until the start and removes them after the replacement window closes.
 
-Потребують окремого продуктового рішення та реалізації:
+Require separate product decisions and implementation:
 
-- [ ] Check-in перед матчем: хто й коли підтверджує присутність, скільки часу чекати та як оскаржити позначку «не з’явився». Зараз відсутність визначає капітан вручну під час заміни.
-- [ ] Заміни після старту, між матчами, аварійні заміни й погодження організатором. Зараз такі заміни закриті.
-- [ ] Що робити, коли обидва запасні місця зайняті відсутніми: технічна поразка, перенесення чи виняток організатора.
-- [ ] Завершення турніру та зняття обмежень: наразі орієнтиром є статус «finished» або «cancelled». Потрібні автоматизація статусів і процедура для забутого/перенесеного турніру.
-- [ ] Адміністративні винятки, дискваліфікації, апеляції та окремий незмінний журнал усіх рішень про заміни й капітанство.
-- [ ] Що робити при зміні регламенту після підтвердженої реєстрації: повторна згода всього складу чи версія правил на момент заявки. Зараз нові запрошення блокуються при розбіжності правил.
-- [ ] Недоступний капітан без виходу з команди: голосування, тимчасове делегування або втручання організатора.
-- [x] Повторна реєстрація тієї самої підтвердженої email не скидає турнірне закріплення. Міграція 0021 додає HMAC з окремим ключем без email і user FK; обмеження зберігається під час відкритої реєстрації/заміни складу та ще 30 днів після закриття. Інші email не є доказом тієї самої фізичної особи.
-- [ ] Перетин часу матчів різних турнірів і правила виступів за різні команди в різних подіях.
-- [ ] Сповіщення про нові запрошення/заміни поза вкладкою «Запити» та строки дії неприйнятих запрошень у команду.
+- [ ] Pre-match check-in: who confirms attendance, when it happens, waiting periods and no-show appeals. Captains currently identify absences manually during substitution.
+- [ ] Post-start, between-match and emergency replacements with organizer approval. These substitutions are currently closed.
+- [ ] Handling two substitute slots occupied by absent players: forfeits, rescheduling or an organizer exception.
+- [ ] Tournament completion and release of restrictions. The current reference is a finished/cancelled status; automatic handling and procedures for forgotten or postponed events still need decisions.
+- [ ] Administrative exceptions, disqualifications, appeals and a separate immutable record of substitution/captaincy decisions.
+- [ ] Changed regulations after registration: renewed consent or a snapshot of accepted rules. New invitations are currently blocked when rules differ.
+- [ ] An unavailable captain who has not left the team: voting, temporary delegation or organizer intervention.
+- [x] Re-registering the same verified email does not reset a tournament commitment. Migration 0021 adds an HMAC using a dedicated key, without an email or user foreign key. The commitment persists through registration/replacement and for 30 days after closure. Different email addresses do not establish the same physical person's identity.
+- [ ] Scheduling conflicts across tournaments and rules for playing on different teams in separate events.
+- [ ] Notifications outside the Requests tab and expiration policies for unaccepted team invitations.
 
-Міграція 0020 додає ознаку запрошення запасного. Перед запуском оновленого застосунку й воркера потрібно застосувати нові міграції стандартним сервісом міграції.
+Migration 0020 adds the substitute-invitation flag. Apply migrations through the standard migration service before starting updated application and worker images.
 
 ## Release 1.1 update
 
@@ -434,14 +434,17 @@ the production PostgreSQL volume.
 No automatic database rollback is attempted: restore only after inspecting the
 failed deployment, stopping writers and selecting a verified SQL/uploads pair.
 
-### Recreating documentation screenshots
+### Refreshing documentation screenshots
 
-Use a local development preview and an existing Chrome/Chromium installation:
+Capture the public live website with an existing Chrome/Chromium installation:
 
 ```sh
-node scripts/capture-screenshots.mjs http://127.0.0.1:3000
+node scripts/capture-screenshots.mjs https://amaterasu-esports.pp.ua
 ```
 
-The capture script accepts loopback only and uses synthetic demonstration content.
-It produces the committed WebP gallery in `docs/screenshots/`; it does not publish
-news or edit the database. Browser flags in this harness are not production settings.
+Set `CHROME_PATH` for a nonstandard executable location. The script uses a fresh
+anonymous browser profile, selects the site's English interface and captures
+1920×1080 (16:9) WebP images in `docs/screenshots/`. It discovers published event
+and article URLs from the live listings and records source URLs/timestamps in
+`captures.json`. It does not inject demonstration content, submit forms, change
+production data or sign in. Protected pages require a separately authorized session.

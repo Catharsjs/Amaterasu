@@ -1,0 +1,81 @@
+{
+  "source": "https://amaterasu-esports.pp.ua",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "captures": [
+    {
+      "file": "home.webp",
+      "url": "https://amaterasu-esports.pp.ua/",
+      "capturedAt": "2026-12-10T21:06:02.298Z",
+      "language": "en"
+    },
+    {
+      "file": "events.webp",
+      "url": "https://amaterasu-esports.pp.ua/events",
+      "capturedAt": "2026-12-10T21:06:04.579Z",
+      "language": "en"
+    },
+    {
+      "file": "news.webp",
+      "url": "https://amaterasu-esports.pp.ua/news",
+      "capturedAt": "2026-12-10T21:06:07.096Z",
+      "language": "en"
+    },
+    {
+      "file": "about.webp",
+      "url": "https://amaterasu-esports.pp.ua/about",
+      "capturedAt": "2026-12-10T21:06:09.313Z",
+      "language": "en"
+    },
+    {
+      "file": "partners.webp",
+      "url": "https://amaterasu-esports.pp.ua/partners",
+      "capturedAt": "2026-12-10T21:06:11.516Z",
+      "language": "en"
+    },
+    {
+      "file": "pantheon.webp",
+      "url": "https://amaterasu-esports.pp.ua/pantheon",
+      "capturedAt": "2026-12-10T21:06:14.042Z",
+      "language": "en"
+    },
+    {
+      "file": "login.webp",
+      "url": "https://amaterasu-esports.pp.ua/login",
+      "capturedAt": "2026-12-10T21:06:16.221Z",
+      "language": "en"
+    },
+    {
+      "file": "register.webp",
+      "url": "https://amaterasu-esports.pp.ua/register",
+      "capturedAt": "2026-12-10T21:06:18.386Z",
+      "language": "en"
+    },
+    {
+      "file": "event.webp",
+      "url": "https://amaterasu-esports.pp.ua/events/32",
+      "capturedAt": "2026-12-10T21:06:22.644Z",
+      "language": "en"
+    },
+    {
+      "file": "regulations.webp",
+      "url": "https://amaterasu-esports.pp.ua/events/32/regulations",
+      "capturedAt": "2026-12-10T21:06:24.877Z",
+      "language": "en"
+    },
+    {
+      "file": "registration.webp",
+      "url": "https://amaterasu-esports.pp.ua/events/32/register",
+      "capturedAt": "2026-12-10T21:06:27.111Z",
+      "language": "en"
+    },
+    {
+      "file": "article.webp",
+      "url": "https://amaterasu-esports.pp.ua/news/news-d206ed30-40db-46b3-8b0c-bcba741b1809",
+      "capturedAt": "2026-12-10T21:06:31.375Z",
+      "language": "en"
+    }
+  ]
+}

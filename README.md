@@ -4,65 +4,65 @@
 
 <h1 align="center">Amaterasu Esports · 1.1</h1>
 
-<p align="center">Події, команди та історії українського кіберспорту.<br />Ukrainian esports. Built for the community.</p>
+<p align="center">Events, teams and stories from Ukrainian esports.<br />Built for the community.</p>
 
 <p align="center">
   <a href="https://github.com/Catharsjs/amaterasu-esports/actions/workflows/security.yml"><img src="https://github.com/Catharsjs/amaterasu-esports/actions/workflows/security.yml/badge.svg" alt="Security checks" /></a>
   <a href="https://github.com/Catharsjs/amaterasu-esports/releases/tag/v1.1.0">Release v1.1.0</a> ·
-  <a href="https://amaterasu-esports.pp.ua">Вебсайт</a> ·
+  <a href="https://amaterasu-esports.pp.ua">Website</a> ·
   <a href="LICENSE.md">All rights reserved</a>
 </p>
 
-![Головна сторінка Amaterasu Esports](docs/screenshots/home.webp)
+![Amaterasu Esports live home page](docs/screenshots/home.webp)
 
-Amaterasu Esports — власна платформа для спільноти Dota 2 та Counter-Strike 2: від анонсу турніру й формування складу до публікації переможців. Публічний сайт, кабінет гравця та адміністративна консоль працюють в одному застосунку з українською й англійською локалізаціями.
+Amaterasu Esports is a platform for the Dota 2 and Counter-Strike 2 community, covering the journey from tournament announcements and team formation to published winners. The public website, player account and administration console share one application with Ukrainian and English interfaces.
 
-## Можливості
+## Features
 
-- **Події та турніри.** Календар, дисципліни, етапи, призовий фонд, регламент, командна реєстрація й історія участі.
-- **Команди та гравці.** Профіль, аватар, ігрові інтеграції, запрошення, капітанство, основний склад і запасні.
-- **Новини та контент.** Статті, зображення й відео, імпорт матеріалів, переклад, публікація та попередній перегляд.
-- **Організація та спільнота.** Історія Amaterasu, команда, партнери, соціальні мережі та пантеон переможців.
-- **Консоль керування.** Ролі, редактори контенту, реклама, учасники, турнірна історія, аналітика й журнал дій.
-- **Експлуатація.** PostgreSQL, email-підтвердження, MFA адміністраторів, зашифровані резервні копії та перевірка відновлення.
+- **Events and tournaments.** Schedules, disciplines, stages, prize pools, regulations, team registration and participation history.
+- **Teams and players.** Profiles, avatars, game integrations, invitations, captaincy, starting lineups and substitutes.
+- **News and content.** Articles, images and video, imports, translation, publishing and previews.
+- **Organization and community.** Amaterasu's history, staff, partners, social channels and hall of fame.
+- **Administration.** Roles, content editors, advertising, members, tournament history, analytics and audit logs.
+- **Operations.** PostgreSQL, email verification, administrator MFA, encrypted backups and restore verification.
 
-## Інтерфейс
+## Live website
 
-| Турніри                                                                           | Новини                                                                    |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [![Подія та її етапи](docs/screenshots/event.webp)](docs/PAGES.md#подія-eventsid) | [![Стаття](docs/screenshots/article.webp)](docs/PAGES.md#стаття-newsslug) |
-| Публічна сторінка події, етапи та перехід до реєстрації                           | Повний матеріал із медіа й локалізованим текстом                          |
+| Events                                                                             | News                                                                        |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [![Live event listing](docs/screenshots/events.webp)](docs/PAGES.md#events-events) | [![Live news listing](docs/screenshots/news.webp)](docs/PAGES.md#news-news) |
+| Published events, disciplines and registration status                              | Community announcements and published articles                              |
 
-| Кабінет гравця                                                             | Керування контентом                                                                   |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| [![Профіль](docs/screenshots/profile.webp)](docs/PAGES.md#профіль-profile) | [![Редактор новин](docs/screenshots/admin-news.webp)](docs/PAGES.md#новини-adminnews) |
-| Особисті дані, команди, запрошення та інтеграції                           | Створення матеріалів і контроль публікації                                            |
+| About Amaterasu                                                                     | Account access                                                                 |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [![Live organization page](docs/screenshots/about.webp)](docs/PAGES.md#about-about) | [![Live sign-in page](docs/screenshots/login.webp)](docs/PAGES.md#login-login) |
+| The organization's history and identity                                             | Email-based access to a player account                                         |
 
-Скріншоти зняті з реального інтерфейсу в локальному development preview. Назви демонстраційних подій і матеріалів синтетичні; вони не є анонсами реальних турнірів. Приватні облікові записи та production-дані не використовувалися. Повна галерея й опис **кожного маршруту та адміністративного розділу** — у [каталозі сторінок](docs/PAGES.md).
+Screenshots are captured directly from [the live website](https://amaterasu-esports.pp.ua), using its English interface at **1920×1080 (16:9)**. They show the actual published content without injected demonstration records or edited page data. The [page guide](docs/PAGES.md) describes **every page and administrative section**. Protected account and administration pages are documented without screenshots because capture uses an anonymous browser session. Published editorial content is preserved as served, including Ukrainian text where the live site has no English translation.
 
-## Технології
+## Technology
 
 **Next.js 16 · React 19 · TypeScript · PostgreSQL 17 · Drizzle ORM · Docker Compose · Caddy**
 
-App Router поєднує серверне читання опублікованих даних із клієнтськими редакторами. Файли зберігаються в окремому persistent volume; SQL-міграції версіонуються. SMTP відповідає за підтвердження email та відновлення доступу; DeepL — необов’язкова інтеграція перекладу.
+App Router combines server-rendered published data with interactive client editors. Uploads live in a separate persistent volume, and SQL migrations are versioned. SMTP handles email verification and account recovery; DeepL is an optional translation integration.
 
-## Локальний запуск
+## Local development
 
-Потрібні Node.js, сумісний із `package.json`, npm та Docker Compose. Приклади нижче — для Linux/macOS; у Windows використовуйте `npm.cmd`.
+Requirements: a Node.js version supported by `package.json`, npm and Docker Compose. Commands below target Linux/macOS; on Windows, use `npm.cmd`.
 
 ```sh
 npm ci
-# Створіть .env.local з .env.local.example, якщо файлу ще немає.
+# Create .env.local from .env.local.example if it does not already exist.
 npm run dev:services
 npm run db:migrate
 npm run dev
 ```
 
-Сайт: `http://localhost:3000` · локальна пошта: `http://localhost:8025`.
+Website: `http://localhost:3000` · local mailbox: `http://localhost:8025`.
 
-`ADMIN_PREVIEW=true` дозволяє переглядати локальний макет консолі; він працює лише у development і не замінює автентифікацію production. Налаштування БД, SMTP, secret keys і deployment — у [посібнику з експлуатації](docs/OPERATIONS.md).
+`ADMIN_PREVIEW=true` enables a local console preview in development only. Production uses authenticated access. Database, SMTP, secret and deployment configuration is covered in the [operations guide](docs/OPERATIONS.md).
 
-## Перевірки
+## Checks
 
 ```sh
 npm run lint
@@ -72,16 +72,16 @@ npm run test:infrastructure
 npm run build
 ```
 
-GitHub Actions виконує перевірки залежностей, регресійні тести, production build та окремий тест backup/restore на ізольованому PostgreSQL 17. Browser-перевірки потребують локального Chrome і наявного build; Docker-перевірки — Docker host. Умови запуску описані в [operations](docs/OPERATIONS.md).
+GitHub Actions runs dependency checks, regression tests, a production build and an isolated PostgreSQL 17 backup/restore test. Browser checks require an installed Chrome and an existing build; Docker checks require a Docker host. See the [operations guide](docs/OPERATIONS.md) for prerequisites.
 
-## Документація
+## Documentation
 
-| Документ                                      | Зміст                                                                |
-| --------------------------------------------- | -------------------------------------------------------------------- |
-| [Сторінки та галерея](docs/PAGES.md)          | Призначення всіх публічних, особистих і адміністративних сторінок    |
-| [Архітектура](docs/ARCHITECTURE.md)           | Структура коду, потоки даних і модулі                                |
-| [Розробка й експлуатація](docs/OPERATIONS.md) | Середовище, міграції, резервні копії, перевірки та оновлення сервера |
-| [Changelog](CHANGELOG.md)                     | Склад релізу 1.1.0                                                   |
-| [License](LICENSE.md)                         | Proprietary · All rights reserved                                    |
+| Document                                         | Contents                                                      |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| [Pages and gallery](docs/PAGES.md)               | Every public, account and administration page                 |
+| [Architecture](docs/ARCHITECTURE.md)             | Code structure, data flows and modules                        |
+| [Development and operations](docs/OPERATIONS.md) | Environment setup, migrations, backups, checks and deployment |
+| [Changelog](CHANGELOG.md)                        | Release 1.1.0 contents                                        |
+| [License](LICENSE.md)                            | Proprietary · All rights reserved                             |
 
-Код і оригінальні матеріали проєкту захищені авторським правом. Перегляд репозиторію не надає дозволу на повторне використання; сторонні бібліотеки й ресурси зберігають власні ліцензії.
+The code and original project materials are protected by copyright. Viewing the repository does not grant permission to reuse them. Third-party libraries and assets retain their own licenses.
