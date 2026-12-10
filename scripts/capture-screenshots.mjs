@@ -28,6 +28,7 @@ const chrome =
 if (!chrome) throw new Error("Set CHROME_PATH to an existing Chrome/Chromium executable");
 const profile = await mkdtemp(path.join(os.tmpdir(), "amaterasu-docs-"));
 const output = path.resolve("docs/screenshots");
+const selected = new Set((process.argv[3] || "").split(",").filter(Boolean));
 await mkdir(output, { recursive: true });
 const browser = spawn(
   chrome,
@@ -248,9 +249,9 @@ try {
     assert.equal(await evaluate("location.pathname"), "/about");
   });
   await evaluate(
-    `(async()=>{ sessionStorage.setItem('amaterasu-local-preview','true'); sessionStorage.setItem('amaterasu-admin-session-v1','documentation-only'); const request=indexedDB.open('amaterasu-admin-drafts',2); const db=await new Promise((resolve,reject)=>{request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('sessions'))request.result.createObjectStore('sessions');};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);}); await new Promise((resolve,reject)=>{const tx=db.transaction('sessions','readwrite');tx.objectStore('sessions').put({section:'news',language:'uk',drafts:{},active:{},savedRecords:${JSON.stringify(records)}},'documentation-only');tx.oncomplete=resolve;tx.onerror=reject;});db.close();return true;})()`,
+    `(async()=>{ sessionStorage.setItem('amaterasu-profile-preview',JSON.stringify({firstName:'Dmytro',lastName:'Tarnavskyi',nickname:'Catharsis',telegram:'',discord:''})); sessionStorage.setItem('amaterasu-local-preview','true'); sessionStorage.setItem('amaterasu-admin-session-v1','documentation-only'); const request=indexedDB.open('amaterasu-admin-drafts',2); const db=await new Promise((resolve,reject)=>{request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('sessions'))request.result.createObjectStore('sessions');};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);}); await new Promise((resolve,reject)=>{const tx=db.transaction('sessions','readwrite');tx.objectStore('sessions').put({section:'news',language:'uk',drafts:{},active:{},savedRecords:${JSON.stringify(records)}},'documentation-only');tx.oncomplete=resolve;tx.onerror=reject;});db.close();return true;})()`,
   );
-  for (const [name, route] of routes) {
+  for (const [name, route] of routes.filter(([name]) => !selected.size || selected.has(name))) {
     await cdp.call("Page.navigate", { url: new URL(route, base).href });
     await until(async () => {
       const info = await evaluate(
@@ -269,6 +270,15 @@ try {
       "document.body.innerText.includes('Runtime Error') || document.body.innerText.includes('Application error:')",
     );
     assert.equal(failure, false, `${route} must render without a runtime error`);
+    if (name === "profile") {
+      assert.equal(
+        await evaluate(
+          "document.body.innerText.includes('Dmytro') && document.body.innerText.includes('Catharsis') && document.body.innerText.includes('Tarnavskyi')",
+        ),
+        true,
+        "The documented profile must show the approved name",
+      );
+    }
     const shot = await cdp.call("Page.captureScreenshot", {
       format: "webp",
       quality: 88,
@@ -277,20 +287,22 @@ try {
     await writeFile(path.join(output, `${name}.webp`), Buffer.from(shot.data, "base64"));
     console.info(`Captured ${route} → ${name}.webp`);
   }
-  await cdp.call("Emulation.setDeviceMetricsOverride", {
-    width: 390,
-    height: 844,
-    deviceScaleFactor: 1,
-    mobile: true,
-  });
-  await cdp.call("Page.navigate", { url: base.href });
-  await delay(1800);
-  const mobile = await cdp.call("Page.captureScreenshot", {
-    format: "webp",
-    quality: 88,
-    captureBeyondViewport: false,
-  });
-  await writeFile(path.join(output, "home-mobile.webp"), Buffer.from(mobile.data, "base64"));
+  if (!selected.size || selected.has("home-mobile")) {
+    await cdp.call("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+    await cdp.call("Page.navigate", { url: base.href });
+    await delay(1800);
+    const mobile = await cdp.call("Page.captureScreenshot", {
+      format: "webp",
+      quality: 88,
+      captureBeyondViewport: false,
+    });
+    await writeFile(path.join(output, "home-mobile.webp"), Buffer.from(mobile.data, "base64"));
+  }
 } finally {
   if (browserCdp) await browserCdp.call("Browser.close").catch(() => {});
   cdp?.close();
