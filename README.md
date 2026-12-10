@@ -46,33 +46,7 @@ Screenshots are captured directly from [the live website](https://amaterasu-espo
 
 App Router combines server-rendered published data with interactive client editors. Uploads live in a separate persistent volume, and SQL migrations are versioned. SMTP handles email verification and account recovery; DeepL is an optional translation integration.
 
-## Local development
-
-Requirements: a Node.js version supported by `package.json`, npm and Docker Compose. Commands below target Linux/macOS; on Windows, use `npm.cmd`.
-
-```sh
-npm ci
-# Create .env.local from .env.local.example if it does not already exist.
-npm run dev:services
-npm run db:migrate
-npm run dev
-```
-
-Website: `http://localhost:3000` · local mailbox: `http://localhost:8025`.
-
 `ADMIN_PREVIEW=true` enables a local console preview in development only. Production uses authenticated access. Database, SMTP, secret and deployment configuration is covered in the [operations guide](docs/OPERATIONS.md).
-
-## Checks
-
-```sh
-npm run lint
-npm run typecheck
-npm test
-npm run test:infrastructure
-npm run build
-```
-
-GitHub Actions runs dependency checks, regression tests, a production build and an isolated PostgreSQL 17 backup/restore test. Browser checks require an installed Chrome and an existing build; Docker checks require a Docker host. See the [operations guide](docs/OPERATIONS.md) for prerequisites.
 
 ## Documentation
 
