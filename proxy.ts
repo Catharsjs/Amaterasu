@@ -55,6 +55,18 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("Content-Security-Policy", pagePolicy);
   requestHeaders.set("x-nonce", nonce);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
+  if (
+    path === "/admin" ||
+    path.startsWith("/admin/") ||
+    path === "/profile" ||
+    path.startsWith("/profile/") ||
+    path === "/security" ||
+    path === "/login" ||
+    path === "/register" ||
+    path.startsWith("/api/") ||
+    /^\/events\/[^/]+\/register\/?$/.test(path)
+  )
+    response.headers.set("X-Robots-Tag", "noindex, follow");
   // Media handlers provide a stricter sandbox policy of their own.
   if (!path.startsWith("/api/media/")) response.headers.set("Content-Security-Policy", pagePolicy);
   if (

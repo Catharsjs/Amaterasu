@@ -1,5 +1,8 @@
 import { requireUser } from "../lib/auth";
 import ProfileClient from "./profile-client";
+import { noIndex } from "../lib/seo";
+
+export const metadata = { ...noIndex, title: "Особистий кабінет — Amaterasu Esports" };
 
 export const dynamic = "force-dynamic";
 

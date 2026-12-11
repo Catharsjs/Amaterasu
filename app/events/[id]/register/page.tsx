@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 import { publishedRecord } from "../../../lib/cms/published-record";
 import EventRegistrationClient from "../../event-registration-client";
+import { noIndex } from "../../../lib/seo";
+
+export const metadata = { ...noIndex, title: "Реєстрація на подію — Amaterasu Esports" };
 export const dynamic = "force-dynamic";
 export default async function RegistrationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

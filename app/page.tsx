@@ -41,7 +41,7 @@ const copy = {
     eyebrow: "Нова ера українського кіберспорту",
     titleA: "МИ ГРАЄМО, ЩОБ",
     titleB: "ЗАЛИШИТИ СЛІД.",
-    lead: "Турніри, спільнота та історії, які формують майбутнє Dota 2 і Counter-Strike 2 в Україні.",
+    lead: "Українська кіберспортивна організація, турнірний організатор і спільнота гравців Dota 2 та Counter-Strike 2.",
     eventsBtn: "Дивитися події",
     joinBtn: "DISCORD спільнота",
     next: "Наступна подія",
@@ -91,7 +91,7 @@ const copy = {
     eyebrow: "A new era of Ukrainian esports",
     titleA: "WE PLAY TO",
     titleB: "LEAVE A MARK.",
-    lead: "Tournaments, community and stories shaping the future of Dota 2 and Counter-Strike 2 in Ukraine.",
+    lead: "A Ukrainian esports organisation, tournament organiser and community for Dota 2 and Counter-Strike 2 players.",
     eventsBtn: "Explore events",
     joinBtn: "DISCORD community",
     next: "Next event",
@@ -197,6 +197,12 @@ export default function Home() {
   const { news } = useSiteData();
   const posts = news.slice(0, 3);
   const t = usePageCopy("home", copy[lang], lang);
+  const heroLead = [
+    "Турніри, спільнота та історії, які формують майбутнє Dota 2 і Counter-Strike 2 в Україні.",
+    "Tournaments, community and stories shaping the future of Dota 2 and Counter-Strike 2 in Ukraine.",
+  ].includes(t.lead)
+    ? copy[lang].lead
+    : t.lead;
   const landscapeWords = t.landscapeTitle.trim().split(/\s+/);
   const pantheonIntro = [
     "Тут назавжди залишаться імена тих, хто підняв перші трофеї Amaterasu.",
@@ -292,7 +298,7 @@ export default function Home() {
                 <HeroTitleText text={t.titleB} />
               </strong>
             </h1>
-            <p className="hero-lead">{t.lead}</p>
+            <p className="hero-lead">{heroLead}</p>
           </div>
           <div className="hero-horizontal-guide" aria-hidden="true" />
           <div

@@ -1,6 +1,11 @@
 import { notFound } from "next/navigation";
 import { publishedRecord } from "../../lib/cms/published-record";
 import EventDetailClient from "../event-detail-client";
+import { eventMetadata } from "../../lib/content-seo";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return eventMetadata((await params).id);
+}
 
 export const dynamic = "force-dynamic";
 

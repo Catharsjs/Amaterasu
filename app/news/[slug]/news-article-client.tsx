@@ -95,7 +95,7 @@ export default function NewsArticleClient({ slug }: { slug: string }) {
             )}
             <figure className="article-cover">
               <Image
-                src={post.imageUrl || "/assets/japanese-landscape.png"}
+                src={post.imageUrl || "/assets/japanese-landscape.webp"}
                 alt=""
                 width={1200}
                 height={630}

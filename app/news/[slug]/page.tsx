@@ -3,6 +3,20 @@ import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { readPublicNews } from "../../lib/cms/public-data";
 import { ContentUnavailable } from "../../content-unavailable";
+import { noIndex } from "../../lib/seo";
+import { seoLanguage } from "../../lib/seo-metadata";
+import { newsSeo } from "../../lib/news-seo";
+import { StructuredData } from "../../structured-data";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  try {
+    const post = (await readPublicNews()).find((post) => post.slug === slug);
+    return post ? newsSeo(post, await seoLanguage()).metadata : noIndex;
+  } catch {
+    return noIndex;
+  }
+}
 
 export default async function NewsArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -18,6 +32,12 @@ export default async function NewsArticlePage({ params }: { params: Promise<{ sl
       </main>
     );
   }
-  if (!posts.some((post) => post.slug === slug)) notFound();
-  return <NewsArticleClient slug={slug} />;
+  const post = posts.find((post) => post.slug === slug);
+  if (!post) notFound();
+  return (
+    <>
+      <StructuredData data={newsSeo(post, await seoLanguage()).structuredData} />
+      <NewsArticleClient slug={slug} />
+    </>
+  );
 }

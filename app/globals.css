@@ -1184,7 +1184,7 @@ footer#footer > p {
 .landscape-image {
   position: absolute;
   inset: 0;
-  background: url("/assets/japanese-landscape.png") center/cover no-repeat;
+  background: url("/assets/japanese-landscape.webp") center/cover no-repeat;
   filter: saturate(0.82) contrast(1.03);
 }
 .landscape-image:after {
@@ -1371,7 +1371,7 @@ footer#footer > p {
 
 /* Fixed partner header, cropped kinetic emblem and single-line footer */
 .landscape-image {
-  background-image: url("/assets/amaterasu-dota-cs2-heroes.png");
+  background-image: url("/assets/amaterasu-dota-cs2-heroes.webp");
   background-position: center top;
 }
 .hero-emblem {

@@ -1,6 +1,11 @@
 import { notFound } from "next/navigation";
 import { publishedRecord } from "../../lib/cms/published-record";
 import MemberPageClient from "../member-page-client";
+import { teamMetadata } from "../../lib/content-seo";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return teamMetadata((await params).id);
+}
 export const dynamic = "force-dynamic";
 export default async function TeamMemberPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

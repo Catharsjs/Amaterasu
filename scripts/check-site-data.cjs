@@ -25,6 +25,7 @@ function loader(react = React, globals = {}, dependencies = {}) {
     }).outputText;
     const localRequire = (name) => {
       if (name in dependencies) return dependencies[name];
+      if (name === "server-only") return {};
       if (name === "react") return react;
       if (name === "next/link") return "a";
       if (name === "next/image") return "img";
@@ -35,7 +36,10 @@ function loader(react = React, globals = {}, dependencies = {}) {
         return { usePathname: () => "/about", useRouter: () => ({ back: () => {} }) };
       if (name.startsWith(".")) {
         let resolved = path.resolve(path.dirname(file), name);
-        if (!path.extname(resolved)) resolved += fs.existsSync(resolved + ".ts") ? ".ts" : ".tsx";
+        if (!path.extname(resolved))
+          resolved = fs.existsSync(path.join(resolved, "index.ts"))
+            ? path.join(resolved, "index.ts")
+            : resolved + (fs.existsSync(resolved + ".ts") ? ".ts" : ".tsx");
         return load(resolved);
       }
       return require(name);

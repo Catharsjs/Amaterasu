@@ -38,11 +38,11 @@ export function NewsCard({
     >
       <div
         className="forum-news-image"
-        style={{ backgroundImage: `url(${post.imageUrl || "/assets/japanese-landscape.png"})` }}
+        style={{ backgroundImage: `url(${post.imageUrl || "/assets/japanese-landscape.webp"})` }}
       >
         <Image
           className="forum-news-mobile-image"
-          src={post.imageUrl || "/assets/japanese-landscape.png"}
+          src={post.imageUrl || "/assets/japanese-landscape.webp"}
           alt=""
           width={1200}
           height={630}

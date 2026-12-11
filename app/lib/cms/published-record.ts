@@ -1,8 +1,9 @@
 import "server-only";
+import { cache } from "react";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { siteContent } from "../../../db/schema";
-export async function publishedRecord(kind: string, id: string) {
+export const publishedRecord = cache(async (kind: string, id: string) => {
   if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) return null;
   try {
     const [record] = await getDb()
@@ -20,4 +21,4 @@ export async function publishedRecord(kind: string, id: string) {
   } catch {
     return null;
   }
-}
+});

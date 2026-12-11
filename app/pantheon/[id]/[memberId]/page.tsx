@@ -3,6 +3,16 @@ import { publishedRecord } from "../../../lib/cms/published-record";
 import { readRoster } from "../../../lib/cms/content-model";
 import MemberPageClient from "../../../team/member-page-client";
 import { eventWinnerData } from "../../../lib/cms/event-winners";
+import { pantheonMetadata } from "../../../lib/content-seo";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string; memberId: string }>;
+}) {
+  const { id, memberId } = await params;
+  return pantheonMetadata(id, memberId);
+}
 export const dynamic = "force-dynamic";
 export default async function PantheonMemberPage({
   params,

@@ -9,28 +9,30 @@ import { AnalyticsTracker } from "./analytics-tracker";
 import { readPublicContent, readPublicNews } from "./lib/cms/public-data";
 import { getCurrentUser } from "./lib/auth";
 import { canAccessAdmin, canManageSection, canViewMembers, effectiveRole } from "./lib/access";
+import { homeSeo, pageMetadata, siteDescription, siteName, siteUrl } from "./lib/seo";
+import { seoLanguage } from "./lib/seo-metadata";
+import { StructuredData } from "./structured-data";
 import "./globals.css";
 import "./responsive.css";
 import "./form-controls.css";
 import "./confirmation.css";
 import "./brand-wordmark.css";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(process.env.PUBLIC_SITE_URL ?? "https://amaterasu-esports.pp.ua"),
-  title: "Amaterasu Esports",
-  description:
-    "Ukrainian esports tournaments, news and hall of fame for Dota 2 and Counter-Strike 2.",
-  applicationName: "Amaterasu Esports",
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" },
-      { url: "/favicon.svg", sizes: "any", type: "image/svg+xml" },
-    ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
-  },
-  manifest: "/site.webmanifest",
-  twitter: { card: "summary_large_image" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    ...pageMetadata("/", homeSeo, await seoLanguage()),
+    metadataBase: new URL(siteUrl()),
+    applicationName: "Amaterasu Esports",
+    icons: {
+      icon: [
+        { url: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" },
+        { url: "/favicon.svg", sizes: "any", type: "image/svg+xml" },
+      ],
+      apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    },
+    manifest: "/site.webmanifest",
+  };
+}
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const lang = (await cookies()).get("amaterasu-language")?.value === "en" ? "en" : "uk";
@@ -74,6 +76,47 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         />
       </head>
       <body>
+        <StructuredData
+          data={{
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "Organization",
+                "@id": siteUrl("/#organization"),
+                name: siteName,
+                url: siteUrl(),
+                logo: siteUrl("/assets/amaterasu-logo.png"),
+                description: siteDescription[lang],
+                sameAs: content.records
+                  .filter(
+                    (record) =>
+                      record.kind === "settings" &&
+                      [
+                        "Discord",
+                        "Telegram",
+                        "YouTube",
+                        "TikTok",
+                        "Twitch",
+                        "Facebook",
+                        "Instagram",
+                        "X",
+                        "LinkedIn",
+                      ].includes(String(record.data.name)),
+                  )
+                  .map((record) => String(record.data.url || ""))
+                  .filter((url) => /^https:\/\//.test(url)),
+              },
+              {
+                "@type": "WebSite",
+                "@id": siteUrl("/#website"),
+                name: siteName,
+                url: siteUrl(),
+                publisher: { "@id": siteUrl("/#organization") },
+                inLanguage: ["uk", "en"],
+              },
+            ],
+          }}
+        />
         <LanguageProvider initialLanguage={lang}>
           <SiteDataProvider initialData={initialData}>
             <NavigationScrollReset />

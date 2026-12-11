@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import LoginClient from "../login/login-client";
 import SecurityClient from "./security-client";
 import "./security.css";
+import { noIndex } from "../lib/seo";
+
+export const metadata = { ...noIndex, title: "Безпека акаунта — Amaterasu Esports" };
 export default async function SecurityPage({
   searchParams,
 }: {
