@@ -48,7 +48,7 @@
     "@types/react-dom": "19.2.3",
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.4.5",
+    "eslint-config-next": "16.4.6",
     "prettier": "3.9.10",
     "tailwindcss": "4.2.1",
     "typescript": "5.9.3"
