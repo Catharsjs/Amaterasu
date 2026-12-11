@@ -10,6 +10,9 @@ public/
 drizzle-pg/
 app/lib/cms/page-defaults.json
 package-lock.json
+THIRD-PARTY-NOTICES.md
+licenses/upstream/*.txt
+license-records/
 tsconfig.tsbuildinfo
 next-env.d.ts
 .env*

@@ -30,6 +30,8 @@ const chromeCopy = {
     console: "Адмінпанель",
     partners: "Наші партнери",
     rights: "Всі права захищені",
+    valveNotice:
+      "Dota 2 і Counter-Strike 2 — торговельні марки Valve Corporation. Amaterasu Esports не пов’язаний із Valve та не схвалений нею.",
     mobile: "Меню",
   },
   en: {
@@ -39,6 +41,8 @@ const chromeCopy = {
     console: "Admin panel",
     partners: "Our partners",
     rights: "All rights reserved",
+    valveNotice:
+      "Dota 2 and Counter-Strike 2 are trademarks of Valve Corporation. Amaterasu Esports is not affiliated with or endorsed by Valve.",
     mobile: "Menu",
   },
 };
@@ -374,9 +378,12 @@ export function SiteFooter() {
             </a>
           ))}
       </div>
-      <p>
-        © 2026 AMATERASU ESPORTS — <span className="footer-rights-full">{t.rights}</span>
-        <span className="footer-rights-mobile">All rights reserved.</span>
+      <p className="footer-legal">
+        <span className="footer-copyright">
+          © 2026 AMATERASU ESPORTS — <span className="footer-rights-full">{t.rights}</span>
+          <span className="footer-rights-mobile">All rights reserved.</span>
+        </span>
+        <span className="footer-valve-notice">{t.valveNotice}</span>
       </p>
     </footer>
   );

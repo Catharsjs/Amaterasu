@@ -1,0 +1,252 @@
+{
+  "records": [
+    {
+      "name": "@drizzle-team/brocli",
+      "version": "0.10.2",
+      "license": "Apache-2.0",
+      "file": "licenses/upstream/drizzle-team__brocli-0.10.2.txt",
+      "source": "https://raw.githubusercontent.com/drizzle-team/brocli/65d1432f4ce1f048d99604acd60d0eab8612c91b/LICENSE",
+      "revision": "65d1432f4ce1f048d99604acd60d0eab8612c91b",
+      "note": "Revision is the last package.json commit before npm publication on 2024-10-28; package version checked separately.",
+      "status": "verified",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "name": "@esbuild/win32-x64",
+      "version": "0.25.12",
+      "license": "MIT",
+      "file": "licenses/upstream/esbuild__win32-x64-0.25.12.txt",
+      "source": "npm:esbuild@0.25.12/LICENSE.md",
+      "revision": "0.25.12",
+      "note": "Repository-wide license from the matching installed esbuild release.",
+      "sha256": "b40ec5baec7bb34fa5b1c09521fa3cd52d5fad7adafed74932a2010d3612a681",
+      "status": "verified"
+    },
+    {
+      "name": "@esbuild/win32-x64",
+      "version": "0.28.2",
+      "license": "MIT",
+      "file": "licenses/upstream/esbuild__win32-x64-0.28.2.txt",
+      "source": "npm:esbuild@0.28.2/LICENSE.md",
+      "revision": "0.28.2",
+      "note": "Repository-wide license from the matching installed esbuild release.",
+      "sha256": "b40ec5baec7bb34fa5b1c09521fa3cd52d5fad7adafed74932a2010d3612a681",
+      "status": "verified"
+    },
+    {
+      "name": "@humanfs/types",
+      "version": "0.15.0",
+      "license": "Apache-2.0",
+      "file": "licenses/upstream/humanfs__types-0.15.0.txt",
+      "source": "https://raw.githubusercontent.com/humanwhocodes/humanfs/85069f193cbacc371c3beb649ce746f8c5a493be/packages/core/LICENSE",
+      "revision": "85069f193cbacc371c3beb649ce746f8c5a493be",
+      "note": "Standard Apache-2.0 text from the same repository revision. The types package declares Apache-2.0 and identifies Nicholas C. Zakas as author.",
+      "status": "verified",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "name": "@next/env",
+      "version": "16.4.5",
+      "license": "MIT",
+      "file": "licenses/upstream/next__env-16.4.5.txt",
+      "source": "npm:next@16.4.5/license.md",
+      "revision": "16.4.5",
+      "note": "Repository-wide MIT license from the installed Next.js release of the same version.",
+      "sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224",
+      "status": "verified"
+    },
+    {
+      "name": "@next/eslint-plugin-next",
+      "version": "16.4.5",
+      "license": "MIT",
+      "file": "licenses/upstream/next__eslint-plugin-next-16.4.5.txt",
+      "source": "npm:next@16.4.5/license.md",
+      "revision": "16.4.5",
+      "note": "Repository-wide MIT license from the installed Next.js release of the same version.",
+      "sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224",
+      "status": "verified"
+    },
+    {
+      "name": "@next/swc-win32-x64-msvc",
+      "version": "16.4.5",
+      "license": "MIT",
+      "file": "licenses/upstream/next__swc-win32-x64-msvc-16.4.5.txt",
+      "source": "npm:next@16.4.5/license.md",
+      "revision": "16.4.5",
+      "note": "Repository-wide MIT license from the installed Next.js release of the same version.",
+      "sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224",
+      "status": "verified"
+    },
+    {
+      "name": "@types/json5",
+      "version": "0.0.29",
+      "license": "MIT",
+      "file": "licenses/upstream/types__json5-0.0.29.txt",
+      "source": "https://raw.githubusercontent.com/DefinitelyTyped/DefinitelyTyped/64aa1bd3835afccb0a17f636d973c68aaa566eed/LICENSE",
+      "revision": "64aa1bd3835afccb0a17f636d973c68aaa566eed",
+      "note": "Repository-wide MIT license in effect at the 2016-09-19 source date documented by the installed README. Definitions credited to Jason Swearingen.",
+      "status": "verified",
+      "sha256": "0a48f63d7d32a49d196dce4b2e0cbc236c2cc8fef42cb20e005e4d5f813cc8f6"
+    },
+    {
+      "name": "@unrs/resolver-binding-win32-x64-msvc",
+      "version": "1.11.1",
+      "license": "MIT",
+      "file": "licenses/upstream/unrs__resolver-binding-win32-x64-msvc-1.11.1.txt",
+      "source": "https://raw.githubusercontent.com/unrs/unrs-resolver/9480a90b081f2afcaeb6ca0e882d191c138dd7a3/LICENSE",
+      "revision": "9480a90b081f2afcaeb6ca0e882d191c138dd7a3",
+      "note": "",
+      "sha256": "a9e35996693bd619302922c731fa2f620ad12d5f50b19a37c8a3e0e078c9bd2f",
+      "status": "verified"
+    },
+    {
+      "name": "drizzle-kit",
+      "version": "0.31.11",
+      "license": "MIT",
+      "file": "licenses/upstream/drizzle-kit-0.31.11.txt",
+      "source": "https://raw.githubusercontent.com/drizzle-team/drizzle-orm/drizzle-kit@0.31.11/LICENSE",
+      "revision": "drizzle-kit@0.31.11",
+      "note": "npm and release package.json declare MIT, but root LICENSE at this release is Apache-2.0. Included for reference only; not treated as a resolved package license.",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "status": "conflict"
+    },
+    {
+      "name": "drizzle-orm",
+      "version": "0.45.2",
+      "license": "Apache-2.0",
+      "file": "licenses/upstream/drizzle-orm-0.45.2.txt",
+      "source": "https://raw.githubusercontent.com/drizzle-team/drizzle-orm/0.45.2/LICENSE",
+      "revision": "0.45.2",
+      "note": "",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "status": "verified"
+    },
+    {
+      "name": "eslint-config-next",
+      "version": "16.4.5",
+      "license": "MIT",
+      "file": "licenses/upstream/eslint-config-next-16.4.5.txt",
+      "source": "npm:next@16.4.5/license.md",
+      "revision": "16.4.5",
+      "note": "Repository-wide MIT license from the installed Next.js release of the same version.",
+      "sha256": "ee765244e2d59f5234d474f62e0766fa0c8b99af967fdd4c0cb8dcb0c76ea224",
+      "status": "verified"
+    },
+    {
+      "name": "esrecurse",
+      "version": "4.3.0",
+      "license": "BSD-2-Clause",
+      "file": "licenses/upstream/esrecurse-4.3.0.txt",
+      "source": "npm:esrecurse@4.3.0/README.md",
+      "revision": "4.3.0",
+      "note": "License section extracted verbatim from the installed package README.",
+      "sha256": "cb1764d4708e870cc694de13d499af2e6ee98d2751026e3a3f79de608f4f4ea0",
+      "status": "verified"
+    },
+    {
+      "name": "imurmurhash",
+      "version": "0.1.4",
+      "license": "MIT",
+      "file": "licenses/upstream/imurmurhash-0.1.4.txt",
+      "source": "npm:imurmurhash@0.1.4/README.md",
+      "revision": "0.1.4",
+      "note": "License section extracted verbatim from the installed package README.",
+      "sha256": "338b862a4b5959b1583d99ab35801b23375150693c6cc3bf8fcd9156a0e25ddd",
+      "status": "verified"
+    },
+    {
+      "name": "keyv",
+      "version": "4.5.4",
+      "license": "MIT",
+      "file": "licenses/upstream/keyv-4.5.4.txt",
+      "source": "https://raw.githubusercontent.com/jaredwray/keyv/442de018e0353e639e952c805af65a944b65906c/LICENSE",
+      "revision": "442de018e0353e639e952c805af65a944b65906c",
+      "note": "Repository-wide MIT text from the last root package.json commit before publication. That revision contains keyv 4.5.3, not 4.5.4; the installed 4.5.4 README independently declares MIT and credits Jared Wray. Exact release correspondence remains unverified.",
+      "status": "repository-reference",
+      "sha256": "1f7dca26d2d328c3dbb9b6fe3b15ec3cda08ffe2288e47b73d617454b256f959"
+    },
+    {
+      "name": "language-subtag-registry",
+      "version": "0.3.23",
+      "license": "CC0-1.0",
+      "file": "licenses/upstream/language-subtag-registry-0.3.23.txt",
+      "source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.26.0/text/CC0-1.0.txt",
+      "revision": "v3.26.0",
+      "note": "Canonical CC0-1.0 text; this exact license is declared in package metadata and installed README. Not a project-specific copyright assertion.",
+      "status": "standard-text",
+      "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+    },
+    {
+      "name": "language-tags",
+      "version": "1.0.9",
+      "license": "MIT",
+      "file": "licenses/upstream/language-tags-1.0.9.txt",
+      "source": "https://mattcg.mit-license.org/",
+      "revision": "publisher-linked license snapshot",
+      "note": "Text extracted from the author license page linked by installed README. README copyright: 2013 Matthew Caruana Galizia.",
+      "status": "verified",
+      "sha256": "0902f058a136e551cdcc19759d9fd06334ad02caa1d7ea05bfb1bb76e04dfb62"
+    },
+    {
+      "name": "natural-compare",
+      "version": "1.4.0",
+      "license": "MIT",
+      "file": "licenses/upstream/natural-compare-1.4.0.txt",
+      "source": "https://lauri.rooden.ee/mit-license.txt",
+      "revision": "publisher-linked license snapshot",
+      "note": "Author license URL is linked by the installed README. Also retain its copyright 2012-2015 Lauri Rooden.",
+      "status": "verified",
+      "sha256": "353fe762ba595bf1ffe786acf0f5984bb164205901d74f258af195fc8228c67d"
+    },
+    {
+      "name": "postgres",
+      "version": "3.4.9",
+      "license": "Unlicense",
+      "file": "licenses/upstream/postgres-3.4.9.txt",
+      "source": "https://raw.githubusercontent.com/porsager/postgres/e7dfa14519f363229ccc3ead7b1b2f2051937efb/UNLICENSE",
+      "revision": "e7dfa14519f363229ccc3ead7b1b2f2051937efb",
+      "note": "",
+      "sha256": "b5065838cbac452dfc855ba6e6e031481ad2c68406f70d21ead9321374653e6c",
+      "status": "verified"
+    },
+    {
+      "name": "stable-hash",
+      "version": "0.0.5",
+      "license": "MIT",
+      "file": "licenses/upstream/stable-hash-0.0.5.txt",
+      "source": "https://raw.githubusercontent.com/spdx/license-list-data/v3.26.0/text/MIT.txt",
+      "revision": "v3.26.0",
+      "note": "Author and MIT declaration quoted from the installed README. Standard MIT terms supplied from SPDX; no original project LICENSE file exists at npm gitHead.",
+      "status": "standard-text",
+      "sha256": "c53b8d2a0b72754cb3e6b672222860186903def2de26335c9efa80b138639c1a"
+    },
+    {
+      "name": "unrs-resolver",
+      "version": "1.11.1",
+      "license": "MIT",
+      "file": "licenses/upstream/unrs-resolver-1.11.1.txt",
+      "source": "https://raw.githubusercontent.com/unrs/unrs-resolver/9480a90b081f2afcaeb6ca0e882d191c138dd7a3/LICENSE",
+      "revision": "9480a90b081f2afcaeb6ca0e882d191c138dd7a3",
+      "note": "",
+      "sha256": "a9e35996693bd619302922c731fa2f620ad12d5f50b19a37c8a3e0e078c9bd2f",
+      "status": "verified"
+    }
+  ],
+  "unresolved": [
+    {
+      "name": "client-only",
+      "version": "0.0.1",
+      "reason": "npm declares MIT, but package supplies no license text, attribution, or publisher repository. No substitute copyright holder has been invented."
+    },
+    {
+      "name": "drizzle-kit",
+      "version": "0.31.11",
+      "reason": "MIT declaration conflicts with root Apache-2.0 text. Publisher clarification is required."
+    },
+    {
+      "name": "keyv",
+      "version": "4.5.4",
+      "reason": "MIT text and author confirmed, but exact release revision not established."
+    }
+  ]
+}

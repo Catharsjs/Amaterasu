@@ -8,7 +8,9 @@
   "scripts": {
     "clean": "node scripts/clean.mjs",
     "dev": "next dev",
-    "build": "node scripts/build-registration-window.mjs && next build",
+    "build": "node scripts/build-license-notices.mjs && node scripts/build-registration-window.mjs && next build",
+    "licenses:build": "node scripts/build-license-notices.mjs",
+    "licenses:audit": "node scripts/audit-licenses.mjs",
     "start": "next start",
     "lint": "eslint . --ignore-pattern .next",
     "format": "prettier --write .",

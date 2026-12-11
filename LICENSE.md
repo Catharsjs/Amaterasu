@@ -19,6 +19,11 @@ remain the property of their respective owners and are governed by their own
 licenses and terms. This notice neither claims ownership of those materials nor
 replaces their applicable licenses.
 
+Available third-party license texts and notices are collected in
+THIRD-PARTY-NOTICES.md. See licenses/README.md for scope and outstanding
+verification requirements. Inclusion in that collection does not grant rights
+to unrelated fonts, trademarks, game imagery, or editorial materials.
+
 THE MATERIALS ARE PROVIDED “AS IS”, WITHOUT WARRANTIES OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE,
 AND NON-INFRINGEMENT. TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE RIGHTS

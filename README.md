@@ -58,4 +58,4 @@ App Router combines server-rendered published data with interactive client edito
 | [Changelog](CHANGELOG.md)                        | Release 1.1.0 contents                                        |
 | [License](LICENSE.md)                            | Proprietary · All rights reserved                             |
 
-The code and original project materials are protected by copyright. Viewing the repository does not grant permission to reuse them. Third-party libraries and assets retain their own licenses.
+The code and original project materials are protected by copyright. Viewing the repository does not grant permission to reuse them. Third-party libraries and assets retain their own licenses. Available license texts are collected in [third-party notices](THIRD-PARTY-NOTICES.md); see the [license records guide](licenses/README.md) and [audit](docs/LICENSE-AUDIT.md) for scope and outstanding checks. Run `npm run licenses:build` to regenerate notices for the installed platform, or `npm run licenses:audit` to refresh the inventory.

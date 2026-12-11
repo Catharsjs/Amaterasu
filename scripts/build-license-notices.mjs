@@ -1,0 +1,127 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const lock = JSON.parse(fs.readFileSync(path.join(root, "package-lock.json"), "utf8"));
+const legalName = /licen[sc]e|copying|notice|copyright/i;
+const relative = (name) => path.relative(root, name).split(path.sep).join("/");
+const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
+const supplements = JSON.parse(read("licenses/upstream/index.json"));
+const sections = [];
+const missing = [];
+let installed = 0;
+let absent = 0;
+let supplemented = 0;
+
+function findSupplement(name, version) {
+  const family = name.startsWith("@esbuild/")
+    ? "@esbuild/win32-x64"
+    : name.startsWith("@next/")
+      ? "@next/env"
+      : name.startsWith("@unrs/resolver-binding-")
+        ? "@unrs/resolver-binding-win32-x64-msvc"
+        : name;
+  return (
+    supplements.records.find((record) => record.name === name && record.version === version) ??
+    supplements.records.find((record) => record.name === family && record.version === version)
+  );
+}
+
+for (const record of supplements.records) {
+  const hash = createHash("sha256").update(read(record.file)).digest("hex");
+  if (hash !== record.sha256) throw new Error(`License supplement changed: ${record.file}`);
+}
+
+function appendFile(name) {
+  sections.push(`### ${name}\n\n` + read(name).trim());
+}
+
+function walk(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) return walk(full);
+    return entry.isFile() && legalName.test(entry.name) ? [relative(full)] : [];
+  });
+}
+
+for (const [location, item] of Object.entries(lock.packages).sort(([a], [b]) =>
+  a.localeCompare(b),
+)) {
+  if (!location) continue;
+  const directory = path.join(root, location);
+  if (!fs.existsSync(path.join(directory, "package.json"))) {
+    absent++;
+    continue;
+  }
+  const actual = JSON.parse(read(`${location}/package.json`));
+  if (actual.version !== item.version)
+    throw new Error(`Version differs from lockfile: ${location}`);
+  installed++;
+  sections.push(
+    `## ${actual.name} ${actual.version}\n\nLocation: ${location}\n\nDeclared license: ${item.license ?? "not declared"}${item.dev ? "\n\nDevelopment dependency." : ""}`,
+  );
+  const files = fs
+    .readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && legalName.test(entry.name))
+    .map((entry) => `${location}/${entry.name}`)
+    .sort();
+  if (!files.length) {
+    const supplement = findSupplement(actual.name, actual.version);
+    if (supplement) {
+      if (supplement.license !== item.license)
+        throw new Error(`License declaration changed: ${location}`);
+      supplemented++;
+      sections.push(
+        `Supplement source: ${supplement.source}\n\nRevision: ${supplement.revision}\n\nVerification: ${supplement.status}\n\n${supplement.note || "Original license text retrieved from the publisher's release repository."}`,
+      );
+      appendFile(supplement.file);
+      if (["conflict", "repository-reference"].includes(supplement.status))
+        missing.push(`${location} — ${supplement.note}`);
+    } else {
+      missing.push(location);
+      sections.push(
+        "No verified supplementary license text is available for this installed package. See the review list below; a license identifier alone is not a replacement for required notices.",
+      );
+    }
+  }
+  for (const name of files) appendFile(name);
+  for (const subdirectory of ["licenses", "licences", "LICENSES", "LICENCES"]) {
+    const full = path.join(directory, subdirectory);
+    if (fs.existsSync(full) && fs.statSync(full).isDirectory()) {
+      for (const name of walk(full).sort()) appendFile(name);
+    }
+  }
+  if (actual.name === "next") {
+    for (const name of walk(path.join(directory, "dist/compiled")).sort()) appendFile(name);
+  }
+  if (actual.name.startsWith("@img/sharp") && fs.existsSync(path.join(directory, "README.md"))) {
+    appendFile(`${location}/README.md`);
+  }
+}
+
+sections.push("## Tabler icons\n\nLocation: public/icons/tabler\n\nLicense: MIT");
+appendFile("public/icons/tabler/LICENSE");
+appendFile("licenses/ASSET-NOTICES.md");
+sections.push(
+  `## Review required before redistribution\n\nUnresolved package texts, release correspondence, or conflicting declarations:\n\n${missing.length ? missing.map((name) => `- ${name}`).join("\n") : "No unresolved root-text entries for this installation."}\n\nRetrieve and verify any required copyright and license texts from the corresponding releases before redistribution. Also review native library source-code obligations and the contents of the actual container image. This file is not a source-code offer and does not satisfy LGPL/MPL source availability obligations by itself.`,
+);
+
+const header = `# Third-party notices — Amaterasu Esports
+
+Generated by scripts/build-license-notices.mjs from package-lock.json, the local installation, and checked-in publisher license supplements with source references and SHA-256 hashes.
+
+The proprietary project license does not replace these third-party terms. Original license texts below are reproduced as supplied, without changing their terms.
+
+This is an inclusive collection of available notices for ${installed} installed package entries, including development tools and bundled Next.js notices. It is not a claim that every listed component is shipped to website visitors. ${absent} lockfile entries are absent on this platform and are not included as installed software. Regenerate on the target build platform before shipping a release.
+
+Paid font licenses, game imagery, brand assets, editorial content and user uploads are not licensed by this document. See licenses/README.md and docs/LICENSE-AUDIT.md. Required texts not present in the installed packages are listed for review at the end; this collection is not a certification of complete license compliance.
+`;
+fs.writeFileSync(
+  path.join(root, "THIRD-PARTY-NOTICES.md"),
+  header + "\n\n" + sections.join("\n\n---\n\n") + "\n",
+);
+console.log(
+  `Third-party notices: ${installed} installed entries; ${absent} absent; ${supplemented} supplementary texts; ${missing.length} entries require review.`,
+);
