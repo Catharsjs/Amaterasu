@@ -189,6 +189,13 @@
   --member-photo-width: 82px;
   padding-left: calc(var(--member-photo-width) + 22px);
 }
+@media (min-width: 851px) {
+  .cms .cms-members-workspace .cms-member-row {
+    height: 104px;
+    min-height: 104px;
+    padding-block: 12px;
+  }
+}
 .cms .cms-members-workspace .cms-member-avatar {
   width: var(--member-photo-width);
   aspect-ratio: auto;
@@ -240,6 +247,15 @@
   color: var(--red);
   font-size: 10px;
   letter-spacing: 0.08em;
+}
+@media (min-width: 851px) {
+  .cms .cms-members-workspace .cms-member-identity strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
 }
 .cms .cms-section-controls > .cms-members-actions {
   display: flex;
