@@ -1039,9 +1039,7 @@ assert.equal(
 );
 state = [];
 cursor = 0;
-assert.equal(memberList.memberPageSize(900, 300), 6);
-assert.equal(memberList.memberPageSize(1080, 300), 9);
-assert.equal(memberList.memberPageSize(300, 500), 1);
+assert.equal(memberList.membersPerPage, 15);
 assert.equal(
   JSON.stringify(memberList.memberPages(5, 12)),
   JSON.stringify([1, "…", 4, 5, 6, "…", 12]),
@@ -2651,6 +2649,16 @@ assert.equal(
   assert.equal(membersPayload.users[0].id, 6);
   assert.equal(membersPayload.total, 27);
   assert.equal(membersPayload.page, 2);
+  const defaultMemberPage = await (
+    await usersApi.GET(new Request("http://localhost:3000/api/admin/users"))
+  ).json();
+  assert.equal(defaultMemberPage.pageSize, 15);
+  assert.equal(defaultMemberPage.users.length, 15);
+  const defaultSecondPage = await (
+    await usersApi.GET(new Request("http://localhost:3000/api/admin/users?page=2"))
+  ).json();
+  assert.equal(defaultSecondPage.users.length, 12);
+  assert.equal(defaultSecondPage.users[0].id, 16);
   membersResponse = await usersApi.GET(
     new Request("http://localhost:3000/api/admin/users?page=999&pageSize=5"),
   );
@@ -4405,6 +4413,31 @@ assert.equal(
   assert.equal(all(membersTree, (node) => node.props.role === "table").length, 1);
   assert.equal(all(membersTree, (node) => node.props.className === "cms-member-row").length, 1);
   assert.ok(text(membersTree).includes("ID: #87654321"));
+  for (const count of [4, 15, 16]) {
+    state = [
+      memberFixtures.slice(0, Math.min(count, 15)),
+      "",
+      "",
+      1,
+      count,
+      count,
+      false,
+      "",
+      null,
+      0,
+    ];
+    cursor = 0;
+    const memberPage = MembersClient({ role: "owner", preview: false });
+    assert.equal(
+      all(memberPage, (node) => node.props.className === "cms-member-row").length,
+      Math.min(count, 15),
+    );
+    assert.equal(
+      all(memberPage, (node) => node.props.className === "cms-member-pagination").length,
+      count > 15 ? 1 : 0,
+      "Pagination starts with the sixteenth member",
+    );
+  }
   interfaceLanguage = previousMemberLanguage;
   const { NewsBlockEditor } = load("app/admin/news-block-editor.tsx");
   const { readNewsDocument } = load("app/lib/cms/news-blocks.ts");

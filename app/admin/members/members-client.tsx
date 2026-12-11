@@ -1,11 +1,11 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../../use-language";
 import type { EffectiveRole, StoredRole } from "../../lib/access";
 import { memberName } from "../../lib/cms/content-model";
 import { AdminSidebar } from "../admin-sidebar";
 import { AdminSearch } from "../admin-search";
-import { memberPageSize, memberPages, type MemberRow } from "./member-list";
+import { membersPerPage, memberPages, type MemberRow } from "./member-list";
 import { AdminLoadingContent } from "../loading-content";
 import { useAdminSnapshot } from "../draft-session";
 
@@ -41,12 +41,13 @@ export default function MembersClient({
     filteredTotal: number;
     pageSize: number;
   }>("members");
-  const initial = preview ? null : snapshot.current;
+  const initial =
+    preview || snapshot.current?.pageSize !== membersPerPage ? null : snapshot.current;
+  const pageSize = membersPerPage;
   const [serverRows, setRows] = useState<MemberRow[]>(initial?.users ?? []);
   const [query, setQuery] = useState(""),
     [sort, setSort] = useState(""),
-    [page, setPage] = useState(1),
-    [pageSize, setPageSize] = useState(initial?.pageSize ?? 0);
+    [page, setPage] = useState(1);
   const [serverTotal, setTotal] = useState(initial?.total ?? 0),
     [serverFilteredTotal, setFilteredTotal] = useState(initial?.filteredTotal ?? 0),
     [loading, setLoading] = useState(!preview && !initial),
@@ -54,49 +55,13 @@ export default function MembersClient({
     [busy, setBusy] = useState<number | null>(null),
     [refresh, setRefresh] = useState(0);
   const changingRole = useRef(false);
-  const table = useRef<HTMLDivElement>(null),
-    footer = useRef<HTMLDivElement>(null),
-    measuredSize = useRef(0);
   const previousQuery = useRef(query);
   const total = serverTotal,
     filteredTotal = serverFilteredTotal,
     rows = serverRows;
   const hasRows = rows.length > 0;
-  useLayoutEffect(() => {
-    const measure = () => {
-      if (!table.current) return;
-      const measuredTable =
-        table.current.querySelector<HTMLElement>(".cms-members-table") || table.current;
-      const row = measuredTable.querySelector<HTMLElement>(".cms-member-row"),
-        head = measuredTable.querySelector<HTMLElement>(".cms-member-head");
-      // Keep the measured size when the table is replaced by its empty state.
-      if (!row || !head) return;
-      const top = measuredTable.getBoundingClientRect().top + window.scrollY;
-      const rowGap = Number.parseFloat(window.getComputedStyle(measuredTable).rowGap) || 0;
-      const size = memberPageSize(
-        window.innerHeight,
-        top,
-        row.getBoundingClientRect().height + rowGap,
-        head.getBoundingClientRect().height,
-      );
-      if (measuredSize.current !== size) {
-        measuredSize.current = size;
-        setPageSize(size);
-        setPage(1);
-      }
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    if (table.current) observer.observe(table.current);
-    if (footer.current) observer.observe(footer.current);
-    window.addEventListener("resize", measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [hasRows]);
   useEffect(() => {
-    if (preview || pageSize === 0) return;
+    if (preview) return;
     const delay = previousQuery.current === query ? 0 : 180;
     previousQuery.current = query;
     const controller = new AbortController();
@@ -243,7 +208,7 @@ export default function MembersClient({
                 {notice}
               </p>
             )}
-            <div className="cms-content-start" ref={table}>
+            <div className="cms-content-start">
               {!hasRows ? (
                 loading ? (
                   <AdminLoadingContent members />
@@ -356,7 +321,7 @@ export default function MembersClient({
                       </div>
                     ))}
                   </div>
-                  <div className="cms-members-footer" ref={footer}>
+                  <div className="cms-members-footer">
                     <div>
                       <span>
                         {copy("Зареєстровано учасників:", "Registered members:")} <b>{total}</b>
@@ -365,40 +330,42 @@ export default function MembersClient({
                         {start}–{end} / {filteredTotal}
                       </small>
                     </div>
-                    <nav
-                      className="cms-member-pagination"
-                      aria-label={copy("Сторінки учасників", "Member pages")}
-                    >
-                      <button
-                        disabled={page <= 1 || loading || busy !== null}
-                        onClick={() => setPage((value) => value - 1)}
-                        aria-label={copy("Попередня сторінка", "Previous page")}
+                    {pages > 1 && (
+                      <nav
+                        className="cms-member-pagination"
+                        aria-label={copy("Сторінки учасників", "Member pages")}
                       >
-                        ‹
-                      </button>
-                      {memberPages(page, pages).map((value, index) =>
-                        value === "…" ? (
-                          <span key={`gap-${index}`}>…</span>
-                        ) : (
-                          <button
-                            key={value}
-                            aria-current={page === value ? "page" : undefined}
-                            disabled={loading || busy !== null}
-                            className={page === value ? "active" : ""}
-                            onClick={() => setPage(value)}
-                          >
-                            {value}
-                          </button>
-                        ),
-                      )}
-                      <button
-                        disabled={page >= pages || loading || busy !== null}
-                        onClick={() => setPage((value) => value + 1)}
-                        aria-label={copy("Наступна сторінка", "Next page")}
-                      >
-                        ›
-                      </button>
-                    </nav>
+                        <button
+                          disabled={page <= 1 || loading || busy !== null}
+                          onClick={() => setPage((value) => value - 1)}
+                          aria-label={copy("Попередня сторінка", "Previous page")}
+                        >
+                          ‹
+                        </button>
+                        {memberPages(page, pages).map((value, index) =>
+                          value === "…" ? (
+                            <span key={`gap-${index}`}>…</span>
+                          ) : (
+                            <button
+                              key={value}
+                              aria-current={page === value ? "page" : undefined}
+                              disabled={loading || busy !== null}
+                              className={page === value ? "active" : ""}
+                              onClick={() => setPage(value)}
+                            >
+                              {value}
+                            </button>
+                          ),
+                        )}
+                        <button
+                          disabled={page >= pages || loading || busy !== null}
+                          onClick={() => setPage((value) => value + 1)}
+                          aria-label={copy("Наступна сторінка", "Next page")}
+                        >
+                          ›
+                        </button>
+                      </nav>
+                    )}
                   </div>
                 </div>
               )}

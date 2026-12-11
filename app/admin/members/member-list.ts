@@ -11,22 +11,7 @@ export type MemberRow = {
   role: EffectiveRole;
   createdAt: string;
 };
-export function memberPageSize(
-  viewportHeight: number,
-  tableTop: number,
-  rowHeight = 68,
-  headHeight = 48,
-) {
-  return Math.max(
-    1,
-    Math.min(
-      50,
-      Math.floor(
-        (viewportHeight - Math.max(0, tableTop) - headHeight - 110) / Math.max(1, rowHeight),
-      ),
-    ),
-  );
-}
+export const membersPerPage = 15;
 export function memberPages(page: number, totalPages: number): (number | "…")[] {
   const visible = new Set([1, totalPages, page - 1, page, page + 1]);
   if (page <= 3) {

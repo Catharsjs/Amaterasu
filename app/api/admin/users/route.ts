@@ -21,7 +21,7 @@ export async function GET(request: Request) {
     );
   try {
     const params = new URL(request.url).searchParams;
-    const pageSize = Math.max(1, Math.min(50, Math.floor(Number(params.get("pageSize")) || 10)));
+    const pageSize = Math.max(1, Math.min(50, Math.floor(Number(params.get("pageSize")) || 15)));
     const requestedPage = Math.max(1, Math.floor(Number(params.get("page")) || 1));
     const query = (params.get("q") || "").trim().slice(0, 200),
       sort = params.get("sort");
