@@ -125,10 +125,9 @@ export default function PartnersPage() {
             </div>
             <a
               className="primary-btn partner-contact"
-              href={String(
-                content.find((r) => r.kind === "settings" && r.data.name === "Contact")?.data.url ||
-                  "mailto:dmytro.tarnavskyi.pro@gmail.com?subject=Amaterasu%20Esports%20Partnership",
-              )}
+              href="https://t.me/dima_tarnavskyi"
+              target="_blank"
+              rel="noopener noreferrer"
             >
               {t.contact}
               <span>↗</span>
