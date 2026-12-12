@@ -23,6 +23,10 @@ export function NavigationScrollReset() {
     window.history.scrollRestoration = "manual";
     const remember = () => {
       if (!entry.current || restoring.current) return;
+      // Filters can replace the URL without changing the pathname or history entry.
+      if (window.location.pathname === entry.current.pathname)
+        entry.current.href =
+          window.location.pathname + (window.location.search || "") + window.location.hash;
       const position = { top: window.scrollY, left: window.scrollX };
       positions.current.set(entry.current.key, position);
       try {

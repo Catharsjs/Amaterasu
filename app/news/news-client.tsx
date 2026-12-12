@@ -1,7 +1,8 @@
 "use client";
 import Image from "next/image";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import { useSiteData } from "../site-data";
 import { useLanguage } from "../use-language";
 import { SiteFooter } from "../site-chrome";
@@ -18,9 +19,26 @@ export default function NewsClient() {
   const { lang } = useLanguage();
   const t = newsLabels[lang];
   const { news: posts, newsUnavailable, retry } = useSiteData();
-  const [filter, setFilter] = useState("all");
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
+  const searchParams = useSearchParams();
+  const category = searchParams.get("category");
+  const filter = category === "dota2" || category === "cs2" ? category : "all";
+  const query = searchParams.get("q") || "";
+  const requestedPage = Number(searchParams.get("page") || 1);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+
+  const updateView = (changes: Record<string, string>) => {
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    // Keep the list's history entry so Back from an article restores this exact view.
+    // Next.js copies its own markers; passing them would bypass useSearchParams updates.
+    const state = { ...window.history.state };
+    delete state.__NA;
+    delete state._N;
+    window.history.replaceState(state, "", url.pathname + url.search + url.hash);
+  };
 
   const filtered = useMemo(
     () =>
@@ -36,7 +54,8 @@ export default function NewsClient() {
   const currentPage = Math.min(page, pages);
   const visiblePosts = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const changePage = (next: number) => {
-    setPage(Math.max(1, Math.min(next, pages)));
+    const nextPage = Math.max(1, Math.min(next, pages));
+    updateView({ page: nextPage === 1 ? "" : String(nextPage) });
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   };
 
@@ -53,8 +72,7 @@ export default function NewsClient() {
                   key={item}
                   className={filter === item ? "active" : ""}
                   onClick={() => {
-                    setFilter(item);
-                    setPage(1);
+                    updateView({ category: item === "all" ? "" : item, page: "" });
                   }}
                 >
                   {(t as Record<string, string>)[item]}
@@ -66,8 +84,7 @@ export default function NewsClient() {
               <input
                 value={query}
                 onChange={(event) => {
-                  setQuery(event.target.value);
-                  setPage(1);
+                  updateView({ q: event.target.value, page: "" });
                 }}
                 placeholder={t.search}
                 aria-label={t.search}

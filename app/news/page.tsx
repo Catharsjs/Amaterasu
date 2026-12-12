@@ -1,4 +1,5 @@
 import NewsClient from "./news-client";
+import { Suspense } from "react";
 import { publicPageMetadata } from "../lib/seo-metadata";
 
 export async function generateMetadata() {
@@ -6,5 +7,9 @@ export async function generateMetadata() {
 }
 
 export default function NewsPage() {
-  return <NewsClient />;
+  return (
+    <Suspense>
+      <NewsClient />
+    </Suspense>
+  );
 }

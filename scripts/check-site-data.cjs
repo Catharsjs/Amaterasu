@@ -33,7 +33,11 @@ function loader(react = React, globals = {}, dependencies = {}) {
         return { useLanguage: () => ({ lang: "en", toggleLanguage: () => {} }) };
       if (name.endsWith(".css")) return {};
       if (name === "next/navigation")
-        return { usePathname: () => "/about", useRouter: () => ({ back: () => {} }) };
+        return {
+          usePathname: () => "/about",
+          useSearchParams: () => new URLSearchParams(),
+          useRouter: () => ({ back: () => {} }),
+        };
       if (name.startsWith(".")) {
         let resolved = path.resolve(path.dirname(file), name);
         if (!path.extname(resolved))
@@ -51,6 +55,7 @@ function loader(react = React, globals = {}, dependencies = {}) {
       structuredClone,
       AbortController,
       URL,
+      URLSearchParams,
       ...globals,
     });
     return testModule.exports;
@@ -1034,7 +1039,7 @@ async function main() {
   )("app/page.tsx").default();
   const homeCard = findHeaderNode(homeNavigation, (node) => node.type?.name === "NewsCard");
   const homeNewsLink = homeCard.type(homeCard.props);
-  assert.equal(homeNewsLink.props.href, "/news");
+  assert.equal(homeNewsLink.props.href, "/news/published-story");
   assert.equal(homeNewsLink.props.scroll, false);
   assert.equal(
     homeNewsLink.props.onNavigate,
@@ -1061,8 +1066,8 @@ async function main() {
     ...homeNewsHtml.matchAll(/<a class="forum-news-card compact-news-card[^\"]*"[^>]*>/g),
   ];
   assert.equal(homeNewsLinks.length, 3);
-  for (const [link] of homeNewsLinks) {
-    assert.ok(link.includes('href="/news"'));
+  for (const [index, [link]] of homeNewsLinks.entries()) {
+    assert.ok(link.includes(`href="/news/home-story-${index + 1}"`));
     assert.ok(!link.includes("inert"));
     assert.ok(!link.includes("aria-hidden"));
   }

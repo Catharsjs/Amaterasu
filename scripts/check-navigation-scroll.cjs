@@ -21,14 +21,34 @@ const entries = [
 ];
 const emit = (name, event = {}) =>
   [...(listeners.get(name) || [])].forEach((handler) => handler(event));
-const location = { pathname: "/", search: "", hash: "" };
+const location = {
+  pathname: "/",
+  search: "",
+  hash: "",
+  get href() {
+    return "https://local.invalid" + this.pathname + this.search + this.hash;
+  },
+};
 const history = {
   scrollRestoration: "auto",
   get state() {
     return entries[index].state;
   },
-  replaceState(state) {
+  replaceState(state, _title, url) {
+    if (url) {
+      assert.ok(!state?.__NA && !state?._N, "URL changes must notify Next.js navigation hooks");
+      state = { ...state, __NA: entries[index].state.__NA };
+    }
     entries[index].state = state;
+    if (url) {
+      const destination = new URL(url, location.href);
+      entries[index].url = destination.pathname + destination.search + destination.hash;
+      Object.assign(location, {
+        pathname: destination.pathname,
+        search: destination.search,
+        hash: destination.hash,
+      });
+    }
   },
 };
 const window = {
@@ -300,6 +320,88 @@ modifiedLink.props.onClick({
   },
 });
 assert.equal(backCalls, callsBefore);
+
+const newsModule = { exports: {} };
+const news = Array.from({ length: 70 }, (_, i) => ({
+  id: i + 1,
+  slug: `story-${i + 1}`,
+  category: i < 35 ? "dota2" : "cs2",
+  title: `Story ${i + 1}`,
+}));
+vm.runInNewContext(
+  ts.transpileModule(fs.readFileSync("app/news/news-client.tsx", "utf8"), {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      jsx: ts.JsxEmit.ReactJSX,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText,
+  {
+    module: newsModule,
+    exports: newsModule.exports,
+    window,
+    URL,
+    require: (name) => {
+      if (name === "react") return { useMemo: (compute) => compute() };
+      if (name === "next/navigation")
+        return { useSearchParams: () => new URLSearchParams(location.search) };
+      if (name.endsWith("site-data")) return { useSiteData: () => ({ news }) };
+      if (name.endsWith("use-language")) return { useLanguage: () => ({ lang: "uk" }) };
+      if (name.endsWith("news-data")) return { newsLabels: { uk: {} } };
+      if (name.endsWith("news-localization"))
+        return { newsText: (post) => ({ title: post.title, excerpt: "" }), newsId: String };
+      if (name.endsWith("member-list"))
+        return { memberPages: (_page, pages) => Array.from({ length: pages }, (_, i) => i + 1) };
+      if (name.endsWith("news-card")) return { NewsCard: "news-card" };
+      if (name === "react/jsx-runtime") return require(name);
+      return {};
+    },
+  },
+);
+function findNewsNodes(node, predicate) {
+  if (Array.isArray(node)) return node.flatMap((child) => findNewsNodes(child, predicate));
+  if (!node || typeof node !== "object") return [];
+  return [...(predicate(node) ? [node] : []), ...findNewsNodes(node.props?.children, predicate)];
+}
+const newsNodes = (predicate) => findNewsNodes(newsModule.exports.default(), predicate);
+const newsButton = (value) =>
+  newsNodes((node) => node.type === "button" && node.props.children === value)[0];
+const newsCards = () => newsNodes((node) => node.type === "news-card");
+
+for (const filtered of [false, true]) {
+  navigate("/");
+  navigate("/news");
+  if (filtered) newsNodes((node) => node.type === "button")[1].props.onClick();
+  newsButton(3).props.onClick();
+  const expectedUrl = filtered ? "/news?category=dota2&page=3" : "/news?page=3";
+  assert.equal(entries[index].url, expectedUrl);
+  assert.equal(newsCards()[0].props.post.id, 21);
+  userScroll(2100);
+  navigate("/news/story-21");
+  assert.equal(
+    backLink("/news").props.href,
+    expectedUrl,
+    "Return URL includes the current filters",
+  );
+  clickBack("/news");
+  assert.equal(window.scrollY, 2100, "Article Back restores the list's exact scroll position");
+  assert.equal(newsCards()[0].props.post.id, 21, "Page 3 survives remounting the list");
+  assert.equal(newsCards().length, 10);
+  if (filtered) assert.ok(newsCards().every((node) => node.props.post.category === "dota2"));
+  traverse(1);
+  traverse(-1);
+  assert.equal(window.scrollY, 2100, "Browser Back restores the same position too");
+  assert.equal(newsCards()[0].props.post.id, 21);
+}
+newsNodes((node) => node.type === "input")[0].props.onChange({ target: { value: "Story 2" } });
+assert.equal(location.search, "?category=dota2&q=Story+2");
+userScroll(800);
+navigate("/news/story-2");
+clickBack("/news");
+assert.equal(newsNodes((node) => node.type === "input")[0].props.value, "Story 2");
+assert.equal(window.scrollY, 800);
+assert.equal(newsCards()[0].props.post.id, 2);
+
 history.replaceState({ ...history.state, amaterasuReturnTo: null });
 assert.equal(backLink("/news").props.href, "/news", "Direct visits use a meaningful fallback");
 history.replaceState({

@@ -22,7 +22,15 @@ function subscribe(listener: () => void) {
 const snapshot = () => internalReturnPath(window.history.state?.[navigationReturnKey]?.href);
 const serverSnapshot = () => "";
 
-export function BackLink({ fallback, className }: { fallback: string; className?: string }) {
+export function BackLink({
+  fallback,
+  className,
+  label,
+}: {
+  fallback: string;
+  className?: string;
+  label?: string;
+}) {
   const { lang } = useLanguage();
   const router = useRouter();
   const previous = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
@@ -53,7 +61,7 @@ export function BackLink({ fallback, className }: { fallback: string; className?
         }
       }}
     >
-      ← {returnLabel(href, lang)}
+      ← {label ?? returnLabel(href, lang)}
     </Link>
   );
 }

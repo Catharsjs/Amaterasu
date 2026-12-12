@@ -13,12 +13,14 @@ import { ContentUnavailable } from "../../content-unavailable";
 
 const articleCopy = {
   uk: {
+    back: "Назад",
     published: "Опубліковано",
     source: "Джерело",
     notFound: "Новину не знайдено",
     notFoundText: "Матеріал міг бути видалений або ще не опублікований.",
   },
   en: {
+    back: "Back",
     published: "Published",
     source: "Source",
     notFound: "Story not found",
@@ -35,7 +37,7 @@ export function MissingNews() {
         <Image src="/assets/amaterasu-logo-vector.svg" alt="" width={90} height={90} />
         <h1>{t.notFound}</h1>
         <p>{t.notFoundText}</p>
-        <BackLink className="primary-btn" fallback="/news" />
+        <BackLink className="primary-btn" fallback="/news" label={t.back} />
       </main>
       <SiteFooter />
     </>
@@ -75,7 +77,7 @@ export default function NewsArticleClient({ slug }: { slug: string }) {
       <main className="article-page">
         <section className="article-layout">
           <aside className="article-facts">
-            <BackLink className="article-back" fallback="/news" />
+            <BackLink className="article-back" fallback="/news" label={t.back} />
             <span>
               {t.published}
               <b>{date}</b>

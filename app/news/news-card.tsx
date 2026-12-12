@@ -32,7 +32,7 @@ export function NewsCard({
   return (
     <Link
       className={`forum-news-card${compact ? " compact-news-card" : ""}${teaser ? " news-card-teaser" : ""}`}
-      href={compact ? "/news" : `/news/${post.slug}`}
+      href={`/news/${post.slug}`}
       scroll={false}
       aria-label={`${t.read}: ${title}`}
     >
